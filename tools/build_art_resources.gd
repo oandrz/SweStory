@@ -182,6 +182,13 @@ func _build_theme() -> Theme:
 	th.set_font("font", "LabelBold", bold)
 	th.set_type_variation("LabelLight", "Label")  # on dark panels
 	th.set_color("font_color", "LabelLight", CREAM)
+	# Bold text inside a chip. Desk 9's 13 px line has 4 rows below the cap baseline but the
+	# deepest descender uses 2, so trim the last 2 rows to fit text into the 15 px chip.
+	var bold_tight := FontVariation.new()
+	bold_tight.base_font = bold
+	bold_tight.spacing_bottom = -2
+	th.set_type_variation("LabelChip", "LabelBold")
+	th.set_font("font", "LabelChip", bold_tight)
 
 	# Panels
 	for t: String in ["Panel", "PanelContainer"]:
@@ -192,7 +199,9 @@ func _build_theme() -> Theme:
 	th.set_stylebox("panel", "PanelSelected", selected)
 
 	# Buttons: light panel, selected (butter yellow) when pressed / toggled on.
-	_button_styles(th, "Button", 2, 2)  # 17 px tall with one line of text
+	# Glyph rows start at the top of the 13 px Desk 9 line, so the top padding is where the
+	# text sits: 4 px (border + highlight + 2) like the mock, 4 + 13 = 17 px tall.
+	_button_styles(th, "Button", 4, 0)
 	th.set_type_variation("ButtonTab", "Button")  # icon-over-text tab (Work/Learn/Chat/Rest), 45 px tall
 	_button_styles(th, "ButtonTab", 3, 0)
 	for c: String in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
@@ -200,10 +209,11 @@ func _build_theme() -> Theme:
 	th.set_color("font_disabled_color", "Button", Color(INK, 0.5))
 	th.set_constant("h_separation", "Button", 4)
 
-	# Small yellow chip (e.g. "Lv 2"): selected panel with 1 px vertical padding, 15 px tall.
+	# Small yellow chip (e.g. "Lv 2"): selected panel, text 3 px below the top edge so it
+	# clears the highlight row. Pair it with a LabelChip label: 3 + 11 + 1 = 15 px tall.
 	th.set_type_variation("PanelChip", "PanelContainer")
 	var chip: StyleBoxTexture = selected.duplicate()
-	chip.content_margin_top = 1
+	chip.content_margin_top = 3
 	chip.content_margin_bottom = 1
 	th.set_stylebox("panel", "PanelChip", chip)
 

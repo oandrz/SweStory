@@ -45,9 +45,9 @@ expand_margin_bottom = -1.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_0otsv"]
 content_margin_left = 4.0
-content_margin_top = 2.0
+content_margin_top = 4.0
 content_margin_right = 4.0
-content_margin_bottom = 2.0
+content_margin_bottom = 0.0
 texture = ExtResource("5_0otsv")
 texture_margin_left = 3.0
 texture_margin_top = 3.0
@@ -59,9 +59,9 @@ modulate_color = Color(1, 1, 1, 0.6)
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_tap8x"]
 content_margin_left = 4.0
-content_margin_top = 2.0
+content_margin_top = 4.0
 content_margin_right = 4.0
-content_margin_bottom = 2.0
+content_margin_bottom = 0.0
 texture = ExtResource("5_0otsv")
 texture_margin_left = 3.0
 texture_margin_top = 3.0
@@ -70,9 +70,9 @@ texture_margin_bottom = 3.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_7llkr"]
 content_margin_left = 4.0
-content_margin_top = 2.0
+content_margin_top = 4.0
 content_margin_right = 4.0
-content_margin_bottom = 2.0
+content_margin_bottom = 0.0
 texture = ExtResource("6_luccy")
 texture_margin_left = 3.0
 texture_margin_top = 3.0
@@ -81,9 +81,9 @@ texture_margin_bottom = 3.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_xe52f"]
 content_margin_left = 4.0
-content_margin_top = 2.0
+content_margin_top = 4.0
 content_margin_right = 4.0
-content_margin_bottom = 2.0
+content_margin_bottom = 0.0
 texture = ExtResource("5_0otsv")
 texture_margin_left = 3.0
 texture_margin_top = 3.0
@@ -92,9 +92,9 @@ texture_margin_bottom = 3.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_rdobp"]
 content_margin_left = 4.0
-content_margin_top = 2.0
+content_margin_top = 4.0
 content_margin_right = 4.0
-content_margin_bottom = 2.0
+content_margin_bottom = 0.0
 texture = ExtResource("6_luccy")
 texture_margin_left = 3.0
 texture_margin_top = 3.0
@@ -159,7 +159,11 @@ texture_margin_top = 3.0
 texture_margin_right = 3.0
 texture_margin_bottom = 3.0
 
-[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_dbjxp"]
+[sub_resource type="FontVariation" id="FontVariation_dbjxp"]
+base_font = ExtResource("7_tap8x")
+spacing_bottom = -2
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_kdmo7"]
 content_margin_left = 4.0
 content_margin_top = 4.0
 content_margin_right = 4.0
@@ -170,23 +174,12 @@ texture_margin_top = 3.0
 texture_margin_right = 3.0
 texture_margin_bottom = 3.0
 
-[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_kdmo7"]
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_a8lei"]
 content_margin_left = 4.0
-content_margin_top = 1.0
+content_margin_top = 3.0
 content_margin_right = 4.0
 content_margin_bottom = 1.0
 texture = ExtResource("6_luccy")
-texture_margin_left = 3.0
-texture_margin_top = 3.0
-texture_margin_right = 3.0
-texture_margin_bottom = 3.0
-
-[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_a8lei"]
-content_margin_left = 4.0
-content_margin_top = 4.0
-content_margin_right = 4.0
-content_margin_bottom = 4.0
-texture = ExtResource("8_7llkr")
 texture_margin_left = 3.0
 texture_margin_top = 3.0
 texture_margin_right = 3.0
@@ -197,13 +190,24 @@ content_margin_left = 4.0
 content_margin_top = 4.0
 content_margin_right = 4.0
 content_margin_bottom = 4.0
-texture = ExtResource("6_luccy")
+texture = ExtResource("8_7llkr")
 texture_margin_left = 3.0
 texture_margin_top = 3.0
 texture_margin_right = 3.0
 texture_margin_bottom = 3.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_chjly"]
+content_margin_left = 4.0
+content_margin_top = 4.0
+content_margin_right = 4.0
+content_margin_bottom = 4.0
+texture = ExtResource("6_luccy")
+texture_margin_left = 3.0
+texture_margin_top = 3.0
+texture_margin_right = 3.0
+texture_margin_bottom = 3.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_ry0vn"]
 content_margin_left = 0.0
 content_margin_top = 0.0
 content_margin_right = 0.0
@@ -214,7 +218,7 @@ texture_margin_top = 2.0
 texture_margin_right = 2.0
 texture_margin_bottom = 2.0
 
-[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_ry0vn"]
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_2fwyj"]
 texture = ExtResource("2_wn1x3")
 texture_margin_top = 1.0
 expand_margin_left = -1.0
@@ -256,16 +260,18 @@ ButtonTab/styles/pressed = SubResource("StyleBoxTexture_5brqp")
 Label/colors/font_color = Color(0.16862746, 0.12941177, 0.20784314, 1)
 LabelBold/base_type = &"Label"
 LabelBold/fonts/font = ExtResource("7_tap8x")
+LabelChip/base_type = &"LabelBold"
+LabelChip/fonts/font = SubResource("FontVariation_dbjxp")
 LabelLight/base_type = &"Label"
 LabelLight/colors/font_color = Color(0.95686275, 0.9254902, 0.88235295, 1)
-Panel/styles/panel = SubResource("StyleBoxTexture_dbjxp")
+Panel/styles/panel = SubResource("StyleBoxTexture_kdmo7")
 PanelChip/base_type = &"PanelContainer"
-PanelChip/styles/panel = SubResource("StyleBoxTexture_kdmo7")
-PanelContainer/styles/panel = SubResource("StyleBoxTexture_dbjxp")
+PanelChip/styles/panel = SubResource("StyleBoxTexture_a8lei")
+PanelContainer/styles/panel = SubResource("StyleBoxTexture_kdmo7")
 PanelDark/base_type = &"PanelContainer"
-PanelDark/styles/panel = SubResource("StyleBoxTexture_a8lei")
+PanelDark/styles/panel = SubResource("StyleBoxTexture_xqwsf")
 PanelSelected/base_type = &"PanelContainer"
-PanelSelected/styles/panel = SubResource("StyleBoxTexture_xqwsf")
+PanelSelected/styles/panel = SubResource("StyleBoxTexture_chjly")
 ProgressBar/colors/font_color = Color(0.95686275, 0.9254902, 0.88235295, 1)
-ProgressBar/styles/background = SubResource("StyleBoxTexture_chjly")
-ProgressBar/styles/fill = SubResource("StyleBoxTexture_ry0vn")
+ProgressBar/styles/background = SubResource("StyleBoxTexture_ry0vn")
+ProgressBar/styles/fill = SubResource("StyleBoxTexture_2fwyj")

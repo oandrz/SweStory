@@ -56,27 +56,27 @@
 
 [sub_resource type="ButtonGroup" id="ButtonGroup_lxiuv"]
 
-[node name="MockOffice" type="Node2D" unique_id=309139393]
+[node name="MockOffice" type="Node2D" unique_id=949241051]
 
-[node name="Backdrop" type="CanvasLayer" parent="." unique_id=1116068454]
+[node name="Backdrop" type="CanvasLayer" parent="." unique_id=2117398251]
 layer = -1
 
-[node name="Fill" type="ColorRect" parent="Backdrop" unique_id=1356159351]
+[node name="Fill" type="ColorRect" parent="Backdrop" unique_id=1377872129]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 color = Color(0.16862746, 0.12941177, 0.20784314, 1)
 
-[node name="World" type="Node2D" parent="." unique_id=1866810076]
+[node name="World" type="Node2D" parent="." unique_id=241444173]
 position = Vector2(7, 38)
 
-[node name="Floor" type="TileMapLayer" parent="World" unique_id=96388336]
+[node name="Floor" type="TileMapLayer" parent="World" unique_id=239236030]
 tile_map_data = PackedByteArray("AAAAAAAAAAAHAAAAAAABAAAAAAAHAAAAAAACAAAAAAAHAAAAAAADAAAAAAAHAAAAAAAEAAAAAAAHAAAAAAAFAAAAAAAHAAAAAAAGAAAAAAAHAAAAAAAHAAAAAAAHAAAAAAAIAAAAAAAHAAAAAAAJAAAAAAAHAAAAAAAKAAAAAAAHAAAAAAALAAAAAAAHAAAAAAAMAAAAAAAHAAAAAAANAAAAAAAHAAAAAAAOAAAAAAAHAAAAAAAPAAAAAAAHAAAAAAAAAAEAAAAIAAAAAAABAAEAAAAIAAAAAAACAAEAAAAIAAAAAAADAAEAAAAIAAAAAAAEAAEAAAAIAAAAAAAFAAEAAAAIAAAAAAAGAAEAAAAIAAAAAAAHAAEAAAAIAAAAAAAIAAEAAAAIAAAAAAAJAAEAAAAIAAAAAAAKAAEAAAAIAAAAAAALAAEAAAAIAAAAAAAMAAEAAAAIAAAAAAANAAEAAAAIAAAAAAAOAAEAAAAIAAAAAAAPAAEAAAAIAAAAAAAAAAIAAAACAAAAAAABAAIAAAACAAAAAAACAAIAAAACAAAAAAADAAIAAAACAAAAAAAEAAIAAAACAAAAAAAFAAIAAAACAAAAAAAGAAIAAAACAAAAAAAHAAIAAAACAAAAAAAIAAIAAAACAAAAAAAJAAIAAAACAAAAAAAKAAIAAAACAAAAAAALAAIAAAACAAAAAAAMAAIAAAACAAAAAAANAAIAAAACAAAAAAAOAAIAAAACAAAAAAAPAAIAAAACAAAAAAAAAAMAAAAAAAAAAAABAAMAAAAAAAAAAAACAAMAAAAAAAAAAAADAAMAAAABAAAAAAAEAAMAAAAAAAAAAAAFAAMAAAAAAAAAAAAGAAMAAAAAAAAAAAAHAAMAAAAAAAAAAAAIAAMAAAABAAAAAAAJAAMAAAAAAAAAAAAKAAMAAAAAAAAAAAALAAMAAAAAAAAAAAAMAAMAAAAAAAAAAAANAAMAAAABAAAAAAAOAAMAAAAAAAAAAAAPAAMAAAAAAAAAAAAAAAQAAAAAAAAAAAABAAQAAAAAAAAAAAACAAQAAAAAAAAAAAADAAQAAAAAAAAAAAAEAAQAAAABAAAAAAAFAAQAAAAAAAAAAAAGAAQAAAAAAAAAAAAHAAQAAAAAAAAAAAAIAAQAAAAAAAAAAAAJAAQAAAABAAAAAAAKAAQAAAAAAAAAAAALAAQAAAAAAAAAAAAMAAQAAAAAAAAAAAANAAQAAAAAAAAAAAAOAAQAAAABAAAAAAAPAAQAAAAAAAAAAAAAAAUAAAABAAAAAAABAAUAAAAAAAAAAAACAAUAAAAAAAAAAAADAAUAAAAAAAAAAAAEAAUAAAAAAAAAAAAFAAUAAAABAAAAAAAGAAUAAAAAAAAAAAAHAAUAAAAAAAAAAAAIAAUAAAAAAAAAAAAJAAUAAAAAAAAAAAAKAAUAAAABAAAAAAALAAUAAAAAAAAAAAAMAAUAAAAAAAAAAAANAAUAAAAAAAAAAAAOAAUAAAAAAAAAAAAPAAUAAAABAAAAAAAAAAYAAAAAAAAAAAABAAYAAAABAAAAAAACAAYAAAAAAAAAAAADAAYAAAAAAAAAAAAEAAYAAAAAAAAAAAAFAAYAAAAAAAAAAAAGAAYAAAABAAAAAAAHAAYAAAAAAAAAAAAIAAYAAAAAAAAAAAAJAAYAAAADAAAAAAAKAAYAAAADAAAAAAALAAYAAAADAAAAAAAMAAYAAAADAAAAAAANAAYAAAAAAAAAAAAOAAYAAAAAAAAAAAAPAAYAAAAAAAAAAAAAAAcAAAAAAAAAAAABAAcAAAAAAAAAAAACAAcAAAABAAAAAAADAAcAAAAAAAAAAAAEAAcAAAAAAAAAAAAFAAcAAAAAAAAAAAAGAAcAAAAAAAAAAAAHAAcAAAABAAAAAAAIAAcAAAAAAAAAAAAJAAcAAAADAAAAAAAKAAcAAAADAAAAAAALAAcAAAADAAAAAAAMAAcAAAADAAAAAAANAAcAAAAAAAAAAAAOAAcAAAAAAAAAAAAPAAcAAAAAAAAAAAAAAAgAAAAAAAAAAAABAAgAAAAAAAAAAAACAAgAAAAAAAAAAAADAAgAAAABAAAAAAAEAAgAAAAAAAAAAAAFAAgAAAAAAAAAAAAGAAgAAAAAAAAAAAAHAAgAAAAAAAAAAAAIAAgAAAABAAAAAAAJAAgAAAADAAAAAAAKAAgAAAADAAAAAAALAAgAAAADAAAAAAAMAAgAAAADAAAAAAANAAgAAAABAAAAAAAOAAgAAAAAAAAAAAAPAAgAAAAAAAAAAAAAAAkAAAAAAAAAAAABAAkAAAAAAAAAAAACAAkAAAAAAAAAAAADAAkAAAAAAAAAAAAEAAkAAAABAAAAAAAFAAkAAAAAAAAAAAAGAAkAAAAAAAAAAAAHAAkAAAAAAAAAAAAIAAkAAAAAAAAAAAAJAAkAAAABAAAAAAAKAAkAAAAAAAAAAAALAAkAAAAAAAAAAAAMAAkAAAAAAAAAAAANAAkAAAAAAAAAAAAOAAkAAAABAAAAAAAPAAkAAAAAAAAAAAAAAAoAAAABAAAAAAABAAoAAAAAAAAAAAACAAoAAAAAAAAAAAADAAoAAAAAAAAAAAAEAAoAAAAAAAAAAAAFAAoAAAABAAAAAAAGAAoAAAAAAAAAAAAHAAoAAAAAAAAAAAAIAAoAAAAAAAAAAAAJAAoAAAAAAAAAAAAKAAoAAAABAAAAAAALAAoAAAAAAAAAAAAMAAoAAAAAAAAAAAANAAoAAAAAAAAAAAAOAAoAAAAAAAAAAAAPAAoAAAABAAAAAAAAAAsAAAAAAAAAAAABAAsAAAABAAAAAAACAAsAAAAAAAAAAAADAAsAAAAAAAAAAAAEAAsAAAAAAAAAAAAFAAsAAAAAAAAAAAAGAAsAAAABAAAAAAAHAAsAAAAAAAAAAAAIAAsAAAAAAAAAAAAJAAsAAAAAAAAAAAAKAAsAAAAAAAAAAAALAAsAAAABAAAAAAAMAAsAAAAAAAAAAAANAAsAAAAAAAAAAAAOAAsAAAAAAAAAAAAPAAsAAAAAAAAAAAAAAAwAAAAAAAAAAAABAAwAAAAAAAAAAAACAAwAAAABAAAAAAADAAwAAAAAAAAAAAAEAAwAAAAAAAAAAAAFAAwAAAAAAAAAAAAGAAwAAAAAAAAAAAAHAAwAAAABAAAAAAAIAAwAAAAAAAAAAAAJAAwAAAAAAAAAAAAKAAwAAAAAAAAAAAALAAwAAAAAAAAAAAAMAAwAAAABAAAAAAANAAwAAAAAAAAAAAAOAAwAAAAAAAAAAAAPAAwAAAAAAAAAAAAAAA0AAAAAAAAAAAABAA0AAAAAAAAAAAACAA0AAAAAAAAAAAADAA0AAAABAAAAAAAEAA0AAAAAAAAAAAAFAA0AAAAAAAAAAAAGAA0AAAAAAAAAAAAHAA0AAAAAAAAAAAAIAA0AAAABAAAAAAAJAA0AAAAAAAAAAAAKAA0AAAAEAAAAAAALAA0AAAAEAAAAAAAMAA0AAAAEAAAAAAANAA0AAAAEAAAAAAAOAA0AAAAEAAAAAAAPAA0AAAAEAAAAAAAAAA4AAAAAAAAAAAABAA4AAAADAAAAAAACAA4AAAADAAAAAAADAA4AAAADAAAAAAAEAA4AAAADAAAAAAAFAA4AAAADAAAAAAAGAA4AAAADAAAAAAAHAA4AAAAAAAAAAAAIAA4AAAAAAAAAAAAJAA4AAAABAAAAAAAKAA4AAAAEAAAAAAALAA4AAAAEAAAAAAAMAA4AAAAEAAAAAAANAA4AAAAEAAAAAAAOAA4AAAAEAAAAAAAPAA4AAAAEAAAAAAAAAA8AAAABAAAAAAABAA8AAAADAAAAAAACAA8AAAADAAAAAAADAA8AAAADAAAAAAAEAA8AAAADAAAAAAAFAA8AAAADAAAAAAAGAA8AAAADAAAAAAAHAA8AAAAAAAAAAAAIAA8AAAAAAAAAAAAJAA8AAAAAAAAAAAAKAA8AAAAEAAAAAAALAA8AAAAEAAAAAAAMAA8AAAAEAAAAAAANAA8AAAAEAAAAAAAOAA8AAAAEAAAAAAAPAA8AAAAEAAAAAAAAABAAAAAAAAAAAAABABAAAAADAAAAAAACABAAAAADAAAAAAADABAAAAADAAAAAAAEABAAAAADAAAAAAAFABAAAAADAAAAAAAGABAAAAADAAAAAAAHABAAAAAAAAAAAAAIABAAAAAAAAAAAAAJABAAAAAAAAAAAAAKABAAAAAEAAAAAAALABAAAAAEAAAAAAAMABAAAAAEAAAAAAANABAAAAAEAAAAAAAOABAAAAAEAAAAAAAPABAAAAAEAAAAAAAAABEAAAAAAAAAAAABABEAAAADAAAAAAACABEAAAADAAAAAAADABEAAAADAAAAAAAEABEAAAADAAAAAAAFABEAAAADAAAAAAAGABEAAAADAAAAAAAHABEAAAABAAAAAAAIABEAAAAAAAAAAAAJABEAAAAAAAAAAAAKABEAAAAEAAAAAAALABEAAAAEAAAAAAAMABEAAAAEAAAAAAANABEAAAAEAAAAAAAOABEAAAAEAAAAAAAPABEAAAAEAAAAAAAAABIAAAAAAAAAAAABABIAAAAAAAAAAAACABIAAAAAAAAAAAADABIAAAABAAAAAAAEABIAAAAAAAAAAAAFABIAAAAAAAAAAAAGABIAAAAAAAAAAAAHABIAAAAAAAAAAAAIABIAAAABAAAAAAAJABIAAAAAAAAAAAAKABIAAAAEAAAAAAALABIAAAAEAAAAAAAMABIAAAAEAAAAAAANABIAAAAEAAAAAAAOABIAAAAEAAAAAAAPABIAAAAEAAAAAAAAABMAAAAGAAAAAAABABMAAAAGAAAAAAACABMAAAAGAAAAAAADABMAAAAGAAAAAAAEABMAAAAGAAAAAAAFABMAAAAGAAAAAAAGABMAAAAGAAAAAAAHABMAAAAGAAAAAAAIABMAAAAGAAAAAAAJABMAAAAGAAAAAAAKABMAAAAGAAAAAAALABMAAAAGAAAAAAAMABMAAAAGAAAAAAANABMAAAAGAAAAAAAOABMAAAAGAAAAAAAPABMAAAAGAAAAAAAAABQAAAAFAAAAAAABABQAAAAFAAAAAAACABQAAAAFAAAAAAADABQAAAAFAAAAAAAEABQAAAAFAAAAAAAFABQAAAAFAAAAAAAGABQAAAAFAAAAAAAHABQAAAAFAAAAAAAIABQAAAAFAAAAAAAJABQAAAAFAAAAAAAKABQAAAAFAAAAAAALABQAAAAFAAAAAAAMABQAAAAFAAAAAAANABQAAAAFAAAAAAAOABQAAAAFAAAAAAAPABQAAAAFAAAAAAAAABUAAAAFAAAAAAABABUAAAAFAAAAAAACABUAAAAFAAAAAAADABUAAAAFAAAAAAAEABUAAAAFAAAAAAAFABUAAAAFAAAAAAAGABUAAAAFAAAAAAAHABUAAAAFAAAAAAAIABUAAAAFAAAAAAAJABUAAAAFAAAAAAAKABUAAAAFAAAAAAALABUAAAAFAAAAAAAMABUAAAAFAAAAAAANABUAAAAFAAAAAAAOABUAAAAFAAAAAAAPABUAAAAFAAAAAAA=")
 tile_set = ExtResource("1_wk4ct")
 
-[node name="LoungeRugBorder" type="Node2D" parent="World" unique_id=1312902442]
+[node name="LoungeRugBorder" type="Node2D" parent="World" unique_id=1536069330]
 
-[node name="Edge" type="ColorRect" parent="World/LoungeRugBorder" unique_id=1297472312]
+[node name="Edge" type="ColorRect" parent="World/LoungeRugBorder" unique_id=1848422134]
 offset_left = 16.0
 offset_top = 224.0
 offset_right = 112.0
@@ -84,7 +84,7 @@ offset_bottom = 225.0
 mouse_filter = 2
 color = Color(0.24705882, 0.45490196, 0.44313726, 1)
 
-[node name="Edge2" type="ColorRect" parent="World/LoungeRugBorder" unique_id=1013245991]
+[node name="Edge2" type="ColorRect" parent="World/LoungeRugBorder" unique_id=868388328]
 offset_left = 16.0
 offset_top = 287.0
 offset_right = 112.0
@@ -92,7 +92,7 @@ offset_bottom = 288.0
 mouse_filter = 2
 color = Color(0.24705882, 0.45490196, 0.44313726, 1)
 
-[node name="Edge3" type="ColorRect" parent="World/LoungeRugBorder" unique_id=453586197]
+[node name="Edge3" type="ColorRect" parent="World/LoungeRugBorder" unique_id=868388329]
 offset_left = 16.0
 offset_top = 224.0
 offset_right = 17.0
@@ -100,7 +100,7 @@ offset_bottom = 288.0
 mouse_filter = 2
 color = Color(0.24705882, 0.45490196, 0.44313726, 1)
 
-[node name="Edge4" type="ColorRect" parent="World/LoungeRugBorder" unique_id=1816849647]
+[node name="Edge4" type="ColorRect" parent="World/LoungeRugBorder" unique_id=868388330]
 offset_left = 111.0
 offset_top = 224.0
 offset_right = 112.0
@@ -108,77 +108,77 @@ offset_bottom = 288.0
 mouse_filter = 2
 color = Color(0.24705882, 0.45490196, 0.44313726, 1)
 
-[node name="WallDecor" type="Node2D" parent="World" unique_id=1487008585]
+[node name="WallDecor" type="Node2D" parent="World" unique_id=841743609]
 
-[node name="WindowDay" type="Sprite2D" parent="World/WallDecor" unique_id=1449194093]
+[node name="WindowDay" type="Sprite2D" parent="World/WallDecor" unique_id=1571007998]
 position = Vector2(21, 27)
 texture = ExtResource("2_um5pp")
 centered = false
 offset = Vector2(-17, -24)
 
-[node name="WhiteboardKanban" type="Sprite2D" parent="World/WallDecor" unique_id=412090855]
+[node name="WhiteboardKanban" type="Sprite2D" parent="World/WallDecor" unique_id=2122400668]
 position = Vector2(67, 28)
 texture = ExtResource("3_iufc5")
 centered = false
 offset = Vector2(-23, -26)
 
-[node name="BuildLight" type="Sprite2D" parent="World/WallDecor" unique_id=1388906236]
+[node name="BuildLight" type="Sprite2D" parent="World/WallDecor" unique_id=1627067632]
 position = Vector2(100, 22)
 texture = ExtResource("4_u1h4d")
 centered = false
 offset = Vector2(-4, -16)
 hframes = 2
 
-[node name="MetricsTv" type="Sprite2D" parent="World/WallDecor" unique_id=491271568]
+[node name="MetricsTv" type="Sprite2D" parent="World/WallDecor" unique_id=231657833]
 position = Vector2(129, 25)
 texture = ExtResource("5_ryaav")
 centered = false
 offset = Vector2(-17, -21)
 
-[node name="WallClock" type="Sprite2D" parent="World/WallDecor" unique_id=1362873156]
+[node name="WallClock" type="Sprite2D" parent="World/WallDecor" unique_id=1898466116]
 position = Vector2(159, 22)
 texture = ExtResource("6_1cimo")
 centered = false
 offset = Vector2(-7, -14)
 
-[node name="WindowDay2" type="Sprite2D" parent="World/WallDecor" unique_id=1324479702]
+[node name="WindowDay2" type="Sprite2D" parent="World/WallDecor" unique_id=303656432]
 position = Vector2(189, 27)
 texture = ExtResource("2_um5pp")
 centered = false
 offset = Vector2(-17, -24)
 
-[node name="Objects" type="Node2D" parent="World" unique_id=264156461]
+[node name="Objects" type="Node2D" parent="World" unique_id=1170653446]
 y_sort_enabled = true
 
-[node name="PlantLarge" type="Sprite2D" parent="World/Objects" unique_id=1224880271]
+[node name="PlantLarge" type="Sprite2D" parent="World/Objects" unique_id=228013503]
 position = Vector2(216, 42)
 texture = ExtResource("7_8hfaf")
 centered = false
 offset = Vector2(-8, -26)
 
-[node name="PropServerRack" type="AnimatedSprite2D" parent="World/Objects" unique_id=1264610132]
+[node name="PropServerRack" type="AnimatedSprite2D" parent="World/Objects" unique_id=493794318]
 position = Vector2(243, 56)
 sprite_frames = ExtResource("8_lhi65")
 autoplay = "default"
 centered = false
 offset = Vector2(-9, -34)
 
-[node name="CanGreen" type="Sprite2D" parent="World/Objects" unique_id=116077992]
+[node name="CanGreen" type="Sprite2D" parent="World/Objects" unique_id=485507640]
 position = Vector2(230, 57)
 texture = ExtResource("9_hkbqc")
 centered = false
 offset = Vector2(-2, -7)
 
-[node name="StationPlayer" type="Node2D" parent="World/Objects" unique_id=901533536]
+[node name="StationPlayer" type="Node2D" parent="World/Objects" unique_id=1259243780]
 position = Vector2(33, 85)
 
-[node name="ChairBack" type="Sprite2D" parent="World/Objects/StationPlayer" unique_id=96845753]
+[node name="ChairBack" type="Sprite2D" parent="World/Objects/StationPlayer" unique_id=70567211]
 position = Vector2(0, -18)
 texture = ExtResource("10_lqmba")
 centered = false
 offset = Vector2(-8, -12)
 
-[node name="Player" type="AnimatedSprite2D" parent="World/Objects/StationPlayer" unique_id=1569884263]
+[node name="Player" type="AnimatedSprite2D" parent="World/Objects/StationPlayer" unique_id=1604922784]
 position = Vector2(0, -11)
 sprite_frames = ExtResource("11_tdnoi")
 animation = &"type"
@@ -186,42 +186,42 @@ autoplay = "type"
 centered = false
 offset = Vector2(-8, -24)
 
-[node name="Desk" type="Sprite2D" parent="World/Objects/StationPlayer" unique_id=1317711859]
+[node name="Desk" type="Sprite2D" parent="World/Objects/StationPlayer" unique_id=56250842]
 texture = ExtResource("12_l7brg")
 centered = false
 offset = Vector2(-17, -21)
 
-[node name="LaptopBackA" type="Sprite2D" parent="World/Objects/StationPlayer" unique_id=831568814]
+[node name="LaptopBackA" type="Sprite2D" parent="World/Objects/StationPlayer" unique_id=1958632021]
 position = Vector2(0, -14)
 texture = ExtResource("13_tiamc")
 centered = false
 offset = Vector2(-7, -10)
 
-[node name="RubberDuck" type="Sprite2D" parent="World/Objects/StationPlayer" unique_id=872633625]
+[node name="RubberDuck" type="Sprite2D" parent="World/Objects/StationPlayer" unique_id=1747566876]
 position = Vector2(-12, -14)
 texture = ExtResource("14_j8x70")
 centered = false
 offset = Vector2(-4, -8)
 
-[node name="MugRed" type="Sprite2D" parent="World/Objects/StationPlayer" unique_id=2095237065]
+[node name="MugRed" type="Sprite2D" parent="World/Objects/StationPlayer" unique_id=1498363031]
 position = Vector2(12, -14)
 texture = ExtResource("15_djeof")
 centered = false
 offset = Vector2(-3, -7)
 
-[node name="Succulent" type="Sprite2D" parent="World/Objects/StationPlayer" unique_id=1612608802]
+[node name="Succulent" type="Sprite2D" parent="World/Objects/StationPlayer" unique_id=1469484617]
 position = Vector2(-12, -7)
 texture = ExtResource("16_nl6sr")
 centered = false
 offset = Vector2(-4, -9)
 
-[node name="MarkerYou" type="Sprite2D" parent="World/Objects/StationPlayer" unique_id=76402894]
+[node name="MarkerYou" type="Sprite2D" parent="World/Objects/StationPlayer" unique_id=1002154578]
 position = Vector2(1, -50)
 texture = ExtResource("17_4n1vx")
 centered = false
 offset = Vector2(-11, -16)
 
-[node name="BarProgress" type="ProgressBar" parent="World/Objects/StationPlayer" unique_id=1586844400]
+[node name="BarProgress" type="ProgressBar" parent="World/Objects/StationPlayer" unique_id=1444326557]
 offset_left = -10.0
 offset_top = -48.0
 offset_right = 10.0
@@ -231,23 +231,23 @@ theme_type_variation = &"BarProgress"
 value = 60.0
 show_percentage = false
 
-[node name="FxCodeGlyphs" type="AnimatedSprite2D" parent="World/Objects/StationPlayer" unique_id=1645708126]
+[node name="FxCodeGlyphs" type="AnimatedSprite2D" parent="World/Objects/StationPlayer" unique_id=2093500291]
 position = Vector2(9, -37)
 sprite_frames = ExtResource("18_b188a")
 autoplay = "default"
 centered = false
 offset = Vector2(-4, -10)
 
-[node name="StationCoworkerA" type="Node2D" parent="World/Objects" unique_id=1903563834]
+[node name="StationCoworkerA" type="Node2D" parent="World/Objects" unique_id=1157276388]
 position = Vector2(65, 85)
 
-[node name="ChairBack" type="Sprite2D" parent="World/Objects/StationCoworkerA" unique_id=1119182090]
+[node name="ChairBack" type="Sprite2D" parent="World/Objects/StationCoworkerA" unique_id=334673675]
 position = Vector2(7, -18)
 texture = ExtResource("10_lqmba")
 centered = false
 offset = Vector2(-8, -12)
 
-[node name="CoworkerA" type="AnimatedSprite2D" parent="World/Objects/StationCoworkerA" unique_id=974508126]
+[node name="CoworkerA" type="AnimatedSprite2D" parent="World/Objects/StationCoworkerA" unique_id=894845920]
 position = Vector2(7, -11)
 sprite_frames = ExtResource("19_83kku")
 animation = &"type"
@@ -255,45 +255,45 @@ autoplay = "type"
 centered = false
 offset = Vector2(-8, -24)
 
-[node name="Desk" type="Sprite2D" parent="World/Objects/StationCoworkerA" unique_id=266049023]
+[node name="Desk" type="Sprite2D" parent="World/Objects/StationCoworkerA" unique_id=1816238010]
 texture = ExtResource("12_l7brg")
 centered = false
 offset = Vector2(-17, -21)
 
-[node name="MonitorBack" type="Sprite2D" parent="World/Objects/StationCoworkerA" unique_id=1865797750]
+[node name="MonitorBack" type="Sprite2D" parent="World/Objects/StationCoworkerA" unique_id=465926092]
 position = Vector2(-10, -15)
 texture = ExtResource("20_uv743")
 centered = false
 offset = Vector2(-7, -15)
 
-[node name="KeyboardMech" type="Sprite2D" parent="World/Objects/StationCoworkerA" unique_id=936954099]
+[node name="KeyboardMech" type="Sprite2D" parent="World/Objects/StationCoworkerA" unique_id=694132193]
 position = Vector2(6, -13)
 texture = ExtResource("21_lv8eu")
 centered = false
 offset = Vector2(-7, -6)
 
-[node name="Headphones" type="Sprite2D" parent="World/Objects/StationCoworkerA" unique_id=1939051870]
+[node name="Headphones" type="Sprite2D" parent="World/Objects/StationCoworkerA" unique_id=1177753842]
 position = Vector2(-11, -8)
 texture = ExtResource("22_4yba1")
 centered = false
 offset = Vector2(-4, -8)
 
-[node name="PhotoFrame" type="Sprite2D" parent="World/Objects/StationCoworkerA" unique_id=1841349675]
+[node name="PhotoFrame" type="Sprite2D" parent="World/Objects/StationCoworkerA" unique_id=2055170664]
 position = Vector2(12, -15)
 texture = ExtResource("23_gc6f1")
 centered = false
 offset = Vector2(-3, -8)
 
-[node name="ChipDone" type="Sprite2D" parent="World/Objects/StationCoworkerA" unique_id=1671092912]
+[node name="ChipDone" type="Sprite2D" parent="World/Objects/StationCoworkerA" unique_id=1110825693]
 position = Vector2(6, -40)
 texture = ExtResource("24_ndsim")
 centered = false
 offset = Vector2(-5, -9)
 
-[node name="StationCoworkerC" type="Node2D" parent="World/Objects" unique_id=475843879]
+[node name="StationCoworkerC" type="Node2D" parent="World/Objects" unique_id=1157276390]
 position = Vector2(121, 92)
 
-[node name="CoworkerC" type="AnimatedSprite2D" parent="World/Objects/StationCoworkerC" unique_id=64756087]
+[node name="CoworkerC" type="AnimatedSprite2D" parent="World/Objects/StationCoworkerC" unique_id=1074769508]
 position = Vector2(0, -22)
 sprite_frames = ExtResource("25_l8qoj")
 animation = &"idle_down"
@@ -301,149 +301,149 @@ autoplay = "idle_down"
 centered = false
 offset = Vector2(-8, -24)
 
-[node name="DeskStanding" type="Sprite2D" parent="World/Objects/StationCoworkerC" unique_id=2076814620]
+[node name="DeskStanding" type="Sprite2D" parent="World/Objects/StationCoworkerC" unique_id=30556404]
 texture = ExtResource("26_87emq")
 centered = false
 offset = Vector2(-17, -28)
 
-[node name="LaptopBackB" type="Sprite2D" parent="World/Objects/StationCoworkerC" unique_id=1887065462]
+[node name="LaptopBackB" type="Sprite2D" parent="World/Objects/StationCoworkerC" unique_id=176052024]
 position = Vector2(0, -21)
 texture = ExtResource("27_f2e5h")
 centered = false
 offset = Vector2(-7, -10)
 
-[node name="CanBlue" type="Sprite2D" parent="World/Objects/StationCoworkerC" unique_id=10587644]
+[node name="CanBlue" type="Sprite2D" parent="World/Objects/StationCoworkerC" unique_id=1980701967]
 position = Vector2(12, -22)
 texture = ExtResource("28_k6yld")
 centered = false
 offset = Vector2(-2, -7)
 
-[node name="DeskLamp" type="Sprite2D" parent="World/Objects/StationCoworkerC" unique_id=1827995996]
+[node name="DeskLamp" type="Sprite2D" parent="World/Objects/StationCoworkerC" unique_id=1721458406]
 position = Vector2(-12, -22)
 texture = ExtResource("29_bps0b")
 centered = false
 offset = Vector2(-4, -12)
 
-[node name="Emotes" type="Sprite2D" parent="World/Objects/StationCoworkerC" unique_id=1160762838]
+[node name="Emotes" type="Sprite2D" parent="World/Objects/StationCoworkerC" unique_id=1584269026]
 position = Vector2(7, -53)
 texture = ExtResource("30_44pim")
 centered = false
 offset = Vector2(-6, -11)
 hframes = 3
 
-[node name="StationCoworkerB" type="Node2D" parent="World/Objects" unique_id=535026130]
+[node name="StationCoworkerB" type="Node2D" parent="World/Objects" unique_id=1157276389]
 position = Vector2(33, 171)
 
-[node name="Desk" type="Sprite2D" parent="World/Objects/StationCoworkerB" unique_id=2075718443]
+[node name="Desk" type="Sprite2D" parent="World/Objects/StationCoworkerB" unique_id=1855373403]
 texture = ExtResource("12_l7brg")
 centered = false
 offset = Vector2(-17, -21)
 
-[node name="MonitorBackPlain" type="Sprite2D" parent="World/Objects/StationCoworkerB" unique_id=1530513178]
+[node name="MonitorBackPlain" type="Sprite2D" parent="World/Objects/StationCoworkerB" unique_id=614393153]
 position = Vector2(-9, -15)
 texture = ExtResource("31_ru6ke")
 centered = false
 offset = Vector2(-7, -15)
 
-[node name="LaptopBackC" type="Sprite2D" parent="World/Objects/StationCoworkerB" unique_id=162423791]
+[node name="LaptopBackC" type="Sprite2D" parent="World/Objects/StationCoworkerB" unique_id=991907256]
 position = Vector2(4, -14)
 texture = ExtResource("32_d1ln0")
 centered = false
 offset = Vector2(-7, -10)
 
-[node name="CanGreen" type="Sprite2D" parent="World/Objects/StationCoworkerB" unique_id=2081766625]
+[node name="CanGreen" type="Sprite2D" parent="World/Objects/StationCoworkerB" unique_id=876982007]
 position = Vector2(13, -16)
 texture = ExtResource("9_hkbqc")
 centered = false
 offset = Vector2(-2, -7)
 
-[node name="CanBlue" type="Sprite2D" parent="World/Objects/StationCoworkerB" unique_id=468765430]
+[node name="CanBlue" type="Sprite2D" parent="World/Objects/StationCoworkerB" unique_id=26389518]
 position = Vector2(10, -14)
 texture = ExtResource("28_k6yld")
 centered = false
 offset = Vector2(-2, -7)
 
-[node name="Headphones" type="Sprite2D" parent="World/Objects/StationCoworkerB" unique_id=1713728211]
+[node name="Headphones" type="Sprite2D" parent="World/Objects/StationCoworkerB" unique_id=1999009363]
 position = Vector2(-11, -9)
 texture = ExtResource("22_4yba1")
 centered = false
 offset = Vector2(-4, -8)
 
-[node name="ChairBack" type="Sprite2D" parent="World/Objects" unique_id=181267380]
+[node name="ChairBack" type="Sprite2D" parent="World/Objects" unique_id=390883245]
 position = Vector2(37, 180)
 texture = ExtResource("10_lqmba")
 centered = false
 offset = Vector2(-8, -12)
 
-[node name="StationHire" type="Node2D" parent="World/Objects" unique_id=260739436]
+[node name="StationHire" type="Node2D" parent="World/Objects" unique_id=2116798111]
 position = Vector2(65, 171)
 
-[node name="Desk" type="Sprite2D" parent="World/Objects/StationHire" unique_id=727484895]
+[node name="Desk" type="Sprite2D" parent="World/Objects/StationHire" unique_id=1691699285]
 texture = ExtResource("12_l7brg")
 centered = false
 offset = Vector2(-17, -21)
 
-[node name="ChairTucked" type="Sprite2D" parent="World/Objects/StationHire" unique_id=1244632441]
+[node name="ChairTucked" type="Sprite2D" parent="World/Objects/StationHire" unique_id=172821717]
 position = Vector2(0, -19)
 texture = ExtResource("33_utagv")
 centered = false
 offset = Vector2(-8, -8)
 
-[node name="ChipHire" type="Sprite2D" parent="World/Objects/StationHire" unique_id=1141002545]
+[node name="ChipHire" type="Sprite2D" parent="World/Objects/StationHire" unique_id=1209563514]
 position = Vector2(0, -28)
 texture = ExtResource("34_deb11")
 centered = false
 offset = Vector2(-5, -9)
 
-[node name="PlantLarge2" type="Sprite2D" parent="World/Objects" unique_id=181340744]
+[node name="PlantLarge2" type="Sprite2D" parent="World/Objects" unique_id=1081994705]
 position = Vector2(92, 146)
 texture = ExtResource("7_8hfaf")
 centered = false
 offset = Vector2(-8, -26)
 
-[node name="Stool" type="Sprite2D" parent="World/Objects" unique_id=1096388129]
+[node name="Stool" type="Sprite2D" parent="World/Objects" unique_id=1806882758]
 position = Vector2(158, 102)
 texture = ExtResource("35_jn08t")
 centered = false
 offset = Vector2(-6, -10)
 
-[node name="Stool2" type="Sprite2D" parent="World/Objects" unique_id=626287061]
+[node name="Stool2" type="Sprite2D" parent="World/Objects" unique_id=1645072568]
 position = Vector2(192, 102)
 texture = ExtResource("35_jn08t")
 centered = false
 offset = Vector2(-6, -10)
 
-[node name="RoundTable" type="Sprite2D" parent="World/Objects" unique_id=393818195]
+[node name="RoundTable" type="Sprite2D" parent="World/Objects" unique_id=1132741413]
 position = Vector2(171, 118)
 texture = ExtResource("36_eo0l2")
 centered = false
 offset = Vector2(-15, -20)
 
-[node name="Stool3" type="Sprite2D" parent="World/Objects" unique_id=985110387]
+[node name="Stool3" type="Sprite2D" parent="World/Objects" unique_id=1645072569]
 position = Vector2(156, 126)
 texture = ExtResource("35_jn08t")
 centered = false
 offset = Vector2(-6, -10)
 
-[node name="Stool4" type="Sprite2D" parent="World/Objects" unique_id=577973606]
+[node name="Stool4" type="Sprite2D" parent="World/Objects" unique_id=1645072570]
 position = Vector2(194, 126)
 texture = ExtResource("35_jn08t")
 centered = false
 offset = Vector2(-6, -10)
 
-[node name="Beanbag" type="Sprite2D" parent="World/Objects" unique_id=1144942964]
+[node name="Beanbag" type="Sprite2D" parent="World/Objects" unique_id=1663989237]
 position = Vector2(230, 120)
 texture = ExtResource("37_m2mmu")
 centered = false
 offset = Vector2(-8, -12)
 
-[node name="PlantLarge3" type="Sprite2D" parent="World/Objects" unique_id=1540801785]
+[node name="PlantLarge3" type="Sprite2D" parent="World/Objects" unique_id=1081994706]
 position = Vector2(240, 150)
 texture = ExtResource("7_8hfaf")
 centered = false
 offset = Vector2(-8, -26)
 
-[node name="CoworkerB" type="AnimatedSprite2D" parent="World/Objects" unique_id=1136010727]
+[node name="CoworkerB" type="AnimatedSprite2D" parent="World/Objects" unique_id=951055491]
 position = Vector2(135, 198)
 sprite_frames = ExtResource("38_vwyyq")
 animation = &"walk_down"
@@ -451,14 +451,14 @@ frame = 1
 centered = false
 offset = Vector2(-8, -24)
 
-[node name="CharShadow" type="Sprite2D" parent="World/Objects/CoworkerB" unique_id=1273146924]
+[node name="CharShadow" type="Sprite2D" parent="World/Objects/CoworkerB" unique_id=29173846]
 show_behind_parent = true
 position = Vector2(-1, 0)
 texture = ExtResource("39_8v4vi")
 centered = false
 offset = Vector2(-6, -4)
 
-[node name="Emotes" type="Sprite2D" parent="World/Objects/CoworkerB" unique_id=1389659168]
+[node name="Emotes" type="Sprite2D" parent="World/Objects/CoworkerB" unique_id=759023071]
 position = Vector2(11, -25)
 texture = ExtResource("30_44pim")
 centered = false
@@ -466,89 +466,89 @@ offset = Vector2(-6, -11)
 hframes = 3
 frame = 2
 
-[node name="Bookshelf" type="Sprite2D" parent="World/Objects" unique_id=1069452829]
+[node name="Bookshelf" type="Sprite2D" parent="World/Objects" unique_id=1394437554]
 position = Vector2(17, 216)
 texture = ExtResource("40_pxjmv")
 centered = false
 offset = Vector2(-17, -34)
 
-[node name="Sofa" type="Sprite2D" parent="World/Objects" unique_id=624512766]
+[node name="Sofa" type="Sprite2D" parent="World/Objects" unique_id=380124574]
 position = Vector2(61, 244)
 texture = ExtResource("41_5qqno")
 centered = false
 offset = Vector2(-21, -22)
 
-[node name="Beanbag2" type="Sprite2D" parent="World/Objects" unique_id=31664665]
+[node name="Beanbag2" type="Sprite2D" parent="World/Objects" unique_id=1224553671]
 position = Vector2(94, 252)
 texture = ExtResource("37_m2mmu")
 centered = false
 offset = Vector2(-8, -12)
 
-[node name="PlantLarge4" type="Sprite2D" parent="World/Objects" unique_id=438399349]
+[node name="PlantLarge4" type="Sprite2D" parent="World/Objects" unique_id=1081994707]
 position = Vector2(100, 226)
 texture = ExtResource("7_8hfaf")
 centered = false
 offset = Vector2(-8, -26)
 
-[node name="Beanbag3" type="Sprite2D" parent="World/Objects" unique_id=1016864566]
+[node name="Beanbag3" type="Sprite2D" parent="World/Objects" unique_id=1224553672]
 position = Vector2(132, 260)
 texture = ExtResource("37_m2mmu")
 centered = false
 offset = Vector2(-8, -12)
 
-[node name="PlantLarge5" type="Sprite2D" parent="World/Objects" unique_id=988736781]
+[node name="PlantLarge5" type="Sprite2D" parent="World/Objects" unique_id=1081994708]
 position = Vector2(144, 252)
 texture = ExtResource("7_8hfaf")
 centered = false
 offset = Vector2(-8, -26)
 
-[node name="KitchenCounter" type="Sprite2D" parent="World/Objects" unique_id=719617499]
+[node name="KitchenCounter" type="Sprite2D" parent="World/Objects" unique_id=1064821307]
 position = Vector2(187, 228)
 texture = ExtResource("42_5tec6")
 centered = false
 offset = Vector2(-25, -24)
 
-[node name="CoffeeMachine" type="Sprite2D" parent="World/Objects/KitchenCounter" unique_id=1143330594]
+[node name="CoffeeMachine" type="Sprite2D" parent="World/Objects/KitchenCounter" unique_id=255578791]
 position = Vector2(-12, -16)
 texture = ExtResource("43_isphu")
 centered = false
 offset = Vector2(-7, -18)
 
-[node name="MugGreen" type="Sprite2D" parent="World/Objects/KitchenCounter" unique_id=420340141]
+[node name="MugGreen" type="Sprite2D" parent="World/Objects/KitchenCounter" unique_id=1852932740]
 position = Vector2(2, -22)
 texture = ExtResource("44_xkele")
 centered = false
 offset = Vector2(-3, -7)
 
-[node name="Fridge" type="Sprite2D" parent="World/Objects" unique_id=1287091626]
+[node name="Fridge" type="Sprite2D" parent="World/Objects" unique_id=1133712902]
 position = Vector2(223, 222)
 texture = ExtResource("45_seccr")
 centered = false
 offset = Vector2(-9, -32)
 
-[node name="WaterCooler" type="Sprite2D" parent="World/Objects" unique_id=1895486007]
+[node name="WaterCooler" type="Sprite2D" parent="World/Objects" unique_id=1653042588]
 position = Vector2(243, 230)
 texture = ExtResource("46_1krqr")
 centered = false
 offset = Vector2(-7, -30)
 
-[node name="HUD" type="CanvasLayer" parent="." unique_id=556364251]
+[node name="HUD" type="CanvasLayer" parent="." unique_id=193458278]
 
-[node name="Root" type="Control" parent="HUD" unique_id=1751330596]
+[node name="Root" type="Control" parent="HUD" unique_id=527269337]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
 
-[node name="TopBar" type="Panel" parent="HUD/Root" unique_id=323935893]
+[node name="TopBar" type="Panel" parent="HUD/Root" unique_id=965082128]
 layout_mode = 0
 offset_left = 2.0
 offset_top = 2.0
 offset_right = 268.0
 offset_bottom = 34.0
 
-[node name="IconMoney" type="TextureRect" parent="HUD/Root/TopBar" unique_id=1559502242]
+[node name="IconMoney" type="TextureRect" parent="HUD/Root/TopBar" unique_id=1973841040]
 layout_mode = 0
 offset_left = 4.0
 offset_top = 8.0
@@ -557,7 +557,7 @@ offset_bottom = 8.0
 mouse_filter = 2
 texture = ExtResource("47_5qc32")
 
-[node name="Label" type="Label" parent="HUD/Root/TopBar" unique_id=653056119]
+[node name="Label" type="Label" parent="HUD/Root/TopBar" unique_id=535782143]
 layout_mode = 0
 offset_left = 22.0
 offset_top = 11.0
@@ -566,7 +566,7 @@ offset_bottom = 11.0
 theme_type_variation = &"LabelBold"
 text = "$1,250"
 
-[node name="IconEnergy" type="TextureRect" parent="HUD/Root/TopBar" unique_id=1050135741]
+[node name="IconEnergy" type="TextureRect" parent="HUD/Root/TopBar" unique_id=397666066]
 layout_mode = 0
 offset_left = 84.0
 offset_top = 8.0
@@ -575,7 +575,7 @@ offset_bottom = 8.0
 mouse_filter = 2
 texture = ExtResource("48_yxdcs")
 
-[node name="BarEnergy" type="ProgressBar" parent="HUD/Root/TopBar" unique_id=106836260]
+[node name="BarEnergy" type="ProgressBar" parent="HUD/Root/TopBar" unique_id=2002165342]
 layout_mode = 0
 offset_left = 101.0
 offset_top = 12.0
@@ -586,7 +586,7 @@ theme_type_variation = &"BarEnergy"
 value = 70.0
 show_percentage = false
 
-[node name="Label2" type="Label" parent="HUD/Root/TopBar" unique_id=1092076514]
+[node name="Label2" type="Label" parent="HUD/Root/TopBar" unique_id=500941585]
 layout_mode = 0
 offset_left = 145.0
 offset_top = 11.0
@@ -594,7 +594,7 @@ offset_right = 145.0
 offset_bottom = 11.0
 text = "7/10"
 
-[node name="IconCalendar" type="TextureRect" parent="HUD/Root/TopBar" unique_id=1641515429]
+[node name="IconCalendar" type="TextureRect" parent="HUD/Root/TopBar" unique_id=578657314]
 layout_mode = 0
 offset_left = 176.0
 offset_top = 8.0
@@ -603,7 +603,7 @@ offset_bottom = 8.0
 mouse_filter = 2
 texture = ExtResource("49_mwq8f")
 
-[node name="Label3" type="Label" parent="HUD/Root/TopBar" unique_id=960677576]
+[node name="Label3" type="Label" parent="HUD/Root/TopBar" unique_id=500941586]
 layout_mode = 0
 offset_left = 194.0
 offset_top = 11.0
@@ -611,15 +611,15 @@ offset_right = 194.0
 offset_bottom = 11.0
 text = "Mon 9:40"
 
-[node name="ExpandButton" type="Button" parent="HUD/Root" unique_id=80051218]
+[node name="ExpandButton" type="Button" parent="HUD/Root" unique_id=99360580]
 layout_mode = 0
-offset_left = 110.0
+offset_left = 107.0
 offset_top = 356.0
-offset_right = 164.0
+offset_right = 163.0
 offset_bottom = 373.0
 text = "Expand +"
 
-[node name="BottomBar" type="Control" parent="HUD/Root" unique_id=807546971]
+[node name="BottomBar" type="Control" parent="HUD/Root" unique_id=174322002]
 anchors_preset = 0
 anchor_top = 1.0
 anchor_right = 1.0
@@ -627,21 +627,21 @@ anchor_bottom = 1.0
 offset_top = -88.0
 mouse_filter = 2
 
-[node name="Bg" type="ColorRect" parent="HUD/Root/BottomBar" unique_id=1977527698]
+[node name="Bg" type="ColorRect" parent="HUD/Root/BottomBar" unique_id=400038122]
 layout_mode = 0
 anchor_right = 1.0
 offset_bottom = 88.0
 mouse_filter = 2
 color = Color(0.2901961, 0.22745098, 0.32156864, 1)
 
-[node name="Bg2" type="ColorRect" parent="HUD/Root/BottomBar" unique_id=1417998493]
+[node name="Bg2" type="ColorRect" parent="HUD/Root/BottomBar" unique_id=316356188]
 layout_mode = 0
 anchor_right = 1.0
 offset_bottom = 1.0
 mouse_filter = 2
 color = Color(0.16862746, 0.12941177, 0.20784314, 1)
 
-[node name="Bg3" type="ColorRect" parent="HUD/Root/BottomBar" unique_id=906521561]
+[node name="Bg3" type="ColorRect" parent="HUD/Root/BottomBar" unique_id=316356189]
 layout_mode = 0
 anchor_right = 1.0
 offset_top = 1.0
@@ -649,7 +649,7 @@ offset_bottom = 2.0
 mouse_filter = 2
 color = Color(0.47843137, 0.43137255, 0.49803922, 1)
 
-[node name="WorkButton" type="Button" parent="HUD/Root/BottomBar" unique_id=1872777034]
+[node name="WorkButton" type="Button" parent="HUD/Root/BottomBar" unique_id=290736160]
 layout_mode = 0
 offset_left = 6.0
 offset_top = 8.0
@@ -664,7 +664,7 @@ icon = ExtResource("50_88otr")
 icon_alignment = 1
 vertical_icon_alignment = 0
 
-[node name="LearnButton" type="Button" parent="HUD/Root/BottomBar" unique_id=1819356729]
+[node name="LearnButton" type="Button" parent="HUD/Root/BottomBar" unique_id=1444851599]
 layout_mode = 0
 offset_left = 72.0
 offset_top = 8.0
@@ -678,7 +678,7 @@ icon = ExtResource("51_6b1hh")
 icon_alignment = 1
 vertical_icon_alignment = 0
 
-[node name="ChatButton" type="Button" parent="HUD/Root/BottomBar" unique_id=1328293173]
+[node name="ChatButton" type="Button" parent="HUD/Root/BottomBar" unique_id=361159261]
 layout_mode = 0
 offset_left = 138.0
 offset_top = 8.0
@@ -692,7 +692,7 @@ icon = ExtResource("52_2s0g7")
 icon_alignment = 1
 vertical_icon_alignment = 0
 
-[node name="RestButton" type="Button" parent="HUD/Root/BottomBar" unique_id=607189719]
+[node name="RestButton" type="Button" parent="HUD/Root/BottomBar" unique_id=290521115]
 layout_mode = 0
 offset_left = 204.0
 offset_top = 8.0
@@ -706,7 +706,7 @@ icon = ExtResource("53_qa64p")
 icon_alignment = 1
 vertical_icon_alignment = 0
 
-[node name="IconCode" type="TextureRect" parent="HUD/Root/BottomBar" unique_id=1542803451]
+[node name="IconCode" type="TextureRect" parent="HUD/Root/BottomBar" unique_id=956516261]
 layout_mode = 0
 offset_left = 6.0
 offset_top = 58.0
@@ -715,7 +715,7 @@ offset_bottom = 58.0
 mouse_filter = 2
 texture = ExtResource("50_88otr")
 
-[node name="BarSkill" type="ProgressBar" parent="HUD/Root/BottomBar" unique_id=1666799414]
+[node name="BarSkill" type="ProgressBar" parent="HUD/Root/BottomBar" unique_id=779007733]
 layout_mode = 0
 offset_left = 23.0
 offset_top = 63.0
@@ -726,7 +726,7 @@ theme_type_variation = &"BarSkill"
 value = 60.0
 show_percentage = false
 
-[node name="Label" type="Label" parent="HUD/Root/BottomBar" unique_id=1090521547]
+[node name="Label" type="Label" parent="HUD/Root/BottomBar" unique_id=926204353]
 layout_mode = 0
 offset_left = 57.0
 offset_top = 61.0
@@ -735,7 +735,7 @@ offset_bottom = 61.0
 theme_type_variation = &"LabelLight"
 text = "12"
 
-[node name="IconSocial" type="TextureRect" parent="HUD/Root/BottomBar" unique_id=904100968]
+[node name="IconSocial" type="TextureRect" parent="HUD/Root/BottomBar" unique_id=742776965]
 layout_mode = 0
 offset_left = 77.0
 offset_top = 58.0
@@ -744,7 +744,7 @@ offset_bottom = 58.0
 mouse_filter = 2
 texture = ExtResource("52_2s0g7")
 
-[node name="BarSocial" type="ProgressBar" parent="HUD/Root/BottomBar" unique_id=1319667614]
+[node name="BarSocial" type="ProgressBar" parent="HUD/Root/BottomBar" unique_id=2089459601]
 layout_mode = 0
 offset_left = 94.0
 offset_top = 63.0
@@ -755,7 +755,7 @@ theme_type_variation = &"BarSocial"
 value = 25.0
 show_percentage = false
 
-[node name="Label2" type="Label" parent="HUD/Root/BottomBar" unique_id=1011984724]
+[node name="Label2" type="Label" parent="HUD/Root/BottomBar" unique_id=499972627]
 layout_mode = 0
 offset_left = 128.0
 offset_top = 61.0
@@ -764,7 +764,7 @@ offset_bottom = 61.0
 theme_type_variation = &"LabelLight"
 text = "5"
 
-[node name="IconHeart" type="TextureRect" parent="HUD/Root/BottomBar" unique_id=1743680615]
+[node name="IconHeart" type="TextureRect" parent="HUD/Root/BottomBar" unique_id=1505833054]
 layout_mode = 0
 offset_left = 142.0
 offset_top = 58.0
@@ -773,7 +773,7 @@ offset_bottom = 58.0
 mouse_filter = 2
 texture = ExtResource("53_qa64p")
 
-[node name="BarProgress" type="ProgressBar" parent="HUD/Root/BottomBar" unique_id=1087700621]
+[node name="BarProgress" type="ProgressBar" parent="HUD/Root/BottomBar" unique_id=129825259]
 layout_mode = 0
 offset_left = 159.0
 offset_top = 63.0
@@ -784,7 +784,7 @@ theme_type_variation = &"BarProgress"
 value = 80.0
 show_percentage = false
 
-[node name="LevelChip" type="PanelContainer" parent="HUD/Root/BottomBar" unique_id=176033673]
+[node name="LevelChip" type="PanelContainer" parent="HUD/Root/BottomBar" unique_id=403460765]
 layout_mode = 0
 offset_left = 232.0
 offset_top = 59.0
@@ -792,8 +792,8 @@ offset_right = 232.0
 offset_bottom = 59.0
 theme_type_variation = &"PanelChip"
 
-[node name="Label" type="Label" parent="HUD/Root/BottomBar/LevelChip" unique_id=131148469]
+[node name="Label" type="Label" parent="HUD/Root/BottomBar/LevelChip" unique_id=1093775180]
 layout_mode = 2
-theme_type_variation = &"LabelBold"
+theme_type_variation = &"LabelChip"
 text = "Lv 2"
 horizontal_alignment = 1

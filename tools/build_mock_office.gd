@@ -41,12 +41,45 @@ func _init() -> void:
 	var err := scene.pack(scene_root)
 	if err == OK:
 		err = ResourceSaver.save(scene, OUT)
+	if err == OK:
+		err = _stabilize_unique_ids(OUT)
 	print("wrote " if err == OK else "FAILED ", OUT)
 	scene_root.free()
 	quit(0 if err == OK else 1)
 
 
 # ------------------------------------------------------------------ helpers
+## PackedScene.pack() gives every node a random `unique_id`, so each rebuild rewrote every
+## [node] line. Godot has no script API to set it, so rewrite the saved text with a hash of
+## each node's path: the same tree always produces the same file.
+func _stabilize_unique_ids(path: String) -> Error:
+	var text := FileAccess.get_file_as_string(path)
+	if text.is_empty():
+		return FileAccess.get_open_error()
+	var name_re := RegEx.create_from_string('^\\[node name="([^"]+)"')
+	var parent_re := RegEx.create_from_string(' parent="([^"]*)"')
+	var id_re := RegEx.create_from_string(' unique_id=\\d+')
+	var used := {}
+	var lines := text.split("\n")
+	for i in lines.size():
+		var n := name_re.search(lines[i])
+		if n == null or id_re.search(lines[i]) == null:
+			continue
+		var p := parent_re.search(lines[i])
+		var node_path := n.get_string(1)  # scene root
+		if p != null:
+			node_path = n.get_string(1) if p.get_string(1) == "." else p.get_string(1) + "/" + n.get_string(1)
+		var id := node_path.hash() & 0x7FFFFFFF
+		while id == 0 or used.has(id):
+			id = (id + 1) & 0x7FFFFFFF
+		used[id] = true
+		lines[i] = id_re.sub(lines[i], " unique_id=%d" % id)
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f == null:
+		return FileAccess.get_open_error()
+	f.store_string("\n".join(lines))
+	return OK
+
 func _add(parent: Node, node: Node, node_name: String) -> Node:
 	node.name = node_name
 	parent.add_child(node, true)
@@ -261,11 +294,12 @@ func _build_hud() -> void:
 	_icon(top, "icon_calendar", Vector2(176, 8))
 	_label(top, "Mon 9:40", Vector2(194, 11))
 
-	# Expansion button over the concrete strip (world row 19 + 14 px)
+	# Expansion button over the concrete strip (world row 19 + 14 px), centred on the world
+	# like the mock: text width 45 + 11 px padding.
 	var exp := _add(ui, Button.new(), "ExpandButton") as Button
 	exp.text = "Expand +"
-	exp.position = Vector2(110, 38 + 19 * 16 + 14)
-	exp.size = Vector2(54, 17)
+	exp.size = Vector2(56, 17)
+	exp.position = Vector2(WORLD_ORIGIN.x + floorf((256 - 55) / 2.0), 38 + 19 * 16 + 14)
 
 	# Bottom bar, anchored to the bottom edge so taller phones keep it at the thumb.
 	var bottom := _add(ui, Control.new(), "BottomBar") as Control
@@ -305,7 +339,7 @@ func _build_hud() -> void:
 	var lv := _add(bottom, PanelContainer.new(), "LevelChip") as PanelContainer
 	lv.theme_type_variation = "PanelChip"
 	lv.position = Vector2(232, sy - 1)
-	var lvl := _label(lv, "Lv 2", Vector2.ZERO, "LabelBold")
+	var lvl := _label(lv, "Lv 2", Vector2.ZERO, "LabelChip")
 	lvl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 
