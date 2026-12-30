@@ -1,0 +1,274 @@
+{
+ "events": [
+  {
+   "id": "EV_DEBT_COMES_DUE",
+   "category": "debt",
+   "tags": [],
+   "title": "The Hardcoded Value",
+   "text": "Remember that shortcut? A customer in another timezone just found it.",
+   "portrait": "marisol",
+   "weight": 12,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": null,
+   "scheduled": false,
+   "conditions": {
+    "days_since_flag_gte": {
+     "shortcut_taken": 14
+    }
+   },
+   "choices": [
+    {
+     "text": "Own it and fix it",
+     "uses_block": true,
+     "outcomes": [
+      {
+       "text": "You own it in standup. Respect.",
+       "effects": {
+        "rep": 2,
+        "debt": -4,
+        "stress": 4,
+        "clear_flags": [
+         "shortcut_taken"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "text": "Quietly fix it",
+     "uses_block": true,
+     "outcomes": [
+      {
+       "text": "Fixed. Nobody needs to know.",
+       "effects": {
+        "debt": -4,
+        "clear_flags": [
+         "shortcut_taken"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "text": "Patch over it",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "chance": 0.7,
+       "text": "Another patch on the patch.",
+       "effects": {
+        "debt": 4,
+        "clear_flags": [
+         "shortcut_taken"
+        ]
+       }
+      },
+      {
+       "chance": 0.3,
+       "text": "The patch breaks something else.",
+       "effects": {
+        "debt": 4,
+        "rep": -5,
+        "incidents_caused": 1,
+        "clear_flags": [
+         "shortcut_taken"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_DEBT_REFACTOR_PITCH",
+   "category": "debt",
+   "tags": [],
+   "title": "The Refactor Proposal",
+   "text": "The codebase is creaking. Every change breaks two other things.",
+   "portrait": "odessa",
+   "weight": 8,
+   "weight_formula": null,
+   "cooldown_days": 30,
+   "limit": null,
+   "scheduled": false,
+   "conditions": {
+    "debt_gte": 50
+   },
+   "choices": [
+    {
+     "text": "Write a proposal",
+     "uses_block": true,
+     "check": {
+      "skill": "com",
+      "difficulty": 4
+     },
+     "result": {
+      "success": [
+       {
+        "text": "Approved! A Refactor Epic joins next sprint.",
+        "effects": {
+         "xp": {
+          "arc": 25,
+          "com": 15
+         },
+         "rep": 4,
+         "add_task": {
+          "type": "debt",
+          "points": 5,
+          "title_key": "Refactor Epic",
+          "on_complete": {
+           "debt": -15
+          }
+         }
+        }
+       }
+      ],
+      "fail": [
+       {
+        "text": "Good doc, but there's no time this quarter.",
+        "effects": {
+         "xp": {
+          "arc": 25,
+          "com": 15
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "text": "Grumble in chat",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Cathartic, but not a plan.",
+       "effects": {
+        "stress": -3,
+        "rep": -1
+       }
+      }
+     ]
+    },
+    {
+     "text": "Refactor this weekend",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Saturday well spent. The code is calmer.",
+       "effects": {
+        "consume_weekend_block": 1,
+        "debt": -8,
+        "stress": 6,
+        "xp": {
+         "cod": 20
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_DEBT_ANCIENT_MODULE",
+   "category": "debt",
+   "tags": [],
+   "title": "Here Be Dragons",
+   "text": "Your task touches a module last edited 9 years ago. The comments are in all caps.",
+   "portrait": "player",
+   "weight": 7,
+   "weight_formula": null,
+   "cooldown_days": 20,
+   "limit": null,
+   "scheduled": false,
+   "conditions": {
+    "active_task_type": [
+     "feature",
+     "debt"
+    ]
+   },
+   "choices": [
+    {
+     "text": "Read it all first",
+     "uses_block": true,
+     "outcomes": [
+      {
+       "text": "You understand it now. Work goes faster.",
+       "effects": {
+        "xp": {
+         "arc": 20,
+         "dbg": 10
+        },
+        "task_efficiency_mult": 1.2
+       }
+      }
+     ]
+    },
+    {
+     "text": "Edit and pray",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "It compiles. That's something.",
+       "effects": {
+        "task_rushed": true
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_DEBT_FLAKY_TESTS",
+   "category": "debt",
+   "tags": [],
+   "title": "Flaky Tests",
+   "text": "CI fails one run in three. Everyone just hits retry.",
+   "portrait": "rin",
+   "weight": 8,
+   "weight_formula": null,
+   "cooldown_days": 20,
+   "limit": null,
+   "scheduled": false,
+   "conditions": {
+    "debt_gte": 30
+   },
+   "choices": [
+    {
+     "text": "Hunt the flake",
+     "uses_block": true,
+     "outcomes": [
+      {
+       "text": "A shared temp dir. Fixed. CI is green.",
+       "effects": {
+        "xp": {
+         "dbg": 25
+        },
+        "debt": -3,
+        "rep": 3,
+        "modifier": {
+         "id": "ci_green",
+         "stat": "efficiency",
+         "mult": 1.05,
+         "days": 10
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Hit retry",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Green on the third try. It'll be fine.",
+       "effects": {
+        "hook": "flaky_retry"
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

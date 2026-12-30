@@ -1,0 +1,21 @@
+{
+  "_doc": "GDD 3.8 employer tiers. Keys are employer ids.",
+  "pebblebyte": {
+    "name": "Pebblebyte", "tier": "startup", "salary_mult": 0.85, "start_debt": 55, "passive_debt_week": 1,
+    "meetings_mod": -1, "oncall_every": 3, "promo_quarters_mod": -1, "expected_mult": 1.0,
+    "tag_weights": {"chaos": 1.5}, "layoff_chance": 0.02, "interview_threshold": 55,
+    "posting_skills": ["cod", "dbg", "com"], "palette": "startup"
+  },
+  "harborline": {
+    "name": "Harborline Software", "tier": "mid", "salary_mult": 1.0, "start_debt": 35, "passive_debt_week": 0,
+    "meetings_mod": 0, "oncall_every": 4, "promo_quarters_mod": 0, "expected_mult": 1.0,
+    "tag_weights": {}, "layoff_chance": 0.0, "interview_threshold": 62,
+    "posting_skills": ["cod", "arc", "com"], "palette": "mid"
+  },
+  "omnistack": {
+    "name": "Omnistack", "tier": "big", "salary_mult": 1.3, "start_debt": 25, "passive_debt_week": 0,
+    "meetings_mod": 2, "oncall_every": 6, "promo_quarters_mod": 1, "expected_mult": 1.1,
+    "tag_weights": {"process": 1.5}, "layoff_chance": 0.0, "interview_threshold": 70,
+    "posting_skills": ["cod", "arc", "dbg"], "palette": "big"
+  }
+}

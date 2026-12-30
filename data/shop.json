@@ -1,0 +1,17 @@
+{
+  "_doc": "GDD 5.2 Desk Shop (in-game money only), books, courses and treats.",
+  "desk_items": [
+    {"id": "plant", "name": "Desk plant", "price": 60, "desc": "Stress -1 every week", "effect": {"weekly_stress": -1}},
+    {"id": "keyboard", "name": "Mech keyboard", "price": 150, "desc": "Coding XP +5%", "effect": {"xp_bonus": {"cod": 0.05}}},
+    {"id": "monitor", "name": "Second monitor", "price": 250, "desc": "Work efficiency x1.03", "effect": {"efficiency_mult": 1.03}},
+    {"id": "headphones", "name": "Headphones", "price": 300, "desc": "Meeting stress +3 becomes +1", "effect": {"meeting_stress": 1}},
+    {"id": "chair", "name": "Ergonomic chair", "price": 400, "desc": "Morning energy +5", "effect": {"morning_energy": 5}},
+    {"id": "espresso", "name": "Home espresso", "price": 600, "desc": "Coffee gives +20 energy", "effect": {"coffee_energy": 20}}
+  ],
+  "book": {"price": 40, "desc": "Learn and Study XP +25% in one skill"},
+  "course": {"price": 300, "charges": 5, "desc": "5 charges. Each gives one Learn or Study +50% XP"},
+  "treats": [
+    {"id": "massage", "name": "Massage", "price": 120, "blocks": 1, "stress": -20, "per_quarter": 0},
+    {"id": "trip", "name": "Weekend trip", "price": 400, "blocks": 2, "stress": -40, "per_quarter": 1}
+  ]
+}

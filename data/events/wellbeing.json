@@ -1,0 +1,237 @@
+{
+ "events": [
+  {
+   "id": "EV_WB_BURNOUT_WARNING",
+   "category": "wellbeing",
+   "tags": [],
+   "title": "Running on Fumes",
+   "text": "You read the same line of code six times. Your eye is twitching.",
+   "portrait": "player",
+   "weight": 0,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": {
+    "per": "quarter",
+    "count": 1
+   },
+   "scheduled": true,
+   "conditions": {
+    "stress_gte": 75
+   },
+   "choices": [
+    {
+     "text": "PTO day tomorrow",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "A day off. The world keeps spinning.",
+       "effects": {
+        "skip_days": {
+         "n": 1,
+         "start": "tomorrow"
+        },
+        "stress": -25
+       }
+      }
+     ]
+    },
+    {
+     "text": "Talk to Marisol",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Marisol clears some meetings for you.",
+       "effects": {
+        "xp": {
+         "com": 10
+        },
+        "meetings_per_week_delta": {
+         "value": -1,
+         "days": 10
+        },
+        "stress": -10
+       }
+      }
+     ]
+    },
+    {
+     "text": "Push through",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "You can rest when this is done. Right?",
+       "effects": {
+        "set_flags": [
+         "ignored_warning"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_WB_OFFICE_CAT",
+   "category": "wellbeing",
+   "tags": [],
+   "title": "Null Has Chosen Your Keyboard",
+   "text": "Null, the office cat, is asleep on your keyboard. Purring.",
+   "portrait": "null",
+   "weight": 6,
+   "weight_formula": null,
+   "cooldown_days": 7,
+   "limit": null,
+   "scheduled": false,
+   "conditions": {},
+   "choices": [
+    {
+     "text": "Pet the cat",
+     "uses_block": true,
+     "outcomes": [
+      {
+       "text": "Ten minutes of purring. Bliss.",
+       "effects": {
+        "stress": -8,
+        "energy": 5
+       }
+      }
+     ]
+    },
+    {
+     "text": "Gently relocate Null",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "chance": 0.3,
+       "text": "Null walked across the keys first. 'lol' reacts all round.",
+       "effects": {
+        "rep": 1
+       }
+      },
+      {
+       "chance": 0.7,
+       "text": "Null glares and stalks off.",
+       "effects": {}
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_WB_DINNER_INVITE",
+   "category": "wellbeing",
+   "tags": [],
+   "title": "Dinner Tonight?",
+   "text": "Theo: 'A few of us are getting ramen tonight. You in?'",
+   "portrait": "theo",
+   "weight": 7,
+   "weight_formula": null,
+   "cooldown_days": 10,
+   "limit": null,
+   "scheduled": false,
+   "conditions": {
+    "weekday_in": [
+     1,
+     2,
+     3,
+     4
+    ],
+    "behind_pace": true
+   },
+   "choices": [
+    {
+     "text": "Go",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Great ramen, better company.",
+       "effects": {
+        "force_evening": {
+         "action": "hang_out",
+         "free": true
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Keep working",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "You stay late to catch up.",
+       "effects": {
+        "force_evening": "overtime"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_WB_SNIFFLES",
+   "category": "wellbeing",
+   "tags": [],
+   "title": "The Sniffles",
+   "text": "Your nose is running and your head feels like cotton wool.",
+   "portrait": "player",
+   "weight": 5,
+   "weight_formula": null,
+   "cooldown_days": 30,
+   "limit": null,
+   "scheduled": false,
+   "conditions": {
+    "block": "morning",
+    "energy_lt": 75
+   },
+   "choices": [
+    {
+     "text": "Work from bed",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Blanket, tea, laptop. Slow going.",
+       "effects": {
+        "modifier": {
+         "id": "sniffles",
+         "stat": "efficiency",
+         "mult": 0.6,
+         "days": 1
+        },
+        "stress": 5
+       }
+      }
+     ]
+    },
+    {
+     "text": "Sick day",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Soup and naps. You feel better already.",
+       "effects": {
+        "skip_days": {
+         "n": 1,
+         "start": "today"
+        },
+        "stress": -5
+       }
+      }
+     ]
+    },
+    {
+     "text": "Tough it out",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "You sneeze through standup. People edge away.",
+       "effects": {
+        "rep": -3
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
