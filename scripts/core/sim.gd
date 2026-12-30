@@ -157,10 +157,10 @@ func week_in_quarter() -> int: return (int(st.day) % 30) / 5 + 1
 
 func calendar_label() -> String:
 	var wd: String = D.strings.weekdays[weekday()]
-	if st.stage.begins_with("weekend"):
+	if st.stage in ["weekend_action", "weekend_end"]:
 		wd = D.strings.weekdays[5 + mini(int(st.weekend.block), 1)]
 		return "Y%d Q%d W%d %s" % [year(), quarter_in_year(), week_in_quarter(), wd]
-	var blk: String = D.strings.blocks[mini(int(st.block), 3)]
+	var blk: String = D.strings.blocks[3 if st.stage in ["day_end", "weekend_start"] else mini(int(st.block), 3)]
 	return "Y%d Q%d W%d %s - %s" % [year(), quarter_in_year(), week_in_quarter(), wd, blk]
 
 
@@ -1527,11 +1527,11 @@ func promotion_checklist() -> Array:
 	var req: Dictionary = D.b("promotion.requirements").get(str(level()), {})
 	var need_q := int(D.level_info(level()).min_quarters) + int(employer().get("promo_quarters_mod", 0))
 	need_q = maxi(need_q, 1)
-	out.append({"key": "quarters", "label": "Quarters at level %d (you: %d)" % [need_q, int(st.job.quarters_at_level)],
+	out.append({"key": "quarters", "label": "Quarters at level: %d - you: %d" % [need_q, int(st.job.quarters_at_level)],
 		"met": int(st.job.quarters_at_level) >= need_q})
 	for s in req.get("skills", {}):
 		var need := int(req.skills[s])
-		out.append({"key": "skill", "label": "%s %d (you: %d)" % [D.s("skills." + s), need, skill(s)], "met": skill(s) >= need})
+		out.append({"key": "skill", "label": "%s %d - you: %d" % [D.s("skills." + s), need, skill(s)], "met": skill(s) >= need})
 	if req.has("ratings"):
 		var rr: Dictionary = req.ratings
 		var hist: Array = st.job.rating_history
@@ -1544,7 +1544,7 @@ func promotion_checklist() -> Array:
 		var lbl := ("Last rating %s or better" % rname) if int(rr.of_last) == 1 else ("%d of last %d at %s+" % [int(rr.need), int(rr.of_last), rname])
 		out.append({"key": "ratings", "label": lbl, "met": good >= int(rr.need)})
 	if req.has("rep"):
-		out.append({"key": "rep", "label": "Reputation %d (you: %d)" % [int(req.rep), int(rep())], "met": rep() >= float(req.rep)})
+		out.append({"key": "rep", "label": "Reputation %d - you: %d" % [int(req.rep), int(rep())], "met": rep() >= float(req.rep)})
 	if req.has("oncall_weeks"):
 		out.append({"key": "oncall", "label": "On-call week completed", "met": int(st.career.oncall_weeks) >= int(req.oncall_weeks)})
 	if req.get("staff_project", false):
