@@ -294,11 +294,12 @@ func _build_hud() -> void:
 	_icon(top, "icon_calendar", Vector2(176, 8))
 	_label(top, "Mon 9:40", Vector2(194, 11))
 
-	# Expansion button over the concrete strip (world row 19 + 14 px)
+	# Expansion button over the concrete strip (world row 19 + 14 px), centred on the world
+	# like the mock: text width 45 + 11 px padding.
 	var exp := _add(ui, Button.new(), "ExpandButton") as Button
 	exp.text = "Expand +"
-	exp.position = Vector2(110, 38 + 19 * 16 + 14)
-	exp.size = Vector2(54, 17)
+	exp.size = Vector2(56, 17)
+	exp.position = Vector2(WORLD_ORIGIN.x + floorf((256 - 55) / 2.0), 38 + 19 * 16 + 14)
 
 	# Bottom bar, anchored to the bottom edge so taller phones keep it at the thumb.
 	var bottom := _add(ui, Control.new(), "BottomBar") as Control
@@ -338,7 +339,7 @@ func _build_hud() -> void:
 	var lv := _add(bottom, PanelContainer.new(), "LevelChip") as PanelContainer
 	lv.theme_type_variation = "PanelChip"
 	lv.position = Vector2(232, sy - 1)
-	var lvl := _label(lv, "Lv 2", Vector2.ZERO, "LabelBold")
+	var lvl := _label(lv, "Lv 2", Vector2.ZERO, "LabelChip")
 	lvl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 

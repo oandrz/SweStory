@@ -613,9 +613,9 @@ text = "Mon 9:40"
 
 [node name="ExpandButton" type="Button" parent="HUD/Root" unique_id=99360580]
 layout_mode = 0
-offset_left = 110.0
+offset_left = 107.0
 offset_top = 356.0
-offset_right = 164.0
+offset_right = 163.0
 offset_bottom = 373.0
 text = "Expand +"
 
@@ -794,6 +794,6 @@ theme_type_variation = &"PanelChip"
 
 [node name="Label" type="Label" parent="HUD/Root/BottomBar/LevelChip" unique_id=1093775180]
 layout_mode = 2
-theme_type_variation = &"LabelBold"
+theme_type_variation = &"LabelChip"
 text = "Lv 2"
 horizontal_alignment = 1
