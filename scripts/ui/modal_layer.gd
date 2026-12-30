@@ -13,6 +13,7 @@ var scrim: ColorRect
 var panel: PanelContainer
 var scroll: ScrollContainer
 var body: VBoxContainer
+var header: VBoxContainer  # pinned above the scroll area (e.g. the planning capacity bar)
 var footer: VBoxContainer  # pinned under the scroll area (primary buttons stay visible)
 var shown_modal = null  # the Sim modal Dictionary currently drawn
 var sheet := ""  # UI sheet kind, "" when none
@@ -37,6 +38,8 @@ func _ready() -> void:
 	add_child(panel)
 	var outer := UIKit.vbox(4)
 	panel.add_child(outer)
+	header = UIKit.vbox(4)
+	outer.add_child(header)
 	scroll = ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	outer.add_child(scroll)
@@ -61,8 +64,11 @@ func _show() -> void:
 		return
 	# Bottom-anchored panel, placed explicitly from the viewport size.
 	var vp := get_viewport_rect().size
-	var max_h := vp.y * 0.82 - footer.get_combined_minimum_size().y
-	footer.visible = footer.get_child_count() > 0
+	var max_h := vp.y * 0.82
+	for box in [header, footer]:
+		box.visible = box.get_child_count() > 0
+		if box.visible:
+			max_h -= box.get_combined_minimum_size().y + 4
 	var h := minf(body.get_combined_minimum_size().y + 4, max_h)
 	scroll.custom_minimum_size = Vector2(INNER_W, h)
 	panel.size = Vector2(PANEL_W, 0)
@@ -73,7 +79,7 @@ func _show() -> void:
 
 
 func _clear() -> void:
-	for box in [body, footer]:
+	for box in [header, body, footer]:
 		for c in box.get_children():
 			box.remove_child(c)
 			c.queue_free()
@@ -264,6 +270,10 @@ func _planning(m: Dictionary) -> void:
 	bar.max_value = 150
 	body.add_child(bar)
 	var cap_label := _line("")
+	# Keep the title and capacity readout visible while scrolling long card lists (QA OIN-24 B4).
+	for n in body.get_children():
+		body.remove_child(n)
+		header.add_child(n)
 	if float(m.carry_points) > 0:
 		_line("Carried over: %d pt, auto-committed" % int(m.carry_points)).add_theme_color_override("font_color", UIKit.MUTED)
 	var start_btn: Button
