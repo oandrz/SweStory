@@ -1,0 +1,32 @@
+[gd_resource type="TileSet" format=3]
+
+[ext_resource type="Texture2D" path="res://art/tiles/tiles_office_atlas_16.png" id="1_g0n6f"]
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_uel8a"]
+texture = ExtResource("1_g0n6f")
+0:0/0 = 0
+0:0/0/custom_data_0 = "floor_wood_a"
+1:0/0 = 0
+1:0/0/custom_data_0 = "floor_wood_b"
+2:0/0 = 0
+2:0/0/custom_data_0 = "floor_wood_wall_shadow"
+3:0/0 = 0
+3:0/0/custom_data_0 = "rug_teal"
+4:0/0 = 0
+4:0/0/custom_data_0 = "floor_kitchen"
+5:0/0 = 0
+5:0/0/custom_data_0 = "floor_concrete"
+6:0/0 = 0
+6:0/0/custom_data_0 = "floor_concrete_tape"
+7:0/0 = 0
+7:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
+7:0/0/custom_data_0 = "wall_upper"
+8:0/0 = 0
+8:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
+8:0/0/custom_data_0 = "wall_lower"
+
+[resource]
+physics_layer_0/collision_layer = 1
+custom_data_layer_0/name = "tile_name"
+custom_data_layer_0/type = 4
+sources/0 = SubResource("TileSetAtlasSource_uel8a")

@@ -1,0 +1,25 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://art/props/prop_server_rack_18x34_f2.png" id="1_tlskp"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_i1wus"]
+atlas = ExtResource("1_tlskp")
+region = Rect2(0, 0, 18, 34)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_lw664"]
+atlas = ExtResource("1_tlskp")
+region = Rect2(18, 0, 18, 34)
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_i1wus")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_lw664")
+}],
+"loop": 1,
+"name": &"default",
+"speed": 2.0
+}]
