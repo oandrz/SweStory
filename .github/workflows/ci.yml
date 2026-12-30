@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GODOT_VERSION: "4.7.2"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Godot
+        run: |
+          curl -sSLf -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip
+          mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" /usr/local/bin/godot
+          godot --version
+
+      - name: Import project (class cache)
+        run: godot --headless --editor --quit || true
+
+      - name: Validate events and text (GDD 3.10)
+        run: godot --headless --script res://tools/validate_events.gd
+
+      - name: Test suite
+        run: godot --headless --script res://tools/run_tests.gd
+
+      - name: Save-file safety (real autoloads)
+        run: godot --headless --path . res://tools/tests/save_safety_test.tscn
+
+      - name: Bot year, 10 seeds, with save round-trips
+        run: godot --headless --script res://tools/run_bot.gd -- --seeds 10 --days 120 --roundtrip

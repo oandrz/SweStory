@@ -1,0 +1,299 @@
+{
+ "events": [
+  {
+   "id": "EV_CR_47_COMMENTS",
+   "category": "review",
+   "tags": [],
+   "title": "47 Comments",
+   "text": "Callum left 47 comments on your PR. Eleven are about blank lines.",
+   "portrait": "callum",
+   "weight": 9,
+   "weight_formula": null,
+   "cooldown_days": 10,
+   "limit": null,
+   "scheduled": false,
+   "conditions": {
+    "days_since_task_completed_lte": 2
+   },
+   "choices": [
+    {
+     "text": "Address every one",
+     "uses_block": true,
+     "outcomes": [
+      {
+       "text": "Every nit fixed. Callum approves, grudgingly.",
+       "effects": {
+        "xp": {
+         "cod": 10,
+         "com": 15
+        },
+        "stress": 4,
+        "rep": 2
+       }
+      }
+     ]
+    },
+    {
+     "text": "Hop on a quick call",
+     "uses_block": false,
+     "check": {
+      "skill": "com",
+      "difficulty": 3
+     },
+     "result": {
+      "success": [
+       {
+        "text": "Ten minutes on a call settles it. Approved.",
+        "effects": {
+         "rep": 3,
+         "xp": {
+          "com": 10
+         }
+        }
+       }
+      ],
+      "fail": [
+       {
+        "text": "The call becomes a debate. Still not approved.",
+        "effects": {
+         "stress": 6
+        }
+       }
+      ]
+     }
+    },
+    {
+     "text": "Propose a linter",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "chance": 0.5,
+       "text": "The team loves it. No more blank-line debates.",
+       "effects": {
+        "xp": {
+         "arc": 15
+        },
+        "debt": -2,
+        "rep": 3
+       }
+      },
+      {
+       "chance": 0.5,
+       "text": "Callum takes it personally.",
+       "effects": {
+        "xp": {
+         "arc": 15
+        },
+        "debt": -2,
+        "rep": -2
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_CR_LGTM",
+   "category": "review",
+   "tags": [],
+   "title": "Just Approve It?",
+   "text": "A 2,000-line PR: 'pls approve, demo in an hour'",
+   "portrait": "theo",
+   "weight": 9,
+   "weight_formula": null,
+   "cooldown_days": 10,
+   "limit": null,
+   "scheduled": false,
+   "conditions": {},
+   "choices": [
+    {
+     "text": "Approve",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "chance": 0.35,
+       "text": "LGTM. Something slipped through, though.",
+       "effects": {
+        "rep": 2,
+        "escaped_bugs_team": 1
+       }
+      },
+      {
+       "chance": 0.65,
+       "text": "LGTM. It shipped fine. This time.",
+       "effects": {
+        "rep": 2
+       }
+      }
+     ]
+    },
+    {
+     "text": "Review it carefully",
+     "uses_block": true,
+     "outcomes": [
+      {
+       "chance": 0.7,
+       "text": "You catch two real bugs. People notice.",
+       "effects": {
+        "xp": {
+         "cod": 15,
+         "dbg": 10
+        },
+        "reviews": 2,
+        "rep": 3
+       }
+      },
+      {
+       "chance": 0.3,
+       "text": "Solid review, but the demo slipped.",
+       "effects": {
+        "xp": {
+         "cod": 15,
+         "dbg": 10
+        },
+        "reviews": 2
+       }
+      }
+     ]
+    },
+    {
+     "text": "Ask them to split it",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Four small PRs arrive. Much better.",
+       "effects": {
+        "xp": {
+         "com": 10
+        },
+        "debt": -1,
+        "collab": 1
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_CR_NEW_HIRE_PR",
+   "category": "review",
+   "tags": [],
+   "title": "Their First PR",
+   "text": "The new hire opened their first PR. It works, but it is a little rough.",
+   "portrait": "newhire",
+   "weight": 7,
+   "weight_formula": null,
+   "cooldown_days": 20,
+   "limit": null,
+   "scheduled": false,
+   "conditions": {
+    "level_min": 3
+   },
+   "choices": [
+    {
+     "text": "Kind, thorough review",
+     "uses_block": true,
+     "outcomes": [
+      {
+       "text": "They learn a lot and thank you in standup.",
+       "effects": {
+        "xp": {
+         "ldr": 20,
+         "com": 10
+        },
+        "rep": 3,
+        "collab": 2
+       }
+      }
+     ]
+    },
+    {
+     "text": "Rewrite it yourself",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Faster, but they look a bit crushed.",
+       "effects": {
+        "xp": {
+         "cod": 10
+        },
+        "rep": -2
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_CR_STYLE_WAR",
+   "category": "review",
+   "tags": [],
+   "title": "Tabs vs. Spaces, Round 9",
+   "text": "The formatting debate is back. The thread has 80 replies and a poll.",
+   "portrait": "callum",
+   "weight": 6,
+   "weight_formula": null,
+   "cooldown_days": 30,
+   "limit": null,
+   "scheduled": false,
+   "conditions": {},
+   "choices": [
+    {
+     "text": "Call a vote, move on",
+     "uses_block": false,
+     "check": {
+      "skill": "com",
+      "difficulty": 2
+     },
+     "result": {
+      "success": [
+       {
+        "text": "The vote passes. Peace returns.",
+        "effects": {
+         "rep": 2,
+         "stress": -2
+        }
+       }
+      ],
+      "fail": [
+       {
+        "text": "Nobody votes. The thread grows.",
+        "effects": {
+         "stress": 3
+        }
+       }
+      ]
+     }
+    },
+    {
+     "text": "Write a 3-page rebuttal",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Impressive. Also, nobody read it.",
+       "effects": {
+        "xp": {
+         "com": 5
+        },
+        "stress": 4,
+        "rep": -1
+       }
+      }
+     ]
+    },
+    {
+     "text": "Mute the thread",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Blissful silence.",
+       "effects": {
+        "stress": -3
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

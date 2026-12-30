@@ -1,0 +1,311 @@
+{
+ "events": [
+  {
+   "id": "EV_BUG_FRIDAY",
+   "category": "bug",
+   "tags": [
+    "chaos"
+   ],
+   "title": "4:55 PM on a Friday",
+   "text": "The Save button vanished in dark mode. Marisol: 'Anyone free to peek?'",
+   "portrait": "marisol",
+   "weight": 10,
+   "weight_formula": null,
+   "cooldown_days": 10,
+   "limit": null,
+   "scheduled": false,
+   "conditions": {
+    "weekday": 5,
+    "block": "afternoon"
+   },
+   "choices": [
+    {
+     "text": "Fix it now",
+     "uses_block": true,
+     "check": {
+      "skill": "dbg",
+      "difficulty": 3
+     },
+     "result": {
+      "success": [
+       {
+        "text": "Found it in five minutes. Marisol sends a thank-you gif.",
+        "effects": {
+         "rep": 5,
+         "xp": {
+          "dbg": 25
+         },
+         "force_evening": "overtime"
+        }
+       }
+      ],
+      "fail": [
+       {
+        "text": "Half fixed. The rest goes on the board for Monday.",
+        "effects": {
+         "rep": 2,
+         "xp": {
+          "dbg": 15
+         },
+         "add_task": {
+          "type": "bug",
+          "points": 2,
+          "title_key": "Dark mode Save button"
+         },
+         "force_evening": "overtime"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "text": "Ticket it for Monday",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "A clear ticket. Future you says thanks.",
+       "effects": {
+        "rep": 1,
+        "xp": {
+         "com": 10
+        },
+        "add_task": {
+         "type": "bug",
+         "points": 2,
+         "title_key": "Dark mode Save button"
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Quietly log off",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "chance": 0.4,
+       "text": "Someone noticed the green dot go grey.",
+       "effects": {
+        "stress": -3,
+        "rep": -6
+       }
+      },
+      {
+       "chance": 0.6,
+       "text": "Nobody noticed. The weekend begins.",
+       "effects": {
+        "stress": -3
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_BUG_HEISENBUG",
+   "category": "bug",
+   "tags": [],
+   "title": "The Heisenbug",
+   "text": "The bug vanishes every time you attach a debugger. It comes back the moment you look away.",
+   "portrait": "odessa",
+   "weight": 8,
+   "weight_formula": null,
+   "cooldown_days": 15,
+   "limit": null,
+   "scheduled": false,
+   "conditions": {
+    "active_task_type": "bug"
+   },
+   "choices": [
+    {
+     "text": "Instrument everything",
+     "uses_block": true,
+     "outcomes": [
+      {
+       "chance": 0.7,
+       "text": "The logs catch it red-handed.",
+       "effects": {
+        "xp": {
+         "dbg": 30
+        },
+        "task_progress": 2
+       }
+      },
+      {
+       "chance": 0.3,
+       "text": "Gigabytes of logs. No bug. Yet.",
+       "effects": {
+        "xp": {
+         "dbg": 30
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Pair with Odessa",
+     "uses_block": true,
+     "outcomes": [
+      {
+       "text": "Odessa spots a race condition in ten minutes.",
+       "effects": {
+        "xp": {
+         "dbg": 20,
+         "com": 10
+        },
+        "task_progress": 1.5,
+        "collab": 1
+       }
+      }
+     ]
+    },
+    {
+     "text": "Close: can't reproduce",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Closed. It will be back. They always come back.",
+       "effects": {
+        "remove_active_task": true,
+        "set_flags": [
+         "heisenbug_open"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_BUG_WORKS_LOCALLY",
+   "category": "bug",
+   "tags": [],
+   "title": "Works On My Machine",
+   "text": "QA says the build is broken. It runs perfectly on your laptop.",
+   "portrait": "rin",
+   "weight": 10,
+   "weight_formula": null,
+   "cooldown_days": 10,
+   "limit": null,
+   "scheduled": false,
+   "conditions": {},
+   "choices": [
+    {
+     "text": "Diff the env configs",
+     "uses_block": true,
+     "check": {
+      "skill": "dbg",
+      "difficulty": 2
+     },
+     "result": {
+      "success": [
+       {
+        "text": "A stale env var on staging. Fixed for everyone.",
+        "effects": {
+         "xp": {
+          "dbg": 20
+         },
+         "debt": -2
+        }
+       }
+      ],
+      "fail": [
+       {
+        "text": "Two hours of diffing. Nothing obvious.",
+        "effects": {
+         "energy": -10,
+         "stress": 4
+        }
+       }
+      ]
+     }
+    },
+    {
+     "text": "Say staging is broken",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "chance": 0.5,
+       "text": "Rin checks. Staging is fine. Awkward.",
+       "effects": {
+        "stress": -2,
+        "rep": -4
+       }
+      },
+      {
+       "chance": 0.5,
+       "text": "Nobody pushes back. Lucky.",
+       "effects": {
+        "stress": -2
+       }
+      }
+     ]
+    },
+    {
+     "text": "Ask Rin",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Rin finds a missing migration. Teamwork.",
+       "effects": {
+        "xp": {
+         "com": 10
+        },
+        "task_progress": 1,
+        "collab": 1
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_BUG_OFF_BY_ONE",
+   "category": "bug",
+   "tags": [],
+   "title": "Off By One",
+   "text": "The last page of results is always missing one item. Classic.",
+   "portrait": "theo",
+   "weight": 8,
+   "weight_formula": null,
+   "cooldown_days": 10,
+   "limit": null,
+   "scheduled": false,
+   "conditions": {
+    "tasks_completed_sprint_gte": 1
+   },
+   "choices": [
+    {
+     "text": "Test first, then fix",
+     "uses_block": true,
+     "outcomes": [
+      {
+       "text": "A test pins it down. It won't come back.",
+       "effects": {
+        "xp": {
+         "dbg": 15,
+         "cod": 10
+        },
+        "debt": -1,
+        "bug_chance_next": -0.1
+       }
+      }
+     ]
+    },
+    {
+     "text": "Quick patch",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "A plus one here and there. Ship it.",
+       "effects": {
+        "task_progress": 1,
+        "debt": 2
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

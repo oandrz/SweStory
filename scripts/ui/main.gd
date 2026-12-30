@@ -1,0 +1,144 @@
+## Root of the game (scenes/main.tscn). Title -> Avatar creator -> Office Hub (GDD 6.1).
+extends Control
+
+var title_screen: Control
+var hub: Hub
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var bg := ColorRect.new()
+	bg.color = UIKit.INK
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(bg)
+	Game.game_started.connect(_show_hub)
+	# Dev-only command-line helpers. They never run in release exports and never write
+	# the player's save file.
+	var args := OS.get_cmdline_user_args() if OS.is_debug_build() else PackedStringArray()
+	if args.has("--shots") or args.has("--autoplay"):
+		Game.saving_enabled = false
+	var shots := args.find("--shots")
+	if shots >= 0:
+		var dev := DevShots.new()
+		dev.out_dir = args[shots + 1]
+		get_tree().root.add_child.call_deferred(dev)
+		return
+	if "--autoplay" in args:
+		Game.new_game("Bot", {"skin": 0, "hair": 0, "shirt": 0})
+		return
+	_show_title()
+
+
+func _clear() -> void:
+	for c in get_children():
+		if c is ColorRect:
+			continue
+		c.queue_free()
+	hub = null
+
+
+func _show_title() -> void:
+	_clear()
+	title_screen = _centered_column()
+	var col: VBoxContainer = title_screen.get_child(0)
+	var logo := UIKit.label("SWEStory", "LabelBold")
+	logo.add_theme_color_override("font_color", UIKit.BUTTER)
+	logo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(logo)
+	var sub := UIKit.label("A cozy engineering career sim", "LabelLight")
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(sub)
+	col.add_child(UIKit.spacer(24))
+	if Game.has_save():
+		var cont := UIKit.button("Continue", Vector2(160, 36))
+		cont.pressed.connect(func():
+			if not Game.continue_game():
+				sub.text = "Save could not be loaded.")
+		col.add_child(cont)
+	var ng := UIKit.button("New Game", Vector2(160, 36))
+	ng.pressed.connect(func():
+		if Game.has_save():
+			_confirm_overwrite()
+		else:
+			_show_avatar_creator())
+	col.add_child(ng)
+	col.add_child(UIKit.spacer(24))
+	var v := UIKit.label("Prototype v0.1", "LabelLight")
+	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(v)
+
+
+func _centered_column() -> Control:
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(center)
+	var col := UIKit.vbox(6)
+	center.add_child(col)
+	return center
+
+
+func _confirm_overwrite() -> void:
+	_clear()
+	var c := _centered_column()
+	var col: VBoxContainer = c.get_child(0)
+	col.add_child(UIKit.label("Start over? Your current", "LabelLight"))
+	col.add_child(UIKit.label("save will be replaced.", "LabelLight"))
+	var yes := UIKit.button("Start a new career", Vector2(180, 36))
+	yes.pressed.connect(_show_avatar_creator)
+	col.add_child(yes)
+	var no := UIKit.button("Back", Vector2(180, 36))
+	no.pressed.connect(_show_title)
+	col.add_child(no)
+
+
+## Avatar creator (GDD 6.3). The layered avatar art is pending, so skin/hair/shirt are
+## stored in the save and previewed as a tint on the player sprite.
+func _show_avatar_creator() -> void:
+	_clear()
+	var c := _centered_column()
+	var col: VBoxContainer = c.get_child(0)
+	var avatar := {"skin": 0, "hair": 0, "shirt": 0}
+	var shirts := [Color.WHITE, Color("a8e0ec"), Color("c6e07a"), Color("f7d774"), Color("ee9b8f"), Color("c77dab")]
+	col.add_child(UIKit.label("Who are you?", "LabelLight"))
+	var preview_holder := CenterContainer.new()
+	preview_holder.custom_minimum_size = Vector2(160, 60)
+	col.add_child(preview_holder)
+	var preview := UIKit.portrait("player")
+	preview_holder.add_child(preview)
+	var name_edit := LineEdit.new()
+	name_edit.placeholder_text = "Your name"
+	name_edit.max_length = 12
+	name_edit.custom_minimum_size = Vector2(180, 32)
+	name_edit.text = "Sam"
+	col.add_child(name_edit)
+	for key in ["skin", "hair", "shirt"]:
+		var count := 6 if key == "shirt" else 4
+		var row := UIKit.hbox(4)
+		var lbl := UIKit.label("%s 1/%d" % [key.capitalize(), count], "LabelLight")
+		lbl.custom_minimum_size.x = 90
+		var prev := UIKit.button("-", Vector2(36, 32))
+		var next := UIKit.button("+", Vector2(36, 32))
+		var change := func(dirn: int):
+			avatar[key] = posmod(int(avatar[key]) + dirn, count)
+			lbl.text = "%s %d/%d" % [key.capitalize(), int(avatar[key]) + 1, count]
+			preview.get_child(0).modulate = shirts[int(avatar.shirt)] if preview.get_child_count() > 0 else Color.WHITE
+		prev.pressed.connect(change.bind(-1))
+		next.pressed.connect(change.bind(1))
+		row.add_child(prev)
+		row.add_child(lbl)
+		row.add_child(next)
+		col.add_child(row)
+	col.add_child(UIKit.spacer(8))
+	var start := UIKit.button("Start my career", Vector2(180, 36))
+	start.pressed.connect(func():
+		var n := name_edit.text.strip_edges()
+		Game.new_game(n if n != "" else "Sam", avatar))
+	col.add_child(start)
+
+
+func _show_hub() -> void:
+	_clear()
+	hub = Hub.new()
+	add_child(hub)
+	hub.quit_to_title.connect(_show_title)

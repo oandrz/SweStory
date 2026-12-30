@@ -1,0 +1,286 @@
+{
+ "events": [
+  {
+   "id": "EV_DL_SCOPE_CREEP",
+   "category": "deadline",
+   "tags": [],
+   "title": "Just One More Thing",
+   "text": "Benji: 'Tiny ask! Can we add sharing to this sprint? Should be quick.'",
+   "portrait": "benji",
+   "weight": 10,
+   "weight_formula": null,
+   "cooldown_days": 10,
+   "limit": null,
+   "scheduled": false,
+   "conditions": {
+    "sprint_day_min": 3,
+    "sprint_day_max": 7
+   },
+   "choices": [
+    {
+     "text": "Accept",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Benji beams. The sprint just got bigger.",
+       "effects": {
+        "add_task": {
+         "type": "feature",
+         "points": 3,
+         "title_key": "Benji's sharing ask",
+         "committed": true
+        },
+        "rep": 2
+       }
+      }
+     ]
+    },
+    {
+     "text": "Negotiate a trade",
+     "uses_block": false,
+     "check": {
+      "skill": "com",
+      "difficulty": 3
+     },
+     "result": {
+      "success": [
+       {
+        "text": "Benji agrees to drop something else. Fair trade.",
+        "effects": {
+         "swap_task_out": true,
+         "rep": 2,
+         "xp": {
+          "com": 15
+         }
+        }
+       }
+      ],
+      "fail": [
+       {
+        "text": "You trimmed it, but it is still in.",
+        "effects": {
+         "add_task": {
+          "type": "feature",
+          "points": 2,
+          "title_key": "Benji's sharing ask",
+          "committed": true
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "text": "Firm no",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Benji sighs. The sprint stays sane.",
+       "effects": {
+        "rep": -2,
+        "stress": -2
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_DL_DEMO_DAY",
+   "category": "deadline",
+   "tags": [],
+   "title": "Demo Tomorrow",
+   "text": "The demo is tomorrow and half the board is still open.",
+   "portrait": "benji",
+   "weight": 0,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": {
+    "per": "sprint",
+    "count": 1
+   },
+   "scheduled": true,
+   "conditions": {
+    "sprint_day": 9,
+    "delivered_ratio_lt": 0.7
+   },
+   "choices": [
+    {
+     "text": "Pull an all-nighter",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Coffee. Code. Repeat.",
+       "effects": {
+        "bonus_blocks": {
+         "count": 2,
+         "eff_mult": 0.8
+        },
+        "set_next_morning_energy": 40,
+        "stress": 15
+       }
+      }
+     ]
+    },
+    {
+     "text": "Demo what works",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "if": {
+        "skill_gte": {
+         "com": 4
+        }
+       },
+       "text": "Honest and clear. People appreciate it.",
+       "effects": {
+        "xp": {
+         "com": 15
+        },
+        "rep": 2
+       }
+      },
+      {
+       "else": true,
+       "text": "A bit awkward, but honest.",
+       "effects": {
+        "xp": {
+         "com": 15
+        },
+        "rep": -1
+       }
+      }
+     ]
+    },
+    {
+     "text": "Fake it with a mock",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "chance": 0.5,
+       "text": "Nobody can tell. Benji is thrilled.",
+       "effects": {
+        "debt": 5,
+        "rep": 4
+       }
+      },
+      {
+       "chance": 0.5,
+       "text": "The mock crashes live. Ouch.",
+       "effects": {
+        "debt": 5,
+        "rep": -8
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_DL_SHORTCUT",
+   "category": "deadline",
+   "tags": [],
+   "title": "The Shortcut",
+   "text": "You could hardcode this value and ship today. Nobody would know. For now.",
+   "portrait": "player",
+   "weight": 9,
+   "weight_formula": null,
+   "cooldown_days": 7,
+   "limit": null,
+   "scheduled": false,
+   "conditions": {
+    "active_task_type": "feature"
+   },
+   "choices": [
+    {
+     "text": "Take the shortcut",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Shipped! Let's not think about it.",
+       "effects": {
+        "task_progress": 2,
+        "task_rushed": true,
+        "debt": 6,
+        "set_flags": [
+         "shortcut_taken"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "text": "Do it properly",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Clean and configurable. Slower, but solid.",
+       "effects": {
+        "xp": {
+         "arc": 15
+        },
+        "debt": -1
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_DL_HOTFIX_FRIDAY",
+   "category": "deadline",
+   "tags": [],
+   "title": "Release Freeze?",
+   "text": "Your hotfix is ready, but it is Friday afternoon. The freeze starts at 5.",
+   "portrait": "rin",
+   "weight": 8,
+   "weight_formula": null,
+   "cooldown_days": 10,
+   "limit": null,
+   "scheduled": false,
+   "conditions": {
+    "weekday": 5,
+    "hotfix_open": true
+   },
+   "choices": [
+    {
+     "text": "Ship the hotfix now",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "chance": 0.8,
+       "text": "Shipped and fine. Weekend secured.",
+       "effects": {
+        "complete_hotfix": true,
+        "stress": 5
+       }
+      },
+      {
+       "chance": 0.2,
+       "text": "Shipped, and something else broke.",
+       "effects": {
+        "complete_hotfix": true,
+        "stress": 5,
+        "rep": -5,
+        "incidents_caused": 1
+       }
+      }
+     ]
+    },
+    {
+     "text": "Wait for Monday",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Safe, but the bug lives through the weekend.",
+       "effects": {
+        "rep": -1,
+        "stress": -2
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

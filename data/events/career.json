@@ -1,0 +1,477 @@
+{
+ "events": [
+  {
+   "id": "EV_PERF_SELF_REVIEW",
+   "category": "career",
+   "tags": [],
+   "title": "Self-Review Due",
+   "text": "Perf season. Marisol needs your self-review by Friday.",
+   "portrait": "marisol",
+   "weight": 0,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": null,
+   "scheduled": true,
+   "conditions": {
+    "quarter_day": 27
+   },
+   "choices": [
+    {
+     "text": "Detailed brag doc",
+     "uses_block": true,
+     "outcomes": [
+      {
+       "text": "Every win, with links. Marisol is impressed.",
+       "effects": {
+        "xp": {
+         "com": 15
+        },
+        "perf_bonus": 5
+       }
+      }
+     ]
+    },
+    {
+     "text": "Quick bullets",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Short and sweet.",
+       "effects": {}
+      }
+     ]
+    },
+    {
+     "text": "Oversell a little",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "chance": 0.5,
+       "text": "Bold claims. They land.",
+       "effects": {
+        "perf_bonus": 6
+       }
+      },
+      {
+       "chance": 0.5,
+       "text": "Marisol fact-checks one claim. Oops.",
+       "effects": {
+        "perf_bonus": 2,
+        "rep": -5
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_PERF_STRETCH",
+   "category": "career",
+   "tags": [],
+   "title": "Stretch Assignment",
+   "text": "Marisol: 'We need someone to lead the database migration. Interested?'",
+   "portrait": "marisol",
+   "weight": 6,
+   "weight_formula": null,
+   "cooldown_days": 30,
+   "limit": null,
+   "scheduled": false,
+   "conditions": {
+    "level_min": 2,
+    "rep_gte": 50
+   },
+   "choices": [
+    {
+     "text": "Accept",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "A big, visible project is yours.",
+       "effects": {
+        "add_task": {
+         "type": "debt",
+         "points": 13,
+         "title_key": "Migration",
+         "committed": true,
+         "delivery_mult": 1.5,
+         "on_complete": {
+          "xp": {
+           "arc": 60,
+           "ldr": 30
+          }
+         },
+         "on_quarter_end_unfinished": {
+          "rep": -5
+         }
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Decline",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Marisol nods. Maybe next time.",
+       "effects": {}
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_PERF_CREDIT_TAKEN",
+   "category": "career",
+   "tags": [],
+   "title": "Credit Where It's Due",
+   "text": "In the demo, Callum presents your feature as 'something I put together'.",
+   "portrait": "callum",
+   "weight": 6,
+   "weight_formula": null,
+   "cooldown_days": 30,
+   "limit": null,
+   "scheduled": false,
+   "conditions": {
+    "task_completed_sprint_points_gte": 3
+   },
+   "choices": [
+    {
+     "text": "Clarify in the channel",
+     "uses_block": false,
+     "check": {
+      "skill": "com",
+      "difficulty": 3
+     },
+     "result": {
+      "success": [
+       {
+        "text": "A friendly, clear note. Credit restored.",
+        "effects": {
+         "rep": 4
+        }
+       }
+      ],
+      "fail": [
+       {
+        "text": "It comes off a bit petty.",
+        "effects": {
+         "rep": -2,
+         "stress": 5
+        }
+       }
+      ]
+     }
+    },
+    {
+     "text": "Talk to Callum privately",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "chance": 0.6,
+       "text": "Callum apologises and fixes it.",
+       "effects": {
+        "xp": {
+         "com": 10
+        },
+        "rep": 3
+       }
+      },
+      {
+       "chance": 0.4,
+       "text": "Callum shrugs. At least you said it.",
+       "effects": {
+        "xp": {
+         "com": 10
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Let it go",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "It still bugs you at night.",
+       "effects": {
+        "stress": 6
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_JOB_RECRUITER",
+   "category": "career",
+   "tags": [
+    "home"
+   ],
+   "title": "Recruiter in Your DMs",
+   "text": "Recruiter: 'Hi! Your profile is a great fit for an exciting role. Quick chat?'",
+   "portrait": "recruiter",
+   "weight": 0,
+   "weight_formula": "3 + clout / 10",
+   "cooldown_days": 20,
+   "limit": null,
+   "scheduled": false,
+   "conditions": {},
+   "choices": [
+    {
+     "text": "Take the call",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "They add a fresh posting to your job board.",
+       "effects": {
+        "threshold_mod": 5,
+        "open_screen": "job_board"
+       }
+      }
+     ]
+    },
+    {
+     "text": "Not looking",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "You leave them on read.",
+       "effects": {}
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_JOB_COUNTER_OFFER",
+   "category": "career",
+   "tags": [],
+   "title": "Wait, Don't Go!",
+   "text": "Marisol: 'We'd hate to lose you. What if we bumped your salary by 10%?'",
+   "portrait": "marisol",
+   "weight": 0,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": null,
+   "scheduled": true,
+   "conditions": {},
+   "choices": [
+    {
+     "text": "Take the counter",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "You stay, with a raise. Some trust is lost.",
+       "effects": {
+        "salary_mult": 1.1,
+        "rep": -5,
+        "state": "counter_accepted"
+       }
+      }
+     ]
+    },
+    {
+     "text": "Leave anyway",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Marisol wishes you well. Onwards!",
+       "effects": {
+        "state": "switch_proceeds"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_TEAM_REORG_RUMOR",
+   "category": "team",
+   "tags": [],
+   "title": "Reorg Rumors",
+   "text": "Whispers at the coffee machine: a reorg is coming. Nobody knows details.",
+   "portrait": "marisol",
+   "weight": 5,
+   "weight_formula": null,
+   "cooldown_days": 30,
+   "limit": null,
+   "scheduled": false,
+   "conditions": {},
+   "choices": [
+    {
+     "text": "Polish your resume",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Your resume shines. Evening well spent.",
+       "effects": {
+        "force_evening": "resume",
+        "set_flags": [
+         "resume_ready"
+        ],
+        "expires_days": 60
+       }
+      }
+     ]
+    },
+    {
+     "text": "Ask Marisol directly",
+     "uses_block": false,
+     "check": {
+      "skill": "com",
+      "difficulty": 3
+     },
+     "result": {
+      "success": [
+       {
+        "text": "Marisol: 'Nothing that affects you.' Relief.",
+        "effects": {
+         "stress": -8
+        }
+       }
+      ],
+      "fail": [
+       {
+        "text": "Marisol dodges. That's worse.",
+        "effects": {
+         "stress": 5
+        }
+       }
+      ]
+     }
+    },
+    {
+     "text": "Ignore the gossip",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "You try. It nags at you.",
+       "effects": {
+        "stress": 3
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_TEAM_BUDDY",
+   "category": "team",
+   "tags": [],
+   "title": "Onboarding Buddy",
+   "text": "A new hire starts Monday. Marisol needs an onboarding buddy.",
+   "portrait": "newhire",
+   "weight": 6,
+   "weight_formula": null,
+   "cooldown_days": 60,
+   "limit": null,
+   "scheduled": false,
+   "conditions": {
+    "level_min": 2
+   },
+   "choices": [
+    {
+     "text": "Be the buddy",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Three help sessions are on your calendar.",
+       "effects": {
+        "forced_blocks": {
+         "action": "help",
+         "count": 3,
+         "within_days": 10,
+         "then": {
+          "xp": {
+           "ldr": 30,
+           "com": 20
+          },
+          "rep": 4,
+          "collab": 3
+         }
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Decline",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Callum takes it on.",
+       "effects": {
+        "rep": -1
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_TEAM_FAVOR_RETURNED",
+   "category": "team",
+   "tags": [],
+   "title": "Theo Returns the Favor",
+   "text": "Theo: 'You covered for me. Let me knock out part of your task.'",
+   "portrait": "theo",
+   "weight": 10,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": null,
+   "scheduled": false,
+   "conditions": {
+    "flags_all": [
+     "theo_owes"
+    ]
+   },
+   "choices": [
+    {
+     "text": "Accept the help",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Theo ships a chunk of your task. Nice.",
+       "effects": {
+        "task_progress": 2,
+        "rep": 1,
+        "clear_flags": [
+         "theo_owes"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_TEAM_LAYOFF",
+   "category": "team",
+   "tags": [],
+   "title": "Restructuring",
+   "text": "Marisol, quietly: 'The company is cutting the team. I'm so sorry.'",
+   "portrait": "marisol",
+   "weight": 0,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": null,
+   "scheduled": true,
+   "conditions": {},
+   "choices": [
+    {
+     "text": "OK",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "You pack your desk plant and head home.",
+       "effects": {
+        "state": "layoff"
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,252 @@
+{
+  "_doc": "Every tunable constant from GDD v2 sections 1-5. Section refs in _doc keys. Edit here, not in code.",
+  "currency_symbol": "$",
+  "time": {
+    "_doc": "GDD 1.1. A day means a workday.",
+    "blocks_per_day": 3,
+    "days_per_week": 5,
+    "days_per_sprint": 10,
+    "days_per_quarter": 30,
+    "quarters_per_year": 4,
+    "weekend_blocks": 2
+  },
+  "start": {
+    "_doc": "GDD 2.1",
+    "energy": 100,
+    "stress": 10,
+    "money": 3000,
+    "rep": 30,
+    "clout": 0,
+    "employer": "harborline",
+    "level": 1
+  },
+  "energy": {
+    "_doc": "GDD 1.4 energy rules, 2.3 morning energy",
+    "morning_base": 100,
+    "morning_stress_factor": 0.5,
+    "morning_min": 30,
+    "morning_max": 100,
+    "overtime_penalty": 10,
+    "min_to_work": 1
+  },
+  "stress": {
+    "_doc": "GDD 2.3 stress bands",
+    "band_mid_at": 60,
+    "band_mid_f": 0.9,
+    "warning_at": 75,
+    "band_high_at": 80,
+    "band_high_f": 0.75,
+    "band_high_bug": 0.10,
+    "burnout_at": 100
+  },
+  "efficiency": {
+    "_doc": "GDD 2.4",
+    "base": 0.6,
+    "per_skill": 0.08,
+    "energy_hi": 50,
+    "energy_lo": 20,
+    "energy_f_hi": 1.0,
+    "energy_f_mid": 0.8,
+    "energy_f_lo": 0.5,
+    "debt_div": 400
+  },
+  "actions": {
+    "_doc": "GDD 1.4 day actions. types = matching task types. unlock = level.",
+    "code": {"energy": -20, "stress": 3, "xp": {"cod": 10}, "types": ["feature", "chore"], "unlock": 1, "work": true},
+    "fix_bug": {"energy": -20, "stress": 4, "xp": {"dbg": 10}, "types": ["bug"], "unlock": 1, "work": true},
+    "refactor": {"energy": -20, "stress": 1, "xp": {"cod": 6, "arc": 6}, "types": ["debt"], "unlock": 1, "work": true, "no_task_debt": -2},
+    "design_doc": {"energy": -20, "stress": 3, "xp": {"arc": 12, "com": 4}, "types": ["design"], "unlock": 3, "work": true},
+    "review": {"energy": -12, "stress": 1, "xp": {"cod": 6, "com": 4}, "unlock": 1, "catch_chance": 0.15, "catch_rep": 1},
+    "help": {"energy": -12, "stress": 0, "xp": {"com": 6, "ldr": 4}, "unlock": 1},
+    "learn": {"energy": -15, "stress": 1, "learn_xp": 18, "unlock": 1},
+    "coffee": {"energy": 15, "stress": -2, "full_uses": 2, "reduced_energy": 5, "reduced_stress": 4, "unlock": 1},
+    "walk": {"energy": 10, "stress": -6, "unlock": 1},
+    "meeting": {"energy": -10, "stress": 3, "xp": {"com": 4}},
+    "rest_unemployed": {"stress": -6}
+  },
+  "evening": {
+    "_doc": "GDD 1.4 evening actions. decay = evening stress decay.",
+    "go_home": {"decay": 5},
+    "overtime": {"energy": -20, "stress": 3, "decay": 3, "xp": 10},
+    "study": {"energy": -10, "stress": 1, "learn_xp": 18, "decay": 5},
+    "hang_out": {"stress": -12, "money": -60, "xp": {"com": 5}, "decay": 5, "per_week": 1},
+    "job_search": {"decay": 5}
+  },
+  "weekend": {
+    "_doc": "GDD 1.4 weekend actions",
+    "rest": {"stress": -12},
+    "study": {"stress": 2, "learn_xp": 20},
+    "social": {"stress": -15, "money": -50, "xp": {"com": 5}},
+    "side_project": {"xp": {"cod": 15}, "clout_every": 3},
+    "blog_post": {"stress": 2, "xp": {"com": 12}, "clout": 1, "per_weekend": 1},
+    "job_search": {}
+  },
+  "xp": {
+    "_doc": "GDD 2.2. XP from n to n+1 = factor * n^2. Bonuses add. Desk-item bonuses live in shop.json.",
+    "factor": 50,
+    "max_level": 10,
+    "mentor_bonus": 0.10,
+    "book_bonus": 0.25,
+    "course_bonus": 0.50
+  },
+  "bugs": {
+    "_doc": "GDD 2.5",
+    "base": 0.35,
+    "per_cod": 0.03,
+    "per_debt": 0.002,
+    "rushed": 0.15,
+    "min": 0.05,
+    "max": 0.60,
+    "caught_share": 0.5,
+    "caught_max": 3,
+    "caught_points_min": 1,
+    "caught_points_max": 2,
+    "hotfix_points": 1
+  },
+  "debt": {
+    "_doc": "GDD 2.5 debt dynamics",
+    "per_feature_point": 0.5,
+    "per_rushed_task": 3,
+    "debt_task_mult": 2,
+    "min": 0,
+    "max": 100
+  },
+  "levels": [
+    {"level": 1, "title": "Junior Engineer", "base_salary": 80000, "expected": 12, "meetings": 2, "card_sizes": [1, 2, 3], "min_quarters": 2,
+     "weights": {"d": 0.45, "q": 0.20, "c": 0.15, "g": 0.20}},
+    {"level": 2, "title": "Software Engineer", "base_salary": 105000, "expected": 15, "meetings": 3, "card_sizes": [2, 3, 5], "min_quarters": 3,
+     "weights": {"d": 0.45, "q": 0.20, "c": 0.20, "g": 0.15}},
+    {"level": 3, "title": "Senior Engineer", "base_salary": 140000, "expected": 15, "meetings": 4, "card_sizes": [3, 5, 8], "min_quarters": 4,
+     "weights": {"d": 0.35, "q": 0.20, "c": 0.35, "g": 0.10}},
+    {"level": 4, "title": "Staff Engineer", "base_salary": 185000, "expected": 13, "meetings": 6, "card_sizes": [5, 8], "min_quarters": 99,
+     "weights": {"d": 0.30, "q": 0.20, "c": 0.40, "g": 0.10}}
+  ],
+  "max_level": 4,
+  "mentor": {"_doc": "GDD event 26 mentorship: XP to the lowest skill at each Sprint Review", "sprint_review_xp": 40},
+  "flaky_retry": {"_doc": "GDD event 20 'Hit retry': progress halved on some work blocks in the next days", "blocks": 3, "days": 5, "chance": 0.3, "factor": 0.5},
+  "pay": {
+    "_doc": "GDD 3.1: salary / 26 * 0.72 take-home at each Sprint Review",
+    "periods_per_year": 26,
+    "take_home": 0.72
+  },
+  "ramp": {"_doc": "GDD 3.1 ramp-up", "sprints": 3, "factor": 0.7},
+  "meetings": {"_doc": "GDD 3.1", "max_per_day": 2, "min_per_week": 1},
+  "planning": {
+    "_doc": "GDD 3.2",
+    "cards": 7,
+    "share": {"feature": 0.45, "bug": 0.25, "debt": 0.15, "design": 0.10, "chore": 0.05},
+    "debt_share_high": 0.20,
+    "debt_high_at": 60,
+    "design_level": 3,
+    "commit_min": 0.5,
+    "commit_max": 1.5,
+    "warn_orange": 1.0,
+    "warn_red": 1.3
+  },
+  "sprint_review": {
+    "_doc": "GDD 3.2",
+    "good_ratio": 1.0,
+    "ok_ratio": 0.6,
+    "rep_good": 3,
+    "rep_overcommit_bonus": 2,
+    "rep_bad": -3
+  },
+  "rep": {
+    "_doc": "GDD 3.3",
+    "drift_above": 70,
+    "drift_per_day": -0.2,
+    "perf_center": 50,
+    "perf_div": 5
+  },
+  "perf": {
+    "_doc": "GDD 3.4",
+    "delivery_cap": 120,
+    "quality": {"base": 100, "per_escape": 12, "per_incident": 15, "per_debt_task": 3},
+    "collab": {"per_review": 3, "per_help": 5, "per_collab": 3},
+    "growth": {"per_learn": 3, "per_levelup": 10},
+    "burnout_penalty": 10,
+    "ignored_warning_penalty": 5,
+    "ratings": [
+      {"id": "ni", "name": "Needs Improvement", "min": 0, "raise": 0.0, "bonus": 0.0, "rep": -5, "clout": 0},
+      {"id": "meets", "name": "Meets", "min": 40, "raise": 0.01, "bonus": 0.0, "rep": 0, "clout": 0},
+      {"id": "exceeds", "name": "Exceeds", "min": 65, "raise": 0.02, "bonus": 0.10, "rep": 2, "clout": 0},
+      {"id": "outstanding", "name": "Outstanding", "min": 85, "raise": 0.03, "bonus": 0.20, "rep": 5, "clout": 2}
+    ]
+  },
+  "promotion": {
+    "_doc": "GDD 3.5. Requirements to go from level N to N+1, keyed by N.",
+    "salary_mult": 1.12,
+    "rep_bonus": 5,
+    "requirements": {
+      "1": {"skills": {"cod": 3, "dbg": 2}, "ratings": {"of_last": 1, "need": 1, "min": "meets"}, "rep": 40},
+      "2": {"skills": {"cod": 5, "dbg": 4, "arc": 3, "com": 3}, "ratings": {"of_last": 3, "need": 2, "min": "exceeds"}, "rep": 55, "oncall_weeks": 1},
+      "3": {"skills": {"cod": 6, "arc": 5, "com": 5, "ldr": 3}, "ratings": {"of_last": 3, "need": 2, "min": "exceeds"}, "rep": 65, "staff_project": true}
+    },
+    "staff_project": {"level": 3, "arc_min": 4, "points": 8, "type": "design", "delivery_mult": 1.5, "title": "Staff Project: New Platform"}
+  },
+  "oncall": {
+    "_doc": "GDD 3.6",
+    "unlock_level": 2,
+    "base": 0.10,
+    "per_debt": 0.003,
+    "per_escape": 0.05,
+    "escape_cap": 0.25,
+    "heisenbug": 0.10,
+    "min": 0.05,
+    "max": 0.60,
+    "page_base": 0.30,
+    "page_debt_div": 200,
+    "page_max": 0.90,
+    "quiet_week_rep": 2,
+    "quiet_week_stress": -5
+  },
+  "jobs": {
+    "_doc": "GDD 3.7",
+    "interview_base": 40,
+    "per_skill": 7,
+    "per_clout": 0.3,
+    "resume_ready": 10,
+    "laid_off": 5,
+    "job_hopper": -15,
+    "noise": 10,
+    "per_level": 6,
+    "offer_spread": 0.15,
+    "offer_days": 3,
+    "interview_within_days": 5,
+    "counter_chance": 0.5,
+    "counter_rep_min": 50,
+    "counter_quarters": 4,
+    "job_hopper_quarters": 4,
+    "job_hopper_if_left_within_quarters": 2,
+    "check_in_min_sprints": 2,
+    "lplus1_clout": 20,
+    "laid_off_quarters": 2,
+    "unemployed_lower_after_weeks": 4,
+    "unemployed_lower_threshold": -10,
+    "recruiter_threshold_mod": 5,
+    "new_rep_base": 30,
+    "new_rep_clout_div": 4
+  },
+  "burnout": {
+    "_doc": "GDD 3.9",
+    "days": 3,
+    "stress_after": 30,
+    "extended_days": 10,
+    "extended_stress_after": 20
+  },
+  "pip": {"_doc": "GDD 3.9", "rep_below": 25, "deliver_ratio": 1.0, "feature_share": 0.5, "max_escapes": 1, "pass_rep": 5},
+  "severance": {"_doc": "GDD 3.9, weeks of take-home pay", "let_go_weeks": 4, "layoff_weeks": 8},
+  "fresh_start": {"_doc": "GDD 3.9", "overdraft_weeks": 4, "money_floor": -5000, "xp_keep": 0.25, "money": 3000, "rep": 30},
+  "expenses": {"_doc": "GDD 2.3 lifestyle creep, per week", "base": 300, "salary_pct": 0.002},
+  "events": {
+    "_doc": "GDD 3.10",
+    "roll_p": 0.18,
+    "max_random_per_day": 1,
+    "check_base": 0.5,
+    "check_per_level": 0.1,
+    "check_min": 0.10,
+    "check_max": 0.95,
+    "team_escape_weight": 0.5
+  },
+  "text_caps": {"body": 140, "choice": 28, "outcome": 100, "task_title": 30, "title": 40}
+}

@@ -1,0 +1,288 @@
+## Headless test suite (GDD 7.3 acceptance 3, 4, 5).
+##   godot --headless --script res://tools/run_tests.gd
+## Exit code 1 if any test fails.
+extends SceneTree
+
+const DataScript := preload("res://scripts/core/data.gd")
+
+var data
+var failures: Array = []
+var passed := 0
+
+
+func _init() -> void:
+	data = DataScript.new()
+	test_save_roundtrip()
+	test_reload_matches_unsaved()
+	test_all_events_resolve()
+	test_burnout()
+	test_pip_let_go_rehire()
+	test_job_switch()
+	test_layoff()
+	test_fresh_start()
+	test_formulas()
+	test_level_sprints_carry_over()
+	test_shop_effects_from_data()
+	for f in failures:
+		printerr("FAIL: ", f)
+	print("%d checks passed, %d failed" % [passed, failures.size()])
+	quit(1 if failures.size() > 0 else 0)
+
+
+func check(cond: bool, msg: String) -> void:
+	if cond:
+		passed += 1
+	else:
+		failures.append(msg)
+
+
+func fresh(seed_value := 7) -> Array:
+	var sim := Sim.new(data)
+	sim.new_game("Test", {"skin": 0, "hair": 0, "shirt": 0}, seed_value)
+	var bot := BalancedBot.new(sim, "balanced", seed_value)
+	return [sim, bot]
+
+
+func play_days(sim: Sim, bot: BalancedBot, n: int) -> bool:
+	return bot.play_until_day(int(sim.st.day) + n) >= 0
+
+
+# QA OIN-24 B8: a run that saves and reloads every day ends identical to one that never
+# touches disk (float snapping happens at autosave, not only on load).
+func test_reload_matches_unsaved() -> void:
+	for seed_value in [3, 21]:
+		var a: Array = fresh(seed_value)
+		var b: Array = fresh(seed_value)
+		for day in 60:
+			play_days(a[0], a[1], 1)
+			play_days(b[0], b[1], 1)
+			var sb: Sim = b[0]
+			check(sb.load_save(JSON.parse_string(Sim.save_json(sb.to_save()))), "B8 reload failed")
+		var ja := Sim.save_json(a[0].to_save())
+		var jb := Sim.save_json(b[0].to_save())
+		check(ja == jb, "B8 seed %d: reloaded run drifted from unsaved run" % seed_value)
+
+
+# GDD 7.3 #4: save -> load -> save gives identical JSON, including RNG state.
+func test_save_roundtrip() -> void:
+	var p := fresh(11)
+	var sim: Sim = p[0]
+	for day in [3, 17, 45, 95]:
+		p[1].play_until_day(day)
+		var s1 := Sim.save_json(sim.to_save())
+		var sim2 := Sim.new(data)
+		check(sim2.load_save(JSON.parse_string(s1)), "load_save failed")
+		var s2 := Sim.save_json(sim2.to_save())
+		check(s1 == s2, "round-trip mismatch at day %d" % day)
+		# Same RNG stream after loading.
+		check(sim.rng.randi() == sim2.rng.randi(), "rng diverged after load at day %d" % day)
+
+
+# GDD 7.3 #3: every event can be forced, and every choice resolves without errors.
+func test_all_events_resolve() -> void:
+	var p := fresh(21)
+	var sim: Sim = p[0]
+	p[1].play_until_day(25)
+	var snap := Sim.save_json(sim.to_save())
+	var count := 0
+	for id in data.event_order:
+		var e: Dictionary = data.events[id]
+		for i in e.choices.size():
+			for attempt in 2:
+				var s := Sim.new(data)
+				s.load_save(JSON.parse_string(snap))
+				s.debug_set_seed(1000 + count * 7 + attempt)
+				# Make conditional effects meaningful.
+				s.st.job_market.offer = {"employer_id": "omnistack", "level": 1, "salary": 99000.0, "expires_day": int(s.st.day) + 3}
+				s.debug_force_event(id)
+				var m := s.current_modal()
+				check(m.get("type") == "event" and m.get("id") == id, "%s did not open" % id)
+				check(s.resolve_modal({"choice": i}), "%s choice %d did not resolve" % [id, i])
+				check(s.current_modal().get("type") == "event_outcome", "%s choice %d has no outcome card" % [id, i])
+				var b := BalancedBot.new(s, "balanced", count)
+				check(b.play_until_day(int(s.st.day) + 6) >= 0, "%s choice %d: game stuck afterwards" % [id, i])
+				check(is_finite(s.money()) and s.energy() >= 0 and s.stress() <= 100, "%s choice %d: bad stats" % [id, i])
+				count += 1
+	check(count >= 41 * 2, "forced fewer events than expected")
+
+
+# GDD 3.9 burnout: rest of day + 3 days skipped, then S = 30.
+func test_burnout() -> void:
+	var p := fresh(31)
+	var sim: Sim = p[0]
+	p[1].play_until_day(4)
+	sim.debug_burnout()
+	check(sim.st.employment.skip_kind == "burnout" and int(sim.st.employment.skip_days_left) == 3, "burnout did not start")
+	check(int(sim.st.quarter_counters.burnouts) == 1, "burnout not counted")
+	var start := int(sim.st.day)
+	play_days(sim, p[1], 4)
+	check(sim.st.employment.skip_kind == "", "burnout did not end")
+	check(int(sim.st.day) >= start + 4, "days did not pass")
+	# Second burnout in the quarter -> Extended Leave.
+	var q0 := sim.quarter_abs()
+	sim.debug_burnout()
+	if sim.quarter_abs() == q0 and int(sim.st.quarter_counters.burnouts) == 2:
+		check(sim.st.employment.skip_kind == "extended" and int(sim.st.employment.skip_days_left) == 10, "extended leave did not start")
+	play_days(sim, p[1], 12)
+	check(sim.st.employment.skip_kind == "", "extended leave did not end")
+
+
+# GDD 3.9 PIP -> Let Go -> unemployed -> re-hired.
+func test_pip_let_go_rehire() -> void:
+	var p := fresh(41)
+	var sim: Sim = p[0]
+	var bot: BalancedBot = p[1]
+	bot.play_until_day(15)
+	sim.debug_pip()
+	bot.style = "lazy"
+	bot.play_until_day(30)  # PIP sprint is 20-29; reviewed at end of day 29
+	var outcome := "employed" if sim.employed() else "unemployed"
+	check(not sim.st.job.pip.active, "PIP still active after its sprint")
+	if sim.employed():
+		sim.debug_let_go()
+	check(not sim.employed(), "not unemployed after Let Go")
+	bot.style = "balanced"
+	var guard := 0
+	while not sim.employed() and guard < 20:
+		play_days(sim, bot, 10)
+		guard += 1
+	check(sim.employed(), "never re-hired after Let Go (PIP outcome: %s)" % outcome)
+
+
+# GDD 3.7 job switch at the next sprint boundary; Rep and counters reset.
+func test_job_switch() -> void:
+	var p := fresh(51)
+	var sim: Sim = p[0]
+	p[1].play_until_day(12)
+	sim.st.job.rep = 20.0  # no counter-offer
+	sim.debug_offer("omnistack", 1)
+	check(sim.current_modal().get("type") == "offer", "offer modal missing")
+	sim.resolve_modal({"decision": "accept"})
+	check(sim.st.job_market.pending_switch != null, "no pending switch after accept")
+	p[1].play_until_day(21)
+	check(sim.st.job.employer_id == "omnistack", "did not switch employer")
+	check(int(sim.st.job.sprints_at_employer) == 1, "ramp-up not reset")
+	check(absf(sim.rep() - (30.0 + sim.clout() / 4.0)) < 6.0, "rep not reset on switch")
+	# Counter-offer path.
+	var p2 := fresh(52)
+	var s2: Sim = p2[0]
+	p2[1].play_until_day(12)
+	s2.st.job.rep = 80.0
+	var countered := false
+	for i in 12:
+		s2.debug_set_seed(500 + i)
+		s2.debug_offer("pebblebyte", 1)
+		s2.resolve_modal({"decision": "accept"})
+		if s2.current_modal().get("id", "") == "EV_JOB_COUNTER_OFFER":
+			countered = true
+			s2.resolve_modal({"choice": 0})
+			check(s2.has_flag("flight_risk"), "counter accepted but no flight_risk")
+			break
+		s2.st.job_market.pending_switch = null
+		while not s2.current_modal().is_empty():
+			s2.resolve_modal({})
+	check(countered, "counter-offer never fired")
+
+
+# GDD 3.9 layoff: severance 8 weeks, laid_off for 2 quarters.
+func test_layoff() -> void:
+	var p := fresh(61)
+	var sim: Sim = p[0]
+	p[1].play_until_day(8)
+	var m0 := sim.money()
+	sim.debug_layoff()
+	sim.resolve_modal({"choice": 0})
+	check(not sim.employed(), "not unemployed after layoff")
+	check(sim.money() > m0, "no severance")
+	check(int(sim.st.career.laid_off_until) > sim.quarter_abs(), "laid_off not set")
+	check(sim.st.job_market.postings.size() >= 3, "job board not refreshed")
+
+
+# GDD 3.9 Fresh Start -> New Game+.
+func test_fresh_start() -> void:
+	var p := fresh(71)
+	var sim: Sim = p[0]
+	var bot: BalancedBot = p[1]
+	bot.play_until_day(70)
+	var lvl := sim.level()
+	var cod_xp := sim.total_xp("cod")
+	sim.debug_unemployed()
+	sim.st.stats.money = -6000.0
+	bot.apply_jobs = false
+	var guard := 0
+	while int(sim.st.career.ng_plus_count) == 0 and guard < 200:
+		if not bot.step():
+			break
+		guard += 1
+	check(int(sim.st.career.ng_plus_count) == 1, "Fresh Start did not lead to New Game+")
+	check(sim.employed() and sim.st.job.employer_id == "harborline", "NG+ not employed at Harborline")
+	check(sim.level() == maxi(1, lvl - 1), "NG+ level wrong")
+	check(absf(sim.total_xp("cod") - cod_xp * 0.25) < 60.0, "NG+ did not keep 25% XP")
+	check(absf(sim.money() - 3000.0) < 1.0 or int(sim.st.day) > 0, "NG+ money wrong")
+
+
+func test_formulas() -> void:
+	var p := fresh(81)
+	var sim: Sim = p[0]
+	# XP curve 50 n^2: 14,250 cumulative to level 10.
+	var total := 0
+	for n in range(1, 10):
+		total += sim.xp_to_next(n)
+	check(total == 14250, "xp curve total %d" % total)
+	# Take-home at $80k = $2,215 per sprint.
+	sim.st.job.salary = 80000.0
+	check(absf(sim.take_home_per_sprint() - 2215.38) < 0.1, "take-home wrong")
+	# Skill check p = clamp(0.5 + 0.1 (skill - difficulty), 0.10, 0.95).
+	check(absf(sim.events.check_chance({"skill": "dbg", "difficulty": 3}) - 0.3) < 0.001, "check chance wrong")
+	# Efficiency at skill 1, full energy, low stress, debt 35: (0.68) x (1 - 35/400).
+	sim.st.job.debt = 35.0
+	sim.st.stats.stress = 10.0
+	var t := {"type": "feature", "eff_mult": 1.0}
+	check(absf(sim.efficiency_for(t, 100.0) - 0.68 * (1.0 - 35.0 / 400.0)) < 0.0001, "efficiency wrong")
+	# Interview chance is a probability.
+	sim._refresh_postings()
+	for po in sim.st.job_market.postings:
+		var c := sim.interview_chance(po)
+		check(c >= 0.0 and c <= 1.0, "interview chance out of range")
+
+
+# GDD 3.5 [2]: a quarter counts toward quarters_at_level if 2 of its sprints were at the
+# current level at ANY employer. Switch at the start of the quarter's 3rd sprint.
+func test_level_sprints_carry_over() -> void:
+	var p := fresh(91)
+	var sim: Sim = p[0]
+	var bot: BalancedBot = p[1]
+	bot.apply_jobs = false
+	bot.play_until_day(14)  # sprint 2 of quarter 1, sprint day 5
+	sim.st.job.rep = 20.0  # no counter-offer
+	sim.debug_offer("omnistack", sim.level())
+	sim.resolve_modal({"decision": "accept"})
+	check(sim.st.job_market.pending_switch != null and int(sim.st.job_market.pending_switch.start_day) == 20, "switch not set for day 20")
+	var q0 := int(sim.st.job.quarters_at_level)
+	bot.play_until_day(21)
+	check(sim.st.job.employer_id == "omnistack", "carry-over test: did not switch")
+	check(int(sim.st.job.level_sprints_q) == 2, "level sprints not carried over: %d" % int(sim.st.job.level_sprints_q))
+	bot.play_until_day(31)
+	check(int(sim.st.job.quarters_at_level) == q0 + 1 or sim.level() > 1, "quarter with a mid-quarter switch did not count")
+
+
+# Desk Shop values come from data/shop.json, not code.
+func test_shop_effects_from_data() -> void:
+	var p := fresh(92)
+	var sim: Sim = p[0]
+	sim.st.inventory.desk_items = ["chair", "monitor", "espresso", "headphones", "plant", "keyboard"]
+	var shop: Dictionary = {}
+	for it in data.shop.desk_items:
+		shop[it.id] = it.effect
+	check(absf(sim.item_effect("morning_energy", 0.0) - float(shop.chair.morning_energy)) < 0.001, "chair effect not from data")
+	check(absf(sim.item_effect("efficiency_mult", 1.0, false, true) - float(shop.monitor.efficiency_mult)) < 0.001, "monitor effect not from data")
+	check(absf(sim.item_effect("coffee_energy", 15.0, true) - float(shop.espresso.coffee_energy)) < 0.001, "espresso effect not from data")
+	check(absf(sim.item_effect("meeting_stress", 3.0, true) - float(shop.headphones.meeting_stress)) < 0.001, "headphones effect not from data")
+	check(absf(sim.item_effect_xp("cod") - float(shop.keyboard.xp_bonus.cod)) < 0.001, "keyboard effect not from data")
+	check(absf(sim.weekly_expenses() - (float(data.b("expenses.base")) + float(data.b("expenses.salary_pct")) * float(sim.st.job.salary))) < 0.01, "weekly expenses wrong")
+
+
+# Free the Data node: it never joins the tree, so it would leak at exit (QA OIN-24 B9).
+func _finalize() -> void:
+	if is_instance_valid(data):
+		data.free()

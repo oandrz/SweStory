@@ -1,0 +1,290 @@
+{
+ "events": [
+  {
+   "id": "EV_LRN_LUNCH_AND_LEARN",
+   "category": "learning",
+   "tags": [],
+   "title": "Lunch and Learn",
+   "text": "The team needs a speaker for Friday's lunch talk. Marisol looks at you.",
+   "portrait": "marisol",
+   "weight": 7,
+   "weight_formula": null,
+   "cooldown_days": 30,
+   "limit": null,
+   "scheduled": false,
+   "conditions": {
+    "level_min": 2
+   },
+   "choices": [
+    {
+     "text": "Give a 15-min talk",
+     "uses_block": true,
+     "outcomes": [
+      {
+       "text": "Great talk! Three people ask for the slides.",
+       "effects": {
+        "xp": {
+         "com": 25
+        },
+        "rep": 4,
+        "clout": 1,
+        "stress": 5,
+        "collab": 1
+       }
+      }
+     ]
+    },
+    {
+     "text": "Politely decline",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Theo volunteers instead.",
+       "effects": {
+        "stress": -2
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_LRN_SHINY_FRAMEWORK",
+   "category": "learning",
+   "tags": [],
+   "title": "Shiny New Framework",
+   "text": "Everyone online is talking about a new framework. It promises to fix everything.",
+   "portrait": "theo",
+   "weight": 7,
+   "weight_formula": null,
+   "cooldown_days": 30,
+   "limit": null,
+   "scheduled": false,
+   "conditions": {},
+   "choices": [
+    {
+     "text": "Learn it tonight",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "chance": 0.5,
+       "text": "A fun evening. You might be early to this.",
+       "effects": {
+        "force_evening": {
+         "action": "study",
+         "skill": "cod",
+         "xp": 25
+        },
+        "chain": {
+         "event_id": "EV_LRN_EARLY_EXPERT",
+         "delay_days": 10
+        }
+       }
+      },
+      {
+       "chance": 0.5,
+       "text": "A fun evening of tutorials.",
+       "effects": {
+        "force_evening": {
+         "action": "study",
+         "skill": "cod",
+         "xp": 25
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Ignore the hype",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "It'll still be there next year. Or not.",
+       "effects": {
+        "stress": -1
+       }
+      }
+     ]
+    },
+    {
+     "text": "Pitch a full rewrite",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Marisol politely says no.",
+       "effects": {
+        "xp": {
+         "arc": 5
+        },
+        "rep": -2
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_LRN_MENTOR",
+   "category": "learning",
+   "tags": [],
+   "title": "Coffee with Odessa",
+   "text": "Odessa: 'I have an hour a week free. Want to pair on some career stuff?'",
+   "portrait": "odessa",
+   "weight": 10,
+   "weight_formula": null,
+   "cooldown_days": 30,
+   "limit": {
+    "per": "game",
+    "count": 2
+   },
+   "scheduled": false,
+   "conditions": {
+    "level_max": 2,
+    "flags_none": [
+     "mentor"
+    ]
+   },
+   "choices": [
+    {
+     "text": "Accept mentorship",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Weekly chats with Odessa. You learn fast.",
+       "effects": {
+        "hook": "mentor"
+       }
+      }
+     ]
+    },
+    {
+     "text": "Not right now",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Odessa smiles. 'The offer stands.'",
+       "effects": {}
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_LRN_CONFERENCE",
+   "category": "learning",
+   "tags": [],
+   "title": "Call for Talks",
+   "text": "A big dev conference is looking for speakers. Two days, all expenses paid.",
+   "portrait": "marisol",
+   "weight": 6,
+   "weight_formula": null,
+   "cooldown_days": 30,
+   "limit": null,
+   "scheduled": false,
+   "conditions": {
+    "level_min": 2
+   },
+   "choices": [
+    {
+     "text": "Submit a talk",
+     "uses_block": false,
+     "check": {
+      "skill": "com",
+      "difficulty": 5
+     },
+     "result": {
+      "success": [
+       {
+        "text": "Accepted! Your talk is a hit.",
+        "effects": {
+         "skip_days": {
+          "n": 2,
+          "start": "tomorrow"
+         },
+         "xp": {
+          "com": 40
+         },
+         "clout": 8,
+         "rep": 5
+        }
+       }
+      ],
+      "fail": [
+       {
+        "text": "Rejected. The prep time is gone.",
+        "effects": {
+         "xp": {
+          "com": 10
+         },
+         "stress": 5,
+         "skip_blocks": 1
+        }
+       }
+      ]
+     }
+    },
+    {
+     "text": "Just attend",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Two days of talks and hallway chats.",
+       "effects": {
+        "skip_days": {
+         "n": 2,
+         "start": "tomorrow"
+        },
+        "xp": {
+         "arc": 30
+        },
+        "clout": 2
+       }
+      }
+     ]
+    },
+    {
+     "text": "Skip it",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Maybe next year.",
+       "effects": {}
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_LRN_EARLY_EXPERT",
+   "category": "learning",
+   "tags": [],
+   "title": "You Know That Thing?",
+   "text": "The team is adopting that framework you learned. Everyone asks you about it.",
+   "portrait": "theo",
+   "weight": 0,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": null,
+   "scheduled": true,
+   "conditions": {},
+   "choices": [
+    {
+     "text": "Teach the team",
+     "uses_block": true,
+     "outcomes": [
+      {
+       "text": "You run a workshop. You are the expert now.",
+       "effects": {
+        "rep": 3,
+        "xp": {
+         "ldr": 15
+        },
+        "collab": 2
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

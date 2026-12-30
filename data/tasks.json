@@ -1,0 +1,8 @@
+{
+  "_doc": "Task title pools by type (GDD 3.2). Max 30 characters. Picked at random for planning cards.",
+  "feature": ["Dark mode toggle", "CSV export", "Search filters", "Onboarding tour", "Profile avatars", "Bulk edit", "Share link", "Saved views", "Push reminders", "Billing page", "Team invites", "Undo for delete", "Keyboard shortcuts", "Activity feed", "Usage dashboard", "SSO login", "Image uploads", "Comment threads", "Timezone support", "Calendar sync"],
+  "bug": ["Login loop on Safari", "Totals off by one", "Crash on empty list", "Emoji breaks names", "Slow inbox query", "Stale cache on save", "Wrong date in emails", "Button hidden on iPad", "Double charge retry", "Memory leak in chart", "Flaky upload", "Sort ignores case"],
+  "debt": ["Delete dead flags", "Split the god class", "Upgrade the ORM", "Add missing tests", "Remove copy-paste", "Typed config", "Kill the cron script", "Tidy the build", "Rename legacy tables", "Untangle imports"],
+  "design": ["Design: sync engine", "Design: auth rewrite", "Design: event bus", "Design: multi-region", "Design: rate limits", "Design: data retention"],
+  "chore": ["Rotate API keys", "Update dependencies", "Clean old branches", "Fix lint warnings", "Write release notes", "Tidy the README"]
+}
