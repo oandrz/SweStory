@@ -10,6 +10,17 @@ Approved style: `art-style-guide` v2. All art is original and code-drawn (protot
 - Fonts: drop `desk9.fnt`/`desk9_bold.fnt` (+ page PNG) into the project; use as Label `theme_override_fonts/font` with `font_size = 13`. Glyphs are white; set `font_color`.
 - Panels/bars: `StyleBoxTexture` or `NinePatchRect` with the margins noted below.
 
+## Font metrics (desk9 / desk9_bold)
+- Line box 13 px (`lineHeight=13`). The cap top is the **first row** of the line box. Caps and digits are 9 px tall, and the baseline is row 9 (`base=9`). Descenders (g, j, p, q, y, comma) use rows 9–10. Rows 11–12 are empty leading.
+- So the ink sits in the top 9 rows of a 13 px line, and centring a Label vertically puts caps **2 px high**. For single-line text in a chip or button, either place the Label with top alignment at the mock's cap-top offset, or give the stylebox `content_margin_top` 2 px more than `content_margin_bottom`.
+- Mock cap-top offsets: level chip (15 px tall) +3; Expand button (17 px) +4; bottom buttons +25 below the button top.
+- Width: Godot's string width = `text_width()` in gen_art_v2.py + 1 (Godot counts the trailing 1 px advance). Mocks use the inked width.
+
+## Changes in 1.1.0
+- `floor_concrete_tape`: unchanged. The reference mock now phases its stripes from world x, so it matches the tiled engine result.
+- New: `bar_frame_small_8x5` + `bar_fill_task_6x3` (20x5 worker task bar), `bar_ticks_energy_seg10_40x7` (segmented 10-pip energy bar).
+- Docs: font baseline/line-box notes above.
+
 ## Files
 
 | File | Size | Frames / layout | Notes |
@@ -72,7 +83,10 @@ Approved style: `art-style-guide` v2. All art is original and code-drawn (protot
 | `ui/panels/panel_light_12.png` | 12×12 |  | NinePatchRect / StyleBoxTexture, margins 3 px all sides. |
 | `ui/panels/panel_selected_12.png` | 12×12 |  | Selected button state. Margins 3 px. |
 | `ui/panels/panel_dark_12.png` | 12×12 |  | Dark bars/overlays. Margins 3 px. |
-| `ui/bars/bar_frame_8x7.png` | 8×7 |  | TextureProgressBar under texture, 9-slice margins 2 px. Segment ticks for energy are drawn in code (1 px #2b2135). |
+| `ui/bars/bar_frame_8x7.png` | 8×7 |  | TextureProgressBar under texture, 9-slice margins 2 px. Energy bar: add bar_ticks_energy_seg10_40x7 as the over texture. |
+| `ui/bars/bar_ticks_energy_seg10_40x7.png` | 40×7 |  | v1.1. TextureProgressBar over texture (or TextureRect on top) for the 40x7 HUD energy bar: 9 tick lines (1 px #2b2135) splitting the inner 38 px into 10 pips. Do not stretch; use at exactly 40x7. |
+| `ui/bars/bar_frame_small_8x5.png` | 8×5 |  | v1.1. Under texture for the 20x5 worker task bar; 9-slice margins 1 px (left/right 2 px also fine). |
+| `ui/bars/bar_fill_task_6x3.png` | 6×3 |  | v1.1. Progress texture for the worker task bar, inset 1 px inside bar_frame_small (inner 18x3). Stretch horizontally only; the lime top row is the highlight. |
 | `ui/bars/bar_fill_energy_6x5.png` | 6×5 |  | TextureProgressBar progress texture (stretch), inset 1 px inside bar_frame. |
 | `ui/bars/bar_fill_progress_6x5.png` | 6×5 |  | TextureProgressBar progress texture (stretch), inset 1 px inside bar_frame. |
 | `ui/bars/bar_fill_skill_6x5.png` | 6×5 |  | TextureProgressBar progress texture (stretch), inset 1 px inside bar_frame. |

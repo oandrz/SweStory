@@ -219,6 +219,8 @@ def glyph(ch):
 
 
 def text_width(s, bold=False):
+    """Inked width in px: excludes the trailing 1 px advance after the last glyph.
+    Godot measures the full advance, so Label/Font.get_string_size() = text_width(s) + 1."""
     w = 0
     for ch in s:
         w += 3 if ch == " " else len(glyph(ch)[0]) + (1 if bold else 0)
@@ -899,7 +901,8 @@ def build_world(night=False):
     for x in range(OX, OX + 256):
         cv.set(x, ty, "K"); cv.set(x, ty + 4, "K")
         for yy in (1, 2, 3):
-            cv.set(x, ty + yy, "Y" if ((x + yy) // 4) % 2 == 0 else "K")
+            # phase from world x (x - OX), so the mock matches the 16 px floor_concrete_tape tile (pack v1.1)
+            cv.set(x, ty + yy, "Y" if ((x - OX + yy) // 4) % 2 == 0 else "K")
 
     def at(spr, x, y, flip=False):
         cv.blit(spr, OX + x, OY + y, flip)
