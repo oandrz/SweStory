@@ -41,12 +41,45 @@ func _init() -> void:
 	var err := scene.pack(scene_root)
 	if err == OK:
 		err = ResourceSaver.save(scene, OUT)
+	if err == OK:
+		err = _stabilize_unique_ids(OUT)
 	print("wrote " if err == OK else "FAILED ", OUT)
 	scene_root.free()
 	quit(0 if err == OK else 1)
 
 
 # ------------------------------------------------------------------ helpers
+## PackedScene.pack() gives every node a random `unique_id`, so each rebuild rewrote every
+## [node] line. Godot has no script API to set it, so rewrite the saved text with a hash of
+## each node's path: the same tree always produces the same file.
+func _stabilize_unique_ids(path: String) -> Error:
+	var text := FileAccess.get_file_as_string(path)
+	if text.is_empty():
+		return FileAccess.get_open_error()
+	var name_re := RegEx.create_from_string('^\\[node name="([^"]+)"')
+	var parent_re := RegEx.create_from_string(' parent="([^"]*)"')
+	var id_re := RegEx.create_from_string(' unique_id=\\d+')
+	var used := {}
+	var lines := text.split("\n")
+	for i in lines.size():
+		var n := name_re.search(lines[i])
+		if n == null or id_re.search(lines[i]) == null:
+			continue
+		var p := parent_re.search(lines[i])
+		var node_path := n.get_string(1)  # scene root
+		if p != null:
+			node_path = n.get_string(1) if p.get_string(1) == "." else p.get_string(1) + "/" + n.get_string(1)
+		var id := node_path.hash() & 0x7FFFFFFF
+		while id == 0 or used.has(id):
+			id = (id + 1) & 0x7FFFFFFF
+		used[id] = true
+		lines[i] = id_re.sub(lines[i], " unique_id=%d" % id)
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f == null:
+		return FileAccess.get_open_error()
+	f.store_string("\n".join(lines))
+	return OK
+
 func _add(parent: Node, node: Node, node_name: String) -> Node:
 	node.name = node_name
 	parent.add_child(node, true)
