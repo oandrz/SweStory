@@ -1,0 +1,273 @@
+{
+ "events": [
+  {
+   "id": "EV_ONCALL_PAGE_3AM",
+   "category": "oncall",
+   "tags": [],
+   "title": "The 3 AM Page",
+   "text": "[i:pager] Checkout error rate: 40%. Your phone buzzes off the nightstand.",
+   "portrait": "pager",
+   "weight": 0,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": null,
+   "scheduled": true,
+   "conditions": {},
+   "choices": [
+    {
+     "text": "Dive in solo",
+     "uses_block": false,
+     "check": {
+      "skill": "dbg",
+      "difficulty": 4
+     },
+     "result": {
+      "success": [
+       {
+        "text": "Rolled back by 3:40. Back to bed a hero.",
+        "effects": {
+         "next_morning_energy": -30,
+         "stress": 10,
+         "rep": 6,
+         "xp": {
+          "dbg": 40
+         }
+        }
+       }
+      ],
+      "fail": [
+       {
+        "chance": 0.5,
+        "text": "Fixed by dawn, barely. Time for a postmortem.",
+        "effects": {
+         "next_morning_energy": -30,
+         "stress": 15,
+         "rep": -2,
+         "xp": {
+          "dbg": 20
+         },
+         "chain": {
+          "event_id": "EV_ONCALL_POSTMORTEM",
+          "delay_days": 1
+         }
+        }
+       },
+       {
+        "chance": 0.5,
+        "text": "Fixed by dawn, barely. Nobody asks questions.",
+        "effects": {
+         "next_morning_energy": -30,
+         "stress": 15,
+         "rep": -2,
+         "xp": {
+          "dbg": 20
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "text": "Escalate to secondary",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "chance": 0.5,
+       "text": "Rin joins the call. Fixed together.",
+       "effects": {
+        "next_morning_energy": -15,
+        "stress": 5,
+        "rep": 1,
+        "xp": {
+         "com": 10
+        },
+        "chain": {
+         "event_id": "EV_ONCALL_POSTMORTEM",
+         "delay_days": 1
+        }
+       }
+      },
+      {
+       "chance": 0.5,
+       "text": "Rin joins the call. Quick fix, no fuss.",
+       "effects": {
+        "next_morning_energy": -15,
+        "stress": 5,
+        "rep": 1,
+        "xp": {
+         "com": 10
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Snooze and hope",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "chance": 0.6,
+       "text": "It recovered on its own. Phew.",
+       "effects": {}
+      },
+      {
+       "chance": 0.4,
+       "text": "It did not recover. Customers noticed.",
+       "effects": {
+        "rep": -10,
+        "stress": 10,
+        "incidents_caused": 1,
+        "chain": {
+         "event_id": "EV_ONCALL_POSTMORTEM",
+         "delay_days": 1
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_ONCALL_MINOR",
+   "category": "oncall",
+   "tags": [],
+   "title": "Disk 91% Full",
+   "text": "[i:pager] A database disk alert fires at 11 PM. Not on fire. Yet.",
+   "portrait": "pager",
+   "weight": 0,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": null,
+   "scheduled": true,
+   "conditions": {},
+   "choices": [
+    {
+     "text": "Clean logs, add an alert",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Logs rotated, alert added. Tidy.",
+       "effects": {
+        "next_morning_energy": -10,
+        "xp": {
+         "dbg": 15
+        },
+        "debt": -2
+       }
+      }
+     ]
+    },
+    {
+     "text": "Bump the disk size",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Bigger disk. Problem postponed.",
+       "effects": {
+        "next_morning_energy": -5,
+        "debt": 1
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_ONCALL_POSTMORTEM",
+   "category": "oncall",
+   "tags": [],
+   "title": "Blameless Postmortem",
+   "text": "Marisol wants a write-up of last night's incident. Blameless, of course.",
+   "portrait": "marisol",
+   "weight": 0,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": null,
+   "scheduled": true,
+   "conditions": {},
+   "choices": [
+    {
+     "text": "Write it up",
+     "uses_block": true,
+     "outcomes": [
+      {
+       "text": "A clear timeline and three action items.",
+       "effects": {
+        "xp": {
+         "com": 20,
+         "arc": 10
+        },
+        "rep": 4,
+        "debt": -3,
+        "collab": 2
+       }
+      }
+     ]
+    },
+    {
+     "text": "Let someone else",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Rin writes it. Your name is in it a lot.",
+       "effects": {
+        "rep": -1
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_ONCALL_SWAP",
+   "category": "oncall",
+   "tags": [],
+   "title": "Can We Swap?",
+   "text": "Theo: 'My sister's wedding is next week. Could you take my on-call shift?'",
+   "portrait": "theo",
+   "weight": 6,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": {
+    "per": "year",
+    "count": 1
+   },
+   "scheduled": false,
+   "conditions": {
+    "level_min": 2,
+    "hook": "theo_oncall_next_week"
+   },
+   "choices": [
+    {
+     "text": "Sure!",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Theo is very grateful. He won't forget.",
+       "effects": {
+        "extra_oncall_week": true,
+        "rep": 4,
+        "collab": 2,
+        "set_flags": [
+         "theo_owes"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "text": "Sorry, can't",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Theo understands. Mostly.",
+       "effects": {
+        "rep": -1
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

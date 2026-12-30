@@ -1,0 +1,238 @@
+{
+ "events": [
+  {
+   "id": "EV_MTG_DOUBLE_BOOKED",
+   "category": "meeting",
+   "tags": [
+    "process"
+   ],
+   "title": "Double-Booked",
+   "text": "Sprint planning and a design review, same time, different floors.",
+   "portrait": "marisol",
+   "weight": 8,
+   "weight_formula": null,
+   "cooldown_days": 10,
+   "limit": null,
+   "scheduled": false,
+   "conditions": {
+    "has_meeting_today": true
+   },
+   "choices": [
+    {
+     "text": "Go to planning",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "You help shape the sprint.",
+       "effects": {
+        "xp": {
+         "com": 8
+        },
+        "rep": 1
+       }
+      }
+     ]
+    },
+    {
+     "text": "Go to design review",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "You spot a scaling issue early.",
+       "effects": {
+        "xp": {
+         "arc": 10
+        },
+        "rep": 1
+       }
+      }
+     ]
+    },
+    {
+     "text": "Skip both and code",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Productive, but two people noticed.",
+       "effects": {
+        "meeting_to_action": true,
+        "rep": -3
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_MTG_COULD_BE_A_MESSAGE",
+   "category": "meeting",
+   "tags": [
+    "process"
+   ],
+   "title": "This Meeting Could Be a Message",
+   "text": "Another status meeting. Everyone reads their update aloud.",
+   "portrait": "marisol",
+   "weight": 8,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": {
+    "per": "employer",
+    "count": 1
+   },
+   "scheduled": false,
+   "conditions": {
+    "meetings_per_week_gte": 3
+   },
+   "choices": [
+    {
+     "text": "Suggest async updates",
+     "uses_block": false,
+     "check": {
+      "skill": "com",
+      "difficulty": 3
+     },
+     "result": {
+      "success": [
+       {
+        "text": "Marisol agrees. One less meeting a week!",
+        "effects": {
+         "meetings_per_week_delta": {
+          "value": -1,
+          "days": -1
+         },
+         "rep": 3
+        }
+       }
+      ],
+      "fail": [
+       {
+        "text": "Benji likes meetings. Noted.",
+        "effects": {
+         "rep": -2
+        }
+       }
+      ]
+     }
+    },
+    {
+     "text": "Attend and multitask",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "chance": 0.85,
+       "text": "You code through it. Nobody minds.",
+       "effects": {
+        "meeting_also_code": 0.5
+       }
+      },
+      {
+       "chance": 0.15,
+       "text": "Someone asks you a question. Oops.",
+       "effects": {
+        "meeting_also_code": 0.5,
+        "rep": -2
+       }
+      }
+     ]
+    },
+    {
+     "text": "Attend attentively",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "You learn what three other teams are doing.",
+       "effects": {
+        "xp": {
+         "com": 8
+        },
+        "stress": 3
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_MTG_ALL_HANDS",
+   "category": "meeting",
+   "tags": [
+    "process"
+   ],
+   "title": "All-Hands Q and A",
+   "text": "The quarterly all-hands. The CEO asks: 'Any questions?'",
+   "portrait": "marisol",
+   "weight": 0,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": null,
+   "scheduled": true,
+   "conditions": {
+    "quarter_day": 1
+   },
+   "choices": [
+    {
+     "text": "Ask about the roadmap",
+     "uses_block": false,
+     "check": {
+      "skill": "com",
+      "difficulty": 4
+     },
+     "result": {
+      "success": [
+       {
+        "text": "A sharp question. The CEO name-drops you.",
+        "effects": {
+         "rep": 5,
+         "clout": 1
+        }
+       }
+      ],
+      "fail": [
+       {
+        "text": "You trip over the question. Awkward.",
+        "effects": {
+         "rep": -2,
+         "stress": 4
+        }
+       }
+      ]
+     }
+    },
+    {
+     "text": "Ask about snacks",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "chance": 0.75,
+       "text": "Big laughs. Snacks are coming back.",
+       "effects": {
+        "stress": -2,
+        "rep": 1
+       }
+      },
+      {
+       "chance": 0.25,
+       "text": "Benji sighs.",
+       "effects": {
+        "stress": -2,
+        "rep": -2
+       }
+      }
+     ]
+    },
+    {
+     "text": "Stay quiet",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "You enjoy the free pizza.",
+       "effects": {
+        "stress": -1
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

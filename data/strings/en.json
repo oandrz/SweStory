@@ -1,0 +1,46 @@
+{
+  "_doc": "UI strings. Only glyphs in the Desk 9 font: letters, digits and $:.,!?/+-%' plus [i:icon] tags.",
+  "actions": {
+    "code": {"label": "Code", "tip": "Work on a feature or chore task"},
+    "fix_bug": {"label": "Fix Bug", "tip": "Work on a bug or hotfix task"},
+    "refactor": {"label": "Refactor", "tip": "Work on a debt task, or lower team debt by 2"},
+    "design_doc": {"label": "Design", "tip": "Work on a design task. Unlocks at Senior"},
+    "review": {"label": "Review", "tip": "Review a teammate's PR. Counts for Collab"},
+    "help": {"label": "Help", "tip": "Help a teammate. Counts for Collab"},
+    "learn": {"label": "Learn", "tip": "Study one skill"},
+    "coffee": {"label": "Coffee", "tip": "Energy up, stress down. Weaker after 2 a day"},
+    "walk": {"label": "Walk", "tip": "Energy up, stress down"},
+    "meeting": {"label": "Meeting", "tip": "A scheduled meeting fills this block"},
+    "interview": {"label": "Interview", "tip": "Your interview fills this block"},
+    "job_search": {"label": "Job Board", "tip": "Browse postings and apply"},
+    "side_project": {"label": "Side Proj", "tip": "Coding XP. Every 3 blocks gives Clout +1"},
+    "rest": {"label": "Rest", "tip": "Stress down"},
+    "go_home": {"label": "Go Home", "tip": "Stress -5 overnight"},
+    "overtime": {"label": "Overtime", "tip": "Code tonight. Tired tomorrow morning"},
+    "study": {"label": "Study", "tip": "Study one skill"},
+    "hang_out": {"label": "Hang Out", "tip": "Stress -12, costs money. Once a week"},
+    "social": {"label": "Social", "tip": "Stress -15, costs money"},
+    "blog_post": {"label": "Blog", "tip": "Com XP and Clout +1. Once a weekend"},
+    "treat": {"label": "Treat", "tip": "Use a treat you can afford"}
+  },
+  "disabled": {
+    "no_task": "No %s tasks - pull one from the backlog",
+    "tired": "Too tired. Grab a coffee or take a walk",
+    "locked_level": "Unlocks at level %d",
+    "overdraft": "Locked while overdrawn",
+    "once_week": "Already done this week",
+    "once_weekend": "Already done this weekend",
+    "evening_only": "Open the Job Board in the evening or weekend"
+  },
+  "blocks": ["Morning", "Midday", "Afternoon", "Evening"],
+  "weekdays": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+  "skills": {"cod": "Coding", "dbg": "Debugging", "arc": "Architecture", "com": "Communication", "ldr": "Leadership"},
+  "skills_short": {"cod": "Cod", "dbg": "Dbg", "arc": "Arc", "com": "Com", "ldr": "Ldr"},
+  "task_types": {"feature": "Feature", "bug": "Bug", "debt": "Debt", "design": "Design", "chore": "Chore"},
+  "tips": {
+    "overtime": "You worked late %d nights in a row. Evenings at home bring stress down.",
+    "no_rest": "Weekends of Rest bring stress down a lot. Walks help during the day.",
+    "generic": "Stress builds up quietly. Watch the S bar and take a Walk when it turns orange."
+  },
+  "npc": {"marisol": "Marisol", "benji": "Benji", "odessa": "Odessa", "rin": "Rin", "theo": "Theo", "callum": "Callum", "null": "Null"}
+}
