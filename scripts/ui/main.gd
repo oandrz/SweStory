@@ -13,13 +13,18 @@ func _ready() -> void:
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
 	Game.game_started.connect(_show_hub)
-	var shots := OS.get_cmdline_user_args().find("--shots")
+	# Dev-only command-line helpers. They never run in release exports and never write
+	# the player's save file.
+	var args := OS.get_cmdline_user_args() if OS.is_debug_build() else PackedStringArray()
+	if args.has("--shots") or args.has("--autoplay"):
+		Game.saving_enabled = false
+	var shots := args.find("--shots")
 	if shots >= 0:
 		var dev := DevShots.new()
-		dev.out_dir = OS.get_cmdline_user_args()[shots + 1]
+		dev.out_dir = args[shots + 1]
 		get_tree().root.add_child.call_deferred(dev)
 		return
-	if "--autoplay" in OS.get_cmdline_user_args():
+	if "--autoplay" in args:
 		Game.new_game("Bot", {"skin": 0, "hair": 0, "shirt": 0})
 		return
 	_show_title()

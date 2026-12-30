@@ -20,6 +20,8 @@ func _init() -> void:
 	test_layoff()
 	test_fresh_start()
 	test_formulas()
+	test_level_sprints_carry_over()
+	test_shop_effects_from_data()
 	for f in failures:
 		printerr("FAIL: ", f)
 	print("%d checks passed, %d failed" % [passed, failures.size()])
@@ -225,3 +227,39 @@ func test_formulas() -> void:
 	for po in sim.st.job_market.postings:
 		var c := sim.interview_chance(po)
 		check(c >= 0.0 and c <= 1.0, "interview chance out of range")
+
+
+# GDD 3.5 [2]: a quarter counts toward quarters_at_level if 2 of its sprints were at the
+# current level at ANY employer. Switch at the start of the quarter's 3rd sprint.
+func test_level_sprints_carry_over() -> void:
+	var p := fresh(91)
+	var sim: Sim = p[0]
+	var bot: BalancedBot = p[1]
+	bot.apply_jobs = false
+	bot.play_until_day(14)  # sprint 2 of quarter 1, sprint day 5
+	sim.st.job.rep = 20.0  # no counter-offer
+	sim.debug_offer("omnistack", sim.level())
+	sim.resolve_modal({"decision": "accept"})
+	check(sim.st.job_market.pending_switch != null and int(sim.st.job_market.pending_switch.start_day) == 20, "switch not set for day 20")
+	var q0 := int(sim.st.job.quarters_at_level)
+	bot.play_until_day(21)
+	check(sim.st.job.employer_id == "omnistack", "carry-over test: did not switch")
+	check(int(sim.st.job.level_sprints_q) == 2, "level sprints not carried over: %d" % int(sim.st.job.level_sprints_q))
+	bot.play_until_day(31)
+	check(int(sim.st.job.quarters_at_level) == q0 + 1 or sim.level() > 1, "quarter with a mid-quarter switch did not count")
+
+
+# Desk Shop values come from data/shop.json, not code.
+func test_shop_effects_from_data() -> void:
+	var p := fresh(92)
+	var sim: Sim = p[0]
+	sim.st.inventory.desk_items = ["chair", "monitor", "espresso", "headphones", "plant", "keyboard"]
+	var shop: Dictionary = {}
+	for it in data.shop.desk_items:
+		shop[it.id] = it.effect
+	check(absf(sim.item_effect("morning_energy", 0.0) - float(shop.chair.morning_energy)) < 0.001, "chair effect not from data")
+	check(absf(sim.item_effect("efficiency_mult", 1.0, false, true) - float(shop.monitor.efficiency_mult)) < 0.001, "monitor effect not from data")
+	check(absf(sim.item_effect("coffee_energy", 15.0, true) - float(shop.espresso.coffee_energy)) < 0.001, "espresso effect not from data")
+	check(absf(sim.item_effect("meeting_stress", 3.0, true) - float(shop.headphones.meeting_stress)) < 0.001, "headphones effect not from data")
+	check(absf(sim.item_effect_xp("cod") - float(shop.keyboard.xp_bonus.cod)) < 0.001, "keyboard effect not from data")
+	check(absf(sim.weekly_expenses() - (float(data.b("expenses.base")) + float(data.b("expenses.salary_pct")) * float(sim.st.job.salary))) < 0.01, "weekly expenses wrong")

@@ -61,13 +61,13 @@
     "learn": {"energy": -15, "stress": 1, "learn_xp": 18, "unlock": 1},
     "coffee": {"energy": 15, "stress": -2, "full_uses": 2, "reduced_energy": 5, "reduced_stress": 4, "unlock": 1},
     "walk": {"energy": 10, "stress": -6, "unlock": 1},
-    "meeting": {"energy": -10, "stress": 3, "stress_headphones": 1, "xp": {"com": 4}},
+    "meeting": {"energy": -10, "stress": 3, "xp": {"com": 4}},
     "rest_unemployed": {"stress": -6}
   },
   "evening": {
     "_doc": "GDD 1.4 evening actions. decay = evening stress decay.",
     "go_home": {"decay": 5},
-    "overtime": {"energy": -20, "stress": 3, "decay": 3},
+    "overtime": {"energy": -20, "stress": 3, "decay": 3, "xp": 10},
     "study": {"energy": -10, "stress": 1, "learn_xp": 18, "decay": 5},
     "hang_out": {"stress": -12, "money": -60, "xp": {"com": 5}, "decay": 5, "per_week": 1},
     "job_search": {"decay": 5}
@@ -82,11 +82,10 @@
     "job_search": {}
   },
   "xp": {
-    "_doc": "GDD 2.2. XP from n to n+1 = factor * n^2. Bonuses add.",
+    "_doc": "GDD 2.2. XP from n to n+1 = factor * n^2. Bonuses add. Desk-item bonuses live in shop.json.",
     "factor": 50,
     "max_level": 10,
     "mentor_bonus": 0.10,
-    "keyboard_bonus": 0.05,
     "book_bonus": 0.25,
     "course_bonus": 0.50
   },
@@ -123,6 +122,8 @@
      "weights": {"d": 0.30, "q": 0.20, "c": 0.40, "g": 0.10}}
   ],
   "max_level": 4,
+  "mentor": {"_doc": "GDD event 26 mentorship: XP to the lowest skill at each Sprint Review", "sprint_review_xp": 40},
+  "flaky_retry": {"_doc": "GDD event 20 'Hit retry': progress halved on some work blocks in the next days", "blocks": 3, "days": 5, "chance": 0.3, "factor": 0.5},
   "pay": {
     "_doc": "GDD 3.1: salary / 26 * 0.72 take-home at each Sprint Review",
     "periods_per_year": 26,

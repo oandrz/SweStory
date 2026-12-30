@@ -218,10 +218,9 @@ func add_xp(s: String, base: float, learn := false, course := false) -> float:
 	if not st.skills.has(s):
 		return 0.0
 	var bonus := 0.0
+	bonus += float(item_effect_xp(s))
 	if has_flag("mentor"):
 		bonus += float(D.b("xp.mentor_bonus"))
-	if s == "cod" and has_item("keyboard"):
-		bonus += float(D.b("xp.keyboard_bonus"))
 	if learn and st.inventory.books.has(s):
 		bonus += float(D.b("xp.book_bonus"))
 	if course:
@@ -405,8 +404,7 @@ func _day_start() -> void:
 
 	# Morning energy (GDD 2.3) - the only place the overtime penalty applies.
 	var e := float(D.b("energy.morning_base")) - float(D.b("energy.morning_stress_factor")) * stress()
-	if has_item("chair"):
-		e += 5
+	e += item_effect("morning_energy", 0.0)
 	if was_overtime:
 		e -= float(D.b("energy.overtime_penalty"))
 	e += nm_delta
@@ -543,7 +541,7 @@ func _end_of_block_checks() -> void:
 func _day_end() -> void:
 	var ds: Dictionary = st.day_state
 	# 4. On-call night roll.
-	if on_call() and not ds.skipped:
+	if on_call() and not ds.skipped and not ds.skip_rest and int(st.employment.skip_days_left) == 0:
 		_oncall_roll()
 	# 5. End-of-Day summary.
 	var snap: Dictionary = ds.get("snapshot", _snapshot())
@@ -631,11 +629,9 @@ func _weekend_start() -> void:
 
 func _weekend_end() -> void:
 	# Weekly expenses (GDD 2.3 lifestyle creep).
-	var salary := float(st.job.get("salary", st.career.get("last_salary", 80000)))
-	var exp := float(D.b("expenses.base")) + float(D.b("expenses.salary_pct")) * salary
+	var exp := weekly_expenses()
 	add_money(-exp)
-	if has_item("plant"):
-		add_stress(-1)
+	add_stress(item_effect("weekly_stress", 0.0))
 	var oncall_note := ""
 	if on_call():
 		st.career.oncall_weeks = int(st.career.oncall_weeks) + 1
@@ -863,7 +859,7 @@ func _do_day_action(id: String, params: Dictionary) -> void:
 		"coffee":
 			st.day_state.coffees_today = int(st.day_state.coffees_today) + 1
 			if int(st.day_state.coffees_today) <= int(conf.full_uses):
-				add_energy(20.0 if has_item("espresso") else float(conf.energy))
+				add_energy(item_effect("coffee_energy", float(conf.energy), true))
 				add_stress(float(conf.stress))
 			else:
 				add_energy(float(conf.reduced_energy))
@@ -910,7 +906,7 @@ func lowest_skill() -> String:
 func _meeting() -> void:
 	var conf: Dictionary = D.b("actions.meeting")
 	add_energy(float(conf.energy))
-	add_stress(float(conf.stress_headphones) if has_item("headphones") else float(conf.stress))
+	add_stress(item_effect("meeting_stress", float(conf.stress), true))
 	_grant_xp(conf.xp)
 	var mac := float(st.day_state.meeting_also_code)
 	if mac > 0:
@@ -973,7 +969,7 @@ func _do_evening_action(id: String, params: Dictionary) -> void:
 				t = ot[0] if not ot.is_empty() else {}
 			if not t.is_empty():
 				_progress_task(t, efficiency_for(t, energy()))
-				_grant_xp({_skill_key_for(String(t.type)): 10})
+				_grant_xp({_skill_key_for(String(t.type)): float(c.xp)})
 			add_energy(float(c.energy))
 			add_stress(float(c.stress))
 			st.day_state.overtime_tonight = true
@@ -1123,8 +1119,7 @@ func efficiency_for(t: Dictionary, e_before: float) -> float:
 	var eff := float(D.b("efficiency.base")) + float(D.b("efficiency.per_skill")) * task_skill(t)
 	eff *= energy_factor(e_before) * stress_factor() * (1.0 - debt() / float(D.b("efficiency.debt_div")))
 	eff *= modifier_mult("efficiency") * float(t.get("eff_mult", 1.0))
-	if has_item("monitor"):
-		eff *= 1.03
+	eff *= item_effect("efficiency_mult", 1.0, false, true)
 	return eff
 
 
@@ -1138,9 +1133,10 @@ func _work(id: String, types: Array, eff_mult: float, pay_cost: bool) -> void:
 	if t.is_empty():
 		return
 	var eff := efficiency_for(t, e_before) * eff_mult
-	if int(st.flaky_retry.left) > 0 and int(st.day) <= int(st.flaky_retry.until_day) and rng.randf() < 0.3:
+	var fr: Dictionary = D.b("flaky_retry")
+	if int(st.flaky_retry.left) > 0 and int(st.day) <= int(st.flaky_retry.until_day) and rng.randf() < float(fr.chance):
 		st.flaky_retry.left = int(st.flaky_retry.left) - 1
-		eff *= 0.5
+		eff *= float(fr.factor)
 		_toast("Flaky CI ate half your progress.")
 	_progress_task(t, eff)
 
@@ -1401,13 +1397,44 @@ func _sprint_review() -> void:
 	var mentor_note := ""
 	if has_flag("mentor"):
 		var low := lowest_skill()
-		add_xp(low, 40)
-		mentor_note = "Odessa's mentoring: +40 %s XP" % D.s("skills_short." + low)
+		var mxp := float(D.b("mentor.sprint_review_xp"))
+		add_xp(low, mxp)
+		mentor_note = "Odessa's mentoring: +%d %s XP" % [int(mxp), D.s("skills_short." + low)]
 	push_modal({"type": "sprint_review", "delivered": float(sp.delivered), "committed": float(sp.committed),
 		"capacity": float(sp.capacity), "ratio": ratio, "rep": rep_delta, "pay": pay, "note": mentor_note})
 	if sp.pip_sprint:
 		_pip_review()
 	sp.active = false
+
+
+## Weekly living costs (GDD 2.3 lifestyle creep), from balance.expenses.
+func weekly_expenses() -> float:
+	var salary := float(st.job.get("salary", st.career.get("last_salary", 80000)))
+	return float(D.b("expenses.base")) + float(D.b("expenses.salary_pct")) * salary
+
+
+## Desk Shop effect of the owned items (data/shop.json is the only source of the values).
+## replace=true: an owned item's value replaces `default` (espresso, headphones).
+## mult=true: values multiply (monitor). Otherwise values add (chair, plant).
+func item_effect(key: String, default: float, replace := false, mult := false) -> float:
+	var v := default
+	for it in D.shop.desk_items:
+		if has_item(it.id) and it.effect.has(key):
+			if replace:
+				v = float(it.effect[key])
+			elif mult:
+				v *= float(it.effect[key])
+			else:
+				v += float(it.effect[key])
+	return v
+
+
+func item_effect_xp(skill_id: String) -> float:
+	var v := 0.0
+	for it in D.shop.desk_items:
+		if has_item(it.id) and it.effect.has("xp_bonus"):
+			v += float(it.effect.xp_bonus.get(skill_id, 0.0))
+	return v
 
 
 func take_home_per_sprint() -> float:
@@ -1614,7 +1641,9 @@ func _oncall_roll() -> void:
 # Failure states (GDD 3.9)
 # =====================================================================================
 func _start_burnout() -> void:
-	if int(st.employment.skip_days_left) > 0:
+	# Already recovering from a burnout: nothing more to do. Pending PTO, conference or sick
+	# days are replaced by the burnout, so the player never comes back at S = 100.
+	if int(st.employment.skip_days_left) > 0 and st.employment.skip_kind in ["burnout", "extended"]:
 		return
 	var qc: Dictionary = st.quarter_counters
 	qc.burnouts = int(qc.burnouts) + 1
@@ -1740,15 +1769,17 @@ func _start_job(employer_id: String, lvl: int, salary: float, first: bool) -> vo
 	if salary < 0:
 		salary = float(D.level_info(lvl).base_salary) * float(emp.salary_mult)
 	var keep_q := 0
+	var keep_sprints := 0
 	if not st.job.is_empty() and level() == lvl:
 		keep_q = int(st.job.get("quarters_at_level", 0))
+		keep_sprints = int(st.job.get("level_sprints_q", 0))  # GDD 3.5 [2]: sprints at this level count at any employer
 	var n := int(emp.oncall_every)
 	st.job = {
 		"employer_id": employer_id, "tier": emp.tier, "level": lvl, "salary": salary, "rep": 30.0,
 		"debt": float(emp.start_debt), "quarters_at_level": keep_q, "rating_history": [], "days_at_employer": 0,
 		"weeks_at_employer": 0, "sprints_at_employer": 0, "oncall_offset": rng.randi_range(2, n + 1),
 		"oncall_this_week": false, "oncall_incidents_week": 0, "meeting_slots": [], "sprints_this_quarter_here": 0,
-		"level_sprints_q": 0, "ramp_q": [], "joined_quarter": quarter_abs() if not st.is_empty() else 0,
+		"level_sprints_q": keep_sprints, "ramp_q": [], "joined_quarter": quarter_abs() if not st.is_empty() else 0,
 		"joined_day": int(st.get("day", 0)), "pip": {"active": false, "goals": []}, "bug_chance_next": 0.0,
 		"extra_oncall_week": -1,
 	}
@@ -1947,10 +1978,10 @@ func _do_switch(offer: Dictionary) -> void:
 	var was_employed := employed()
 	if was_employed and quarter_abs() - int(st.job.joined_quarter) < int(D.b("jobs.job_hopper_if_left_within_quarters")):
 		st.career.job_hopper_until = quarter_abs() + int(D.b("jobs.job_hopper_quarters"))
-	var level_up := int(offer.level) > level()
+	var old_level := level()
 	var keep_q := int(st.job.get("quarters_at_level", 0))
 	_start_job(String(offer.employer_id), int(offer.level), float(offer.salary), false)
-	st.job.quarters_at_level = 0 if level_up or int(offer.level) < int(st.career.last_level) else keep_q
+	st.job.quarters_at_level = keep_q if int(offer.level) == old_level else 0
 	st.career.last_level = int(offer.level)
 	clear_flag("flight_risk")
 	st.quarter_counters = _empty_quarter_counters()

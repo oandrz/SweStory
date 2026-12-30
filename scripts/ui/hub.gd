@@ -47,7 +47,7 @@ func _ready() -> void:
 	Game.toast.connect(_queue_toast)
 	get_viewport().size_changed.connect(_layout_office)
 	refresh()
-	if "--autoplay" in OS.get_cmdline_user_args():
+	if OS.is_debug_build() and "--autoplay" in OS.get_cmdline_user_args():
 		var dbg := DebugMenu.new(self)
 		add_child(dbg)
 		var args := OS.get_cmdline_user_args()
@@ -235,7 +235,7 @@ func _stat_tip(stat: String) -> String:
 	match stat:
 		"energy": return "Energy %d/100. Work costs energy. Below 50 you work slower." % int(sim.energy())
 		"stress": return "Stress %d/100. Slower at 60, more bugs at 80, burnout at 100." % int(sim.stress())
-		"money": return "Money %s. Paid at each Sprint Review. Weekly costs %s." % [Data.money(sim.money()), Data.money(300 + 0.002 * float(sim.st.job.get("salary", 0)))]
+		"money": return "Money %s. Paid at each Sprint Review. Weekly costs %s." % [Data.money(sim.money()), Data.money(sim.weekly_expenses())]
 		"rep": return "Reputation %d/100 at %s. Counts in your performance score." % [int(sim.rep()), sim.employer().get("name", "your last job")]
 	return ""
 

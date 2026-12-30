@@ -13,6 +13,7 @@ var scrim: ColorRect
 var panel: PanelContainer
 var scroll: ScrollContainer
 var body: VBoxContainer
+var footer: VBoxContainer  # pinned under the scroll area (primary buttons stay visible)
 var shown_modal = null  # the Sim modal Dictionary currently drawn
 var sheet := ""  # UI sheet kind, "" when none
 var sheet_data := {}
@@ -34,12 +35,16 @@ func _ready() -> void:
 	scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	panel = PanelContainer.new()
 	add_child(panel)
+	var outer := UIKit.vbox(4)
+	panel.add_child(outer)
 	scroll = ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	panel.add_child(scroll)
+	outer.add_child(scroll)
 	body = UIKit.vbox(4)
 	body.custom_minimum_size.x = INNER_W
 	scroll.add_child(body)
+	footer = UIKit.vbox(2)
+	outer.add_child(footer)
 	_hide()
 
 
@@ -56,7 +61,8 @@ func _show() -> void:
 		return
 	# Bottom-anchored panel, placed explicitly from the viewport size.
 	var vp := get_viewport_rect().size
-	var max_h := vp.y * 0.82
+	var max_h := vp.y * 0.82 - footer.get_combined_minimum_size().y
+	footer.visible = footer.get_child_count() > 0
 	var h := minf(body.get_combined_minimum_size().y + 4, max_h)
 	scroll.custom_minimum_size = Vector2(INNER_W, h)
 	panel.size = Vector2(PANEL_W, 0)
@@ -67,9 +73,10 @@ func _show() -> void:
 
 
 func _clear() -> void:
-	for c in body.get_children():
-		body.remove_child(c)
-		c.queue_free()
+	for box in [body, footer]:
+		for c in box.get_children():
+			box.remove_child(c)
+			c.queue_free()
 
 
 func _on_scrim_input(ev: InputEvent) -> void:
@@ -124,17 +131,16 @@ func _line(t: String, variation := "") -> Label:
 	return l
 
 
-func _button(t: String, cb: Callable, enabled := true) -> Button:
+func _button(t: String, cb: Callable, enabled := true, pinned := false) -> Button:
 	var b := UIKit.button(t, Vector2(INNER_W, 36))
 	b.disabled = not enabled
 	b.pressed.connect(cb)
-	body.add_child(b)
+	(footer if pinned else body).add_child(b)
 	return b
 
 
 func _continue(label := "Continue", answer := {}) -> void:
-	body.add_child(UIKit.spacer(2))
-	_button(label, func(): _resolve(answer))
+	_button(label, func(): _resolve(answer), true, true)
 
 
 func _resolve(answer: Dictionary) -> void:
@@ -300,8 +306,9 @@ func _planning(m: Dictionary) -> void:
 		for k in picked:
 			if picked[k]:
 				ids.append(int(k))
-		_resolve({"commit": ids}))
-	var tip := _line("Commit 50-150% of capacity.")
+		_resolve({"commit": ids}), true, true)
+	var tip := UIKit.label("Commit 50-150% of capacity.", "", INNER_W)
+	footer.add_child(tip)
 	tip.add_theme_color_override("font_color", UIKit.MUTED)
 	update.call()
 

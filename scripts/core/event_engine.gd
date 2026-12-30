@@ -46,6 +46,10 @@ func D():
 func on_block_start() -> void:
 	var st := sim.st
 	if int(st.block) == 0:
+		# GDD 1.3 modal priority: scheduled > chained > random.
+		if sim.employed():
+			for id in SCHEDULED_DAY_EVENTS:
+				try_scheduled(id)
 		# Chained events that are due (they ignore the daily cap).
 		var due: Array = []
 		var keep: Array = []
@@ -59,9 +63,6 @@ func on_block_start() -> void:
 			var e: Dictionary = D().events.get(c.event_id, {})
 			if not e.is_empty() and check_conditions(e.get("conditions", {})):
 				push_event(String(c.event_id))
-		if sim.employed():
-			for id in SCHEDULED_DAY_EVENTS:
-				try_scheduled(id)
 	_random_roll()
 
 
@@ -544,4 +545,5 @@ func _effect_hook(name: String) -> void:
 			sim.set_flag("mentor")
 			sim._toast("Odessa is now your mentor.")
 		"flaky_retry":
-			sim.st.flaky_retry = {"left": 3, "until_day": int(sim.st.day) + 5}
+			var fr: Dictionary = D().b("flaky_retry")
+			sim.st.flaky_retry = {"left": int(fr.blocks), "until_day": int(sim.st.day) + int(fr.days)}
