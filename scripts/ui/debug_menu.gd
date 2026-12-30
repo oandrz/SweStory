@@ -19,7 +19,7 @@ func _init(h: Hub) -> void:
 
 func _ready() -> void:
 	theme = ThemeDB.get_default_theme()
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var sc := ScrollContainer.new()
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	add_child(sc)

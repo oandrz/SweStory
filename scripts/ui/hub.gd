@@ -41,7 +41,7 @@ var _auto_pending := false
 
 func _ready() -> void:
 	sim = Game.sim
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_build()
 	Game.sim_changed.connect(refresh)
 	Game.toast.connect(_queue_toast)
@@ -62,13 +62,17 @@ func _ready() -> void:
 # =====================================================================================
 func _build() -> void:
 	var safe := _safe_margins()
+	# A 270 px column centred on screen; extra width shows the backdrop (GDD 6.0).
 	var root := UIKit.vbox(4)
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(root)
+	root.anchor_left = 0.5
+	root.anchor_right = 0.5
+	root.anchor_top = 0.0
+	root.anchor_bottom = 1.0
+	root.offset_left = -133
+	root.offset_right = 133
 	root.offset_top = 4 + safe.y
 	root.offset_bottom = -(8 + safe.w)
-	root.offset_left = 2
-	root.offset_right = -2
-	add_child(root)
 
 	# 1. Top bar (24): calendar, block pips, menu.
 	var top := UIKit.panel()
@@ -128,7 +132,7 @@ func _build() -> void:
 	root.add_child(office_clip)
 	var floor_bg := ColorRect.new()
 	floor_bg.color = Color("5a3b2e")
-	floor_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	floor_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	floor_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	office_clip.add_child(floor_bg)
 	office = OfficeView.new()

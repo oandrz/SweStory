@@ -169,7 +169,7 @@ func _build_office() -> void:
 	# Teammate desks (middle).
 	_station(objects, Vector2(30, 118), "coworker_a",
 		[["prop_monitor_back", 0, -9], ["prop_keyboard_mech", 16, 2], ["prop_photo_frame", 26, -2]])
-	_station(objects, Vector2(111, 118), "coworker_b",
+	_station(objects, Vector2(111, 100), "coworker_b",
 		[["prop_laptop_back_b", 10, -3], ["prop_can_blue", 27, -1], ["prop_desk_lamp", 1, -6]])
 	_station(objects, Vector2(192, 118), "coworker_c",
 		[["prop_monitor_back_plain", 1, -9], ["prop_laptop_back_c", 14, -3], ["prop_headphones", 2, 4]])
@@ -188,7 +188,7 @@ func _build_office() -> void:
 		"chair": _sprite(node, "prop_chair_back", PLAYER_DESK + Vector2(9, -9), o),
 	}
 	node.move_child(desk_overlays.chair, 0)
-	player_marker = _sprite(node, "marker_you", PLAYER_DESK + Vector2(7, -38), o)
+	player_marker = _sprite(node, "marker_you", PLAYER_DESK + Vector2(7, -34), o)
 
 	_sprite(objects, "prop_plant_large", Vector2(4, 176))
 	_sprite(objects, "prop_bookshelf", Vector2(216, 172))
