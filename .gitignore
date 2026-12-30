@@ -1,0 +1,24 @@
+# Godot
+.godot/
+/android/
+*.translation
+
+# Builds
+/build/
+*.apk
+*.aab
+*.ipa
+*.dmg
+*.exe
+*.pck
+
+# Secrets / signing (never commit)
+export_credentials.cfg
+*.keystore
+*.jks
+*.p12
+*.mobileprovision
+.env
+
+# OS
+.DS_Store

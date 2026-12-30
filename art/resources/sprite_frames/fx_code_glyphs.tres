@@ -1,0 +1,39 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://art/fx/fx_code_glyphs_9x10_f4.png" id="1_tnq8p"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_nwv0t"]
+atlas = ExtResource("1_tnq8p")
+region = Rect2(0, 0, 9, 10)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_o145n"]
+atlas = ExtResource("1_tnq8p")
+region = Rect2(9, 0, 9, 10)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_oc0lq"]
+atlas = ExtResource("1_tnq8p")
+region = Rect2(18, 0, 9, 10)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_gg1qy"]
+atlas = ExtResource("1_tnq8p")
+region = Rect2(27, 0, 9, 10)
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_nwv0t")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_o145n")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_oc0lq")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_gg1qy")
+}],
+"loop": 1,
+"name": &"default",
+"speed": 6.0
+}]
