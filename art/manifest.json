@@ -1,6 +1,6 @@
 {
  "pack": "swestory_art",
- "version": "1.0.0-starter",
+ "version": "1.1.0",
  "style": "art-style-guide v2 (approved)",
  "base_viewport": [
   270,
@@ -1097,7 +1097,28 @@
    "kind": "ui_9slice",
    "width": 8,
    "height": 7,
-   "notes": "TextureProgressBar under texture, 9-slice margins 2 px. Segment ticks for energy are drawn in code (1 px #2b2135)."
+   "notes": "TextureProgressBar under texture, 9-slice margins 2 px. Energy bar: add bar_ticks_energy_seg10_40x7 as the over texture."
+  },
+  {
+   "path": "ui/bars/bar_ticks_energy_seg10_40x7.png",
+   "kind": "ui_overlay",
+   "width": 40,
+   "height": 7,
+   "notes": "v1.1. TextureProgressBar over texture (or TextureRect on top) for the 40x7 HUD energy bar: 9 tick lines (1 px #2b2135) splitting the inner 38 px into 10 pips. Do not stretch; use at exactly 40x7."
+  },
+  {
+   "path": "ui/bars/bar_frame_small_8x5.png",
+   "kind": "ui_9slice",
+   "width": 8,
+   "height": 5,
+   "notes": "v1.1. Under texture for the 20x5 worker task bar; 9-slice margins 1 px (left/right 2 px also fine)."
+  },
+  {
+   "path": "ui/bars/bar_fill_task_6x3.png",
+   "kind": "ui_9slice",
+   "width": 6,
+   "height": 3,
+   "notes": "v1.1. Progress texture for the worker task bar, inset 1 px inside bar_frame_small (inner 18x3). Stretch horizontally only; the lime top row is the highlight."
   },
   {
    "path": "ui/bars/bar_fill_energy_6x5.png",

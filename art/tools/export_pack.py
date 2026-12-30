@@ -121,7 +121,21 @@ save(nine("L", "l"), "ui/panels/panel_light_12.png", "ui_9slice", notes="NinePat
 save(nine("Y", "O"), "ui/panels/panel_selected_12.png", "ui_9slice", notes="Selected button state. Margins 3 px.")
 save(nine("k", "K", hl="g"), "ui/panels/panel_dark_12.png", "ui_9slice", notes="Dark bars/overlays. Margins 3 px.")
 bf = g.Canvas(8, 7); bf.rect(0, 0, 7, 6, "K"); bf.rect(1, 1, 6, 5, "k")
-save(bf, "ui/bars/bar_frame_8x7.png", "ui_9slice", notes="TextureProgressBar under texture, 9-slice margins 2 px. Segment ticks for energy are drawn in code (1 px #2b2135).")
+save(bf, "ui/bars/bar_frame_8x7.png", "ui_9slice", notes="TextureProgressBar under texture, 9-slice margins 2 px. Energy bar: add bar_ticks_energy_seg10_40x7 as the over texture.")
+# v1.1: segmented energy overlay (10 pips), matches the mock's top-bar energy bar at 40x7
+tk = g.Canvas(40, 7)
+for i in range(1, 10):
+    xx = 1 + i * 38 // 10
+    tk.rect(xx, 1, xx, 5, "K")
+save(tk, "ui/bars/bar_ticks_energy_seg10_40x7.png", "ui_overlay",
+     notes="v1.1. TextureProgressBar over texture (or TextureRect on top) for the 40x7 HUD energy bar: 9 tick lines (1 px #2b2135) splitting the inner 38 px into 10 pips. Do not stretch; use at exactly 40x7.")
+# v1.1: worker task bar (20x5 over a worker's head)
+sf = g.Canvas(8, 5); sf.rect(0, 0, 7, 4, "K"); sf.rect(1, 1, 6, 3, "k")
+save(sf, "ui/bars/bar_frame_small_8x5.png", "ui_9slice",
+     notes="v1.1. Under texture for the 20x5 worker task bar; 9-slice margins 1 px (left/right 2 px also fine).")
+tf = g.Canvas(6, 3, "P"); tf.rect(0, 0, 5, 0, "E")
+save(tf, "ui/bars/bar_fill_task_6x3.png", "ui_9slice",
+     notes="v1.1. Progress texture for the worker task bar, inset 1 px inside bar_frame_small (inner 18x3). Stretch horizontally only; the lime top row is the highlight.")
 for col, nm in (("Y", "energy"), ("P", "progress"), ("B", "skill"), ("M", "social")):
     bfl = g.Canvas(6, 5, col); bfl.rect(0, 0, 5, 0, "W" if col != "P" else "E")
     save(bfl, f"ui/bars/bar_fill_{nm}_6x5.png", "ui_9slice", notes="TextureProgressBar progress texture (stretch), inset 1 px inside bar_frame.")
@@ -179,7 +193,7 @@ build_font(False); build_font(True)
 
 # ---------------- manifest
 with open(os.path.join(ROOT, "manifest.json"), "w") as f:
-    json.dump({"pack": "swestory_art", "version": "1.0.0-starter", "style": "art-style-guide v2 (approved)",
+    json.dump({"pack": "swestory_art", "version": "1.1.0", "style": "art-style-guide v2 (approved)",
                "base_viewport": [270, 480], "tile_size": 16, "palette": "palette/palette_cozy32_v2_32x1.png",
                "import": {"filter": "nearest", "mipmaps": False, "compress": "lossless"}, "assets": MANIFEST}, f, indent=1)
 
@@ -192,6 +206,15 @@ md = ["# SWEStory starter art pack — manifest", "",
       "- Props: `centered=false`, offset = −(w/2, h) (bottom-centre); listed per file in manifest.json as `pivot.godot_offset`.",
       "- Fonts: drop `desk9.fnt`/`desk9_bold.fnt` (+ page PNG) into the project; use as Label `theme_override_fonts/font` with `font_size = 13`. Glyphs are white; set `font_color`.",
       "- Panels/bars: `StyleBoxTexture` or `NinePatchRect` with the margins noted below.", "",
+      "## Font metrics (desk9 / desk9_bold)",
+      "- Line box 13 px (`lineHeight=13`). The cap top is the **first row** of the line box. Caps and digits are 9 px tall, and the baseline is row 9 (`base=9`). Descenders (g, j, p, q, y, comma) use rows 9–10. Rows 11–12 are empty leading.",
+      "- So the ink sits in the top 9 rows of a 13 px line, and centring a Label vertically puts caps **2 px high**. For single-line text in a chip or button, either place the Label with top alignment at the mock's cap-top offset, or give the stylebox `content_margin_top` 2 px more than `content_margin_bottom`.",
+      "- Mock cap-top offsets: level chip (15 px tall) +3; Expand button (17 px) +4; bottom buttons +25 below the button top.",
+      "- Width: Godot's string width = `text_width()` in gen_art_v2.py + 1 (Godot counts the trailing 1 px advance). Mocks use the inked width.", "",
+      "## Changes in 1.1.0",
+      "- `floor_concrete_tape`: unchanged. The reference mock now phases its stripes from world x, so it matches the tiled engine result.",
+      "- New: `bar_frame_small_8x5` + `bar_fill_task_6x3` (20x5 worker task bar), `bar_ticks_energy_seg10_40x7` (segmented 10-pip energy bar).",
+      "- Docs: font baseline/line-box notes above.", "",
       "## Files", "", "| File | Size | Frames / layout | Notes |", "|---|---|---|---|"]
 for e in MANIFEST:
     size = f"{e.get('width', '')}×{e.get('height', '')}" if "width" in e else "—"
