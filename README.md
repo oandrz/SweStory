@@ -12,7 +12,7 @@ A cozy pixel-art management sim about a software engineer's career, built in **G
 - **Failure states** (GDD 3.9): burnout and extended leave, PIP, Let Go, layoff, unemployment, overdraft, and Fresh Start leading to New Game+.
 - **All 41 events** from the GDD catalogue, loaded from JSON, with skill checks, chained events and the CI validator.
 - **Desk Shop**, books, courses and treats (GDD 5.2).
-- **Save/load**: a single JSON slot including the RNG state. Autosaves every day and after reviews.
+- **Save/load**: a single JSON slot including the RNG state. Autosaves every day and after reviews. Writes are atomic, and the previous save is kept as `save.json.bak` for recovery.
 - **Office Hub UI** (GDD 6): office scene built from the starter art pack, stat strip, task card, contextual action tray with Auto and More, event cards and review screens.
 - **Debug menu** for dev builds (GDD 7.1): triple-tap the calendar.
 
@@ -33,8 +33,9 @@ The window opens at 540×960. The game renders at 270×480 with integer scaling.
 ```sh
 godot --headless --script res://tools/validate_events.gd                # event/text validator (GDD 3.10)
 godot --headless --script res://tools/run_tests.gd                      # save round-trip, all 41 events x every choice, failure states, formulas
+godot --headless --path . res://tools/tests/save_safety_test.tscn       # atomic save, .bak fallback, failed Continue never overwrites
 godot --headless --script res://tools/run_bot.gd -- --seeds 10 --days 120 --roundtrip   # bot years (balanced|grinder|lazy|random via --style)
-godot --path . -- --autoplay --days 120                                 # one in-game year through the real UI at 10x, exits 0 when done
+godot --path . -- --autoplay --days 120                                 # one in-game year through the real UI at 10x (debug builds only, never saves)
 godot --path . --resolution 270x480 -- --shots /tmp/shots               # screenshots of key screens
 ```
 After adding new `class_name` scripts, run `godot --headless --editor --quit` once to refresh the class cache.

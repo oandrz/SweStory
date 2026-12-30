@@ -29,5 +29,8 @@ jobs:
       - name: Test suite
         run: godot --headless --script res://tools/run_tests.gd
 
+      - name: Save-file safety (real autoloads)
+        run: godot --headless --path . res://tools/tests/save_safety_test.tscn
+
       - name: Bot year, 10 seeds, with save round-trips
         run: godot --headless --script res://tools/run_bot.gd -- --seeds 10 --days 120 --roundtrip
