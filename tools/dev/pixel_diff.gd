@@ -13,6 +13,8 @@ const REGIONS := {
 	"expand_button": Rect2i(104, 354, 66, 25),
 	"bottom_bar": Rect2i(0, 392, 270, 88),
 	"level_chip": Rect2i(228, 448, 42, 20),
+	"energy_bar": Rect2i(103, 14, 40, 7),
+	"task_bar": Rect2i(30, 75, 20, 5),  # player's worker task bar
 }
 
 

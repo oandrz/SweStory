@@ -54,7 +54,7 @@ godot --headless --script res://tools/dev/pixel_diff.gd -- /tmp/shot.png docs/ar
 - **Seated desk stations**: one `Node2D` at the desk's bottom-centre, **not** y-sorted, with children in this order: chair back → worker → desk → desk props → chips. The station y-sorts as a unit. See `_station()` in `tools/build_mock_office.gd`.
 - **Strips**: build light → `Sprite2D` `hframes=2` (frame 0 passing, 1 failing). Emotes → `hframes=3` (happy, stressed, sleepy). Server rack and code-glyph FX → `sprite_frames/prop_server_rack.tres`, `fx_code_glyphs.tres`.
 - **TileSet**: atlas source 0, columns in manifest order (`floor_wood_a`, `floor_wood_b`, `floor_wood_wall_shadow`, `rug_teal`, `floor_kitchen`, `floor_concrete`, `floor_concrete_tape`, `wall_upper`, `wall_lower`). Walls have collision on physics layer 0, and every tile has a `tile_name` custom data string.
-- **Theme variations**: `LabelBold` (money/level values), `LabelChip` (bold text inside a `PanelChip`), `LabelLight` (on dark), `PanelDark`, `PanelSelected`, `PanelChip`, `ButtonTab` (icon-over-text tab button), `BarEnergy`, `BarProgress`, `BarSkill`, `BarSocial`.
+- **Theme variations**: `LabelBold` (money/level values), `LabelChip` (bold text inside a `PanelChip`), `LabelLight` (on dark), `PanelDark`, `PanelSelected`, `PanelChip`, `ButtonTab` (icon-over-text tab button), `BarEnergy`, `BarProgress`, `BarSkill`, `BarSocial` (40×7 / 30×7 HUD bars), `BarTask` (20×5 worker task bar over a head). The HUD energy bar adds `art/ui/bars/bar_ticks_energy_seg10_40x7.png` as a child `TextureRect` over the fill, at native size (10 pips).
 - **Font**: Desk 9 BMFont at size **13 only** (the theme default). Glyphs are white and tinted via `font_color`.
 
 ## Builds
