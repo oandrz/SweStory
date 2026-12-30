@@ -30,13 +30,18 @@ After updating anything in `art/` (e.g. a new art pack drop), run:
 godot --headless --import                                   # import new/changed PNGs and fonts
 godot --headless --script res://tools/build_art_resources.gd  # TileSet, SpriteFrames, theme
 godot --headless --script res://tools/build_mock_office.gd    # smoke scene
+godot --headless --import                                   # pick up the regenerated resources
 ```
-Generated files are overwritten. Don't hand-edit them. Change the build scripts or the manifest instead.
+Generated files are overwritten. Don't hand-edit them. Change the build scripts or the manifest instead. Both build scripts are deterministic: with no input changes, the sequence above leaves `git status` clean.
+
+**Fresh clone: the first `--import` prints about 20 `Failed loading resource` errors.** This is expected. The project theme (`gui/theme/custom`) loads at startup, before its textures and fonts have been imported. The import still completes, and a second `godot --headless --import` (or opening the editor) runs clean. Commit any `.import` / `.uid` files Godot creates: Godot 4.4+ expects them in version control.
 
 Screenshot the smoke scene at native resolution (handy for comparing with `docs/art_reference/mock_office_v2_270x480.png`):
 ```sh
 godot --path . --resolution 270x480 --script res://tools/dev/screenshot.gd -- res://scenes/smoke/mock_office.tscn /tmp/shot.png
+godot --headless --script res://tools/dev/pixel_diff.gd -- /tmp/shot.png docs/art_reference/mock_office_v2_270x480.png /tmp/diff.png --tol=8
 ```
+`pixel_diff.gd` prints how many pixels differ, overall and per HUD region (the world animates, so use the HUD numbers). `--tol=8` ignores small colour shifts, so you see layout mismatches only.
 
 ## Pixel-art settings (set in `project.godot`)
 - Viewport 270×480, stretch mode `viewport`, aspect `expand`, scale mode `integer`, portrait.
@@ -49,7 +54,7 @@ godot --path . --resolution 270x480 --script res://tools/dev/screenshot.gd -- re
 - **Seated desk stations**: one `Node2D` at the desk's bottom-centre, **not** y-sorted, with children in this order: chair back → worker → desk → desk props → chips. The station y-sorts as a unit. See `_station()` in `tools/build_mock_office.gd`.
 - **Strips**: build light → `Sprite2D` `hframes=2` (frame 0 passing, 1 failing). Emotes → `hframes=3` (happy, stressed, sleepy). Server rack and code-glyph FX → `sprite_frames/prop_server_rack.tres`, `fx_code_glyphs.tres`.
 - **TileSet**: atlas source 0, columns in manifest order (`floor_wood_a`, `floor_wood_b`, `floor_wood_wall_shadow`, `rug_teal`, `floor_kitchen`, `floor_concrete`, `floor_concrete_tape`, `wall_upper`, `wall_lower`). Walls have collision on physics layer 0, and every tile has a `tile_name` custom data string.
-- **Theme variations**: `LabelBold` (money/level values), `LabelLight` (on dark), `PanelDark`, `PanelSelected`, `PanelChip`, `ButtonTab` (icon-over-text tab button), `BarEnergy`, `BarProgress`, `BarSkill`, `BarSocial`.
+- **Theme variations**: `LabelBold` (money/level values), `LabelChip` (bold text inside a `PanelChip`), `LabelLight` (on dark), `PanelDark`, `PanelSelected`, `PanelChip`, `ButtonTab` (icon-over-text tab button), `BarEnergy`, `BarProgress`, `BarSkill`, `BarSocial`.
 - **Font**: Desk 9 BMFont at size **13 only** (the theme default). Glyphs are white and tinted via `font_color`.
 
 ## Builds
