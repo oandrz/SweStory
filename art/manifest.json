@@ -1,0 +1,1196 @@
+{
+ "pack": "swestory_art",
+ "version": "1.0.0-starter",
+ "style": "art-style-guide v2 (approved)",
+ "base_viewport": [
+  270,
+  480
+ ],
+ "tile_size": 16,
+ "palette": "palette/palette_cozy32_v2_32x1.png",
+ "import": {
+  "filter": "nearest",
+  "mipmaps": false,
+  "compress": "lossless"
+ },
+ "assets": [
+  {
+   "path": "tiles/tiles_office_atlas_16.png",
+   "kind": "tileset_atlas",
+   "width": 144,
+   "height": 16,
+   "frames": {
+    "tile_size": [
+     16,
+     16
+    ],
+    "columns": 9,
+    "names": [
+     "floor_wood_a",
+     "floor_wood_b",
+     "floor_wood_wall_shadow",
+     "rug_teal",
+     "floor_kitchen",
+     "floor_concrete",
+     "floor_concrete_tape",
+     "wall_upper",
+     "wall_lower"
+    ]
+   },
+   "notes": "TileSet atlas, 16x16 tiles, no margins/separation. Collision: wall_upper, wall_lower. Mix floor_wood_a/b (~80/20) to hide repeat."
+  },
+  {
+   "path": "characters/char_player_64x120.png",
+   "kind": "character_sheet",
+   "width": 64,
+   "height": 120,
+   "frames": {
+    "cell": [
+     16,
+     24
+    ],
+    "hframes": 4,
+    "vframes": 5,
+    "animations": {
+     "idle_down": {
+      "row": 0,
+      "frames": [
+       0,
+       1
+      ],
+      "fps": 2
+     },
+     "idle_up": {
+      "row": 0,
+      "frames": [
+       2
+      ],
+      "fps": 1
+     },
+     "idle_side": {
+      "row": 0,
+      "frames": [
+       3
+      ],
+      "fps": 1
+     },
+     "walk_down": {
+      "row": 1,
+      "frames": [
+       0,
+       1,
+       2,
+       3
+      ],
+      "fps": 8
+     },
+     "walk_up": {
+      "row": 2,
+      "frames": [
+       0,
+       1,
+       2,
+       3
+      ],
+      "fps": 8
+     },
+     "walk_side": {
+      "row": 3,
+      "frames": [
+       0,
+       1,
+       2,
+       3
+      ],
+      "fps": 8
+     },
+     "type": {
+      "row": 4,
+      "frames": [
+       0,
+       1,
+       2,
+       3
+      ],
+      "fps": 6
+     }
+    }
+   },
+   "pivot": {
+    "x": 8,
+    "y": 24,
+    "godot_offset": [
+     -8,
+     -24
+    ],
+    "note": "feet at bottom-centre of each 16x24 cell"
+   },
+   "notes": "side = facing right; flip_h for left. 'type' is seated facing camera: place behind desk so desk covers below the chest. Player: pair with ui/chips/marker_you."
+  },
+  {
+   "path": "characters/char_coworker_a_64x120.png",
+   "kind": "character_sheet",
+   "width": 64,
+   "height": 120,
+   "frames": {
+    "cell": [
+     16,
+     24
+    ],
+    "hframes": 4,
+    "vframes": 5,
+    "animations": {
+     "idle_down": {
+      "row": 0,
+      "frames": [
+       0,
+       1
+      ],
+      "fps": 2
+     },
+     "idle_up": {
+      "row": 0,
+      "frames": [
+       2
+      ],
+      "fps": 1
+     },
+     "idle_side": {
+      "row": 0,
+      "frames": [
+       3
+      ],
+      "fps": 1
+     },
+     "walk_down": {
+      "row": 1,
+      "frames": [
+       0,
+       1,
+       2,
+       3
+      ],
+      "fps": 8
+     },
+     "walk_up": {
+      "row": 2,
+      "frames": [
+       0,
+       1,
+       2,
+       3
+      ],
+      "fps": 8
+     },
+     "walk_side": {
+      "row": 3,
+      "frames": [
+       0,
+       1,
+       2,
+       3
+      ],
+      "fps": 8
+     },
+     "type": {
+      "row": 4,
+      "frames": [
+       0,
+       1,
+       2,
+       3
+      ],
+      "fps": 6
+     }
+    }
+   },
+   "pivot": {
+    "x": 8,
+    "y": 24,
+    "godot_offset": [
+     -8,
+     -24
+    ],
+    "note": "feet at bottom-centre of each 16x24 cell"
+   },
+   "notes": "side = facing right; flip_h for left. 'type' is seated facing camera: place behind desk so desk covers below the chest."
+  },
+  {
+   "path": "characters/char_coworker_b_64x120.png",
+   "kind": "character_sheet",
+   "width": 64,
+   "height": 120,
+   "frames": {
+    "cell": [
+     16,
+     24
+    ],
+    "hframes": 4,
+    "vframes": 5,
+    "animations": {
+     "idle_down": {
+      "row": 0,
+      "frames": [
+       0,
+       1
+      ],
+      "fps": 2
+     },
+     "idle_up": {
+      "row": 0,
+      "frames": [
+       2
+      ],
+      "fps": 1
+     },
+     "idle_side": {
+      "row": 0,
+      "frames": [
+       3
+      ],
+      "fps": 1
+     },
+     "walk_down": {
+      "row": 1,
+      "frames": [
+       0,
+       1,
+       2,
+       3
+      ],
+      "fps": 8
+     },
+     "walk_up": {
+      "row": 2,
+      "frames": [
+       0,
+       1,
+       2,
+       3
+      ],
+      "fps": 8
+     },
+     "walk_side": {
+      "row": 3,
+      "frames": [
+       0,
+       1,
+       2,
+       3
+      ],
+      "fps": 8
+     },
+     "type": {
+      "row": 4,
+      "frames": [
+       0,
+       1,
+       2,
+       3
+      ],
+      "fps": 6
+     }
+    }
+   },
+   "pivot": {
+    "x": 8,
+    "y": 24,
+    "godot_offset": [
+     -8,
+     -24
+    ],
+    "note": "feet at bottom-centre of each 16x24 cell"
+   },
+   "notes": "side = facing right; flip_h for left. 'type' is seated facing camera: place behind desk so desk covers below the chest."
+  },
+  {
+   "path": "characters/char_coworker_c_64x120.png",
+   "kind": "character_sheet",
+   "width": 64,
+   "height": 120,
+   "frames": {
+    "cell": [
+     16,
+     24
+    ],
+    "hframes": 4,
+    "vframes": 5,
+    "animations": {
+     "idle_down": {
+      "row": 0,
+      "frames": [
+       0,
+       1
+      ],
+      "fps": 2
+     },
+     "idle_up": {
+      "row": 0,
+      "frames": [
+       2
+      ],
+      "fps": 1
+     },
+     "idle_side": {
+      "row": 0,
+      "frames": [
+       3
+      ],
+      "fps": 1
+     },
+     "walk_down": {
+      "row": 1,
+      "frames": [
+       0,
+       1,
+       2,
+       3
+      ],
+      "fps": 8
+     },
+     "walk_up": {
+      "row": 2,
+      "frames": [
+       0,
+       1,
+       2,
+       3
+      ],
+      "fps": 8
+     },
+     "walk_side": {
+      "row": 3,
+      "frames": [
+       0,
+       1,
+       2,
+       3
+      ],
+      "fps": 8
+     },
+     "type": {
+      "row": 4,
+      "frames": [
+       0,
+       1,
+       2,
+       3
+      ],
+      "fps": 6
+     }
+    }
+   },
+   "pivot": {
+    "x": 8,
+    "y": 24,
+    "godot_offset": [
+     -8,
+     -24
+    ],
+    "note": "feet at bottom-centre of each 16x24 cell"
+   },
+   "notes": "side = facing right; flip_h for left. 'type' is seated facing camera: place behind desk so desk covers below the chest."
+  },
+  {
+   "path": "characters/char_shadow_12x4.png",
+   "kind": "sprite",
+   "width": 12,
+   "height": 4,
+   "notes": "Draw under standing/walking characters, centred at feet. Semi-transparent."
+  },
+  {
+   "path": "props/prop_desk_34x21.png",
+   "kind": "sprite",
+   "width": 34,
+   "height": 21,
+   "pivot": {
+    "x": 17,
+    "y": 21,
+    "godot_offset": [
+     -17,
+     -21
+    ],
+    "note": "feet/footprint at bottom-centre"
+   },
+   "notes": "Worker sits behind (above) it facing camera; draw desk after the worker."
+  },
+  {
+   "path": "props/prop_desk_standing_34x28.png",
+   "kind": "sprite",
+   "width": 34,
+   "height": 28,
+   "pivot": {
+    "x": 17,
+    "y": 28,
+    "godot_offset": [
+     -17,
+     -28
+    ],
+    "note": "feet/footprint at bottom-centre"
+   },
+   "notes": "Taller desk; standing worker drawn behind it."
+  },
+  {
+   "path": "props/prop_chair_back_16x12.png",
+   "kind": "sprite",
+   "width": 16,
+   "height": 12,
+   "pivot": {
+    "x": 8,
+    "y": 12,
+    "godot_offset": [
+     -8,
+     -12
+    ],
+    "note": "feet/footprint at bottom-centre"
+   },
+   "notes": "Office chair seen from the front, drawn BEHIND a seated worker."
+  },
+  {
+   "path": "props/prop_chair_tucked_16x8.png",
+   "kind": "sprite",
+   "width": 16,
+   "height": 8,
+   "pivot": {
+    "x": 8,
+    "y": 8,
+    "godot_offset": [
+     -8,
+     -8
+    ],
+    "note": "feet/footprint at bottom-centre"
+   },
+   "notes": "Chair pushed under an empty desk (use with chip_hire)."
+  },
+  {
+   "path": "props/prop_laptop_back_a_15x10.png",
+   "kind": "sprite",
+   "width": 15,
+   "height": 10,
+   "pivot": {
+    "x": 7,
+    "y": 10,
+    "godot_offset": [
+     -7,
+     -10
+    ],
+    "note": "feet/footprint at bottom-centre"
+   },
+   "notes": "Laptop lid back with stickers; sits on desk top in front of worker."
+  },
+  {
+   "path": "props/prop_laptop_back_b_15x10.png",
+   "kind": "sprite",
+   "width": 15,
+   "height": 10,
+   "pivot": {
+    "x": 7,
+    "y": 10,
+    "godot_offset": [
+     -7,
+     -10
+    ],
+    "note": "feet/footprint at bottom-centre"
+   }
+  },
+  {
+   "path": "props/prop_laptop_back_c_15x10.png",
+   "kind": "sprite",
+   "width": 15,
+   "height": 10,
+   "pivot": {
+    "x": 7,
+    "y": 10,
+    "godot_offset": [
+     -7,
+     -10
+    ],
+    "note": "feet/footprint at bottom-centre"
+   }
+  },
+  {
+   "path": "props/prop_monitor_back_14x15.png",
+   "kind": "sprite",
+   "width": 14,
+   "height": 15,
+   "pivot": {
+    "x": 7,
+    "y": 15,
+    "godot_offset": [
+     -7,
+     -15
+    ],
+    "note": "feet/footprint at bottom-centre"
+   },
+   "notes": "Place at a desk side so it never covers a face."
+  },
+  {
+   "path": "props/prop_monitor_back_plain_14x15.png",
+   "kind": "sprite",
+   "width": 14,
+   "height": 15,
+   "pivot": {
+    "x": 7,
+    "y": 15,
+    "godot_offset": [
+     -7,
+     -15
+    ],
+    "note": "feet/footprint at bottom-centre"
+   }
+  },
+  {
+   "path": "props/prop_keyboard_mech_14x6.png",
+   "kind": "sprite",
+   "width": 14,
+   "height": 6,
+   "pivot": {
+    "x": 7,
+    "y": 6,
+    "godot_offset": [
+     -7,
+     -6
+    ],
+    "note": "feet/footprint at bottom-centre"
+   }
+  },
+  {
+   "path": "props/prop_headphones_9x8.png",
+   "kind": "sprite",
+   "width": 9,
+   "height": 8,
+   "pivot": {
+    "x": 4,
+    "y": 8,
+    "godot_offset": [
+     -4,
+     -8
+    ],
+    "note": "feet/footprint at bottom-centre"
+   }
+  },
+  {
+   "path": "props/prop_rubber_duck_8x8.png",
+   "kind": "sprite",
+   "width": 8,
+   "height": 8,
+   "pivot": {
+    "x": 4,
+    "y": 8,
+    "godot_offset": [
+     -4,
+     -8
+    ],
+    "note": "feet/footprint at bottom-centre"
+   }
+  },
+  {
+   "path": "props/prop_can_blue_5x7.png",
+   "kind": "sprite",
+   "width": 5,
+   "height": 7,
+   "pivot": {
+    "x": 2,
+    "y": 7,
+    "godot_offset": [
+     -2,
+     -7
+    ],
+    "note": "feet/footprint at bottom-centre"
+   }
+  },
+  {
+   "path": "props/prop_can_green_5x7.png",
+   "kind": "sprite",
+   "width": 5,
+   "height": 7,
+   "pivot": {
+    "x": 2,
+    "y": 7,
+    "godot_offset": [
+     -2,
+     -7
+    ],
+    "note": "feet/footprint at bottom-centre"
+   }
+  },
+  {
+   "path": "props/prop_succulent_8x9.png",
+   "kind": "sprite",
+   "width": 8,
+   "height": 9,
+   "pivot": {
+    "x": 4,
+    "y": 9,
+    "godot_offset": [
+     -4,
+     -9
+    ],
+    "note": "feet/footprint at bottom-centre"
+   }
+  },
+  {
+   "path": "props/prop_mug_red_7x7.png",
+   "kind": "sprite",
+   "width": 7,
+   "height": 7,
+   "pivot": {
+    "x": 3,
+    "y": 7,
+    "godot_offset": [
+     -3,
+     -7
+    ],
+    "note": "feet/footprint at bottom-centre"
+   }
+  },
+  {
+   "path": "props/prop_mug_green_7x7.png",
+   "kind": "sprite",
+   "width": 7,
+   "height": 7,
+   "pivot": {
+    "x": 3,
+    "y": 7,
+    "godot_offset": [
+     -3,
+     -7
+    ],
+    "note": "feet/footprint at bottom-centre"
+   }
+  },
+  {
+   "path": "props/prop_photo_frame_7x8.png",
+   "kind": "sprite",
+   "width": 7,
+   "height": 8,
+   "pivot": {
+    "x": 3,
+    "y": 8,
+    "godot_offset": [
+     -3,
+     -8
+    ],
+    "note": "feet/footprint at bottom-centre"
+   }
+  },
+  {
+   "path": "props/prop_desk_lamp_9x12.png",
+   "kind": "sprite",
+   "width": 9,
+   "height": 12,
+   "pivot": {
+    "x": 4,
+    "y": 12,
+    "godot_offset": [
+     -4,
+     -12
+    ],
+    "note": "feet/footprint at bottom-centre"
+   },
+   "notes": "Evening: add a PointLight2D (lamp glow #ffcf8a)."
+  },
+  {
+   "path": "props/prop_metrics_tv_34x21.png",
+   "kind": "sprite",
+   "width": 34,
+   "height": 21,
+   "pivot": {
+    "x": 17,
+    "y": 21,
+    "godot_offset": [
+     -17,
+     -21
+    ],
+    "note": "feet/footprint at bottom-centre"
+   },
+   "notes": "Wall-mounted (place on wall rows)."
+  },
+  {
+   "path": "props/prop_whiteboard_kanban_46x26.png",
+   "kind": "sprite",
+   "width": 46,
+   "height": 26,
+   "pivot": {
+    "x": 23,
+    "y": 26,
+    "godot_offset": [
+     -23,
+     -26
+    ],
+    "note": "feet/footprint at bottom-centre"
+   },
+   "notes": "Wall-mounted."
+  },
+  {
+   "path": "props/prop_wall_clock_14x14.png",
+   "kind": "sprite",
+   "width": 14,
+   "height": 14,
+   "pivot": {
+    "x": 7,
+    "y": 14,
+    "godot_offset": [
+     -7,
+     -14
+    ],
+    "note": "feet/footprint at bottom-centre"
+   },
+   "notes": "Wall-mounted."
+  },
+  {
+   "path": "props/prop_window_day_34x24.png",
+   "kind": "sprite",
+   "width": 34,
+   "height": 24,
+   "pivot": {
+    "x": 17,
+    "y": 24,
+    "godot_offset": [
+     -17,
+     -24
+    ],
+    "note": "feet/footprint at bottom-centre"
+   },
+   "notes": "Wall-mounted; swap with window_night in the evening."
+  },
+  {
+   "path": "props/prop_window_night_34x24.png",
+   "kind": "sprite",
+   "width": 34,
+   "height": 24,
+   "pivot": {
+    "x": 17,
+    "y": 24,
+    "godot_offset": [
+     -17,
+     -24
+    ],
+    "note": "feet/footprint at bottom-centre"
+   },
+   "notes": "Wall-mounted."
+  },
+  {
+   "path": "props/prop_plant_large_16x26.png",
+   "kind": "sprite",
+   "width": 16,
+   "height": 26,
+   "pivot": {
+    "x": 8,
+    "y": 26,
+    "godot_offset": [
+     -8,
+     -26
+    ],
+    "note": "feet/footprint at bottom-centre"
+   }
+  },
+  {
+   "path": "props/prop_bookshelf_34x34.png",
+   "kind": "sprite",
+   "width": 34,
+   "height": 34,
+   "pivot": {
+    "x": 17,
+    "y": 34,
+    "godot_offset": [
+     -17,
+     -34
+    ],
+    "note": "feet/footprint at bottom-centre"
+   }
+  },
+  {
+   "path": "props/prop_sofa_42x22.png",
+   "kind": "sprite",
+   "width": 42,
+   "height": 22,
+   "pivot": {
+    "x": 21,
+    "y": 22,
+    "godot_offset": [
+     -21,
+     -22
+    ],
+    "note": "feet/footprint at bottom-centre"
+   }
+  },
+  {
+   "path": "props/prop_round_table_30x20.png",
+   "kind": "sprite",
+   "width": 30,
+   "height": 20,
+   "pivot": {
+    "x": 15,
+    "y": 20,
+    "godot_offset": [
+     -15,
+     -20
+    ],
+    "note": "feet/footprint at bottom-centre"
+   }
+  },
+  {
+   "path": "props/prop_stool_12x10.png",
+   "kind": "sprite",
+   "width": 12,
+   "height": 10,
+   "pivot": {
+    "x": 6,
+    "y": 10,
+    "godot_offset": [
+     -6,
+     -10
+    ],
+    "note": "feet/footprint at bottom-centre"
+   }
+  },
+  {
+   "path": "props/prop_beanbag_16x12.png",
+   "kind": "sprite",
+   "width": 16,
+   "height": 12,
+   "pivot": {
+    "x": 8,
+    "y": 12,
+    "godot_offset": [
+     -8,
+     -12
+    ],
+    "note": "feet/footprint at bottom-centre"
+   }
+  },
+  {
+   "path": "props/prop_kitchen_counter_50x24.png",
+   "kind": "sprite",
+   "width": 50,
+   "height": 24,
+   "pivot": {
+    "x": 25,
+    "y": 24,
+    "godot_offset": [
+     -25,
+     -24
+    ],
+    "note": "feet/footprint at bottom-centre"
+   }
+  },
+  {
+   "path": "props/prop_coffee_machine_14x18.png",
+   "kind": "sprite",
+   "width": 14,
+   "height": 18,
+   "pivot": {
+    "x": 7,
+    "y": 18,
+    "godot_offset": [
+     -7,
+     -18
+    ],
+    "note": "feet/footprint at bottom-centre"
+   },
+   "notes": "Sits on kitchen_counter."
+  },
+  {
+   "path": "props/prop_fridge_18x32.png",
+   "kind": "sprite",
+   "width": 18,
+   "height": 32,
+   "pivot": {
+    "x": 9,
+    "y": 32,
+    "godot_offset": [
+     -9,
+     -32
+    ],
+    "note": "feet/footprint at bottom-centre"
+   }
+  },
+  {
+   "path": "props/prop_water_cooler_14x30.png",
+   "kind": "sprite",
+   "width": 14,
+   "height": 30,
+   "pivot": {
+    "x": 7,
+    "y": 30,
+    "godot_offset": [
+     -7,
+     -30
+    ],
+    "note": "feet/footprint at bottom-centre"
+   }
+  },
+  {
+   "path": "props/prop_server_rack_18x34_f2.png",
+   "kind": "sprite_strip",
+   "width": 36,
+   "height": 34,
+   "frames": {
+    "cell": [
+     18,
+     34
+    ],
+    "hframes": 2,
+    "fps": 2
+   },
+   "pivot": {
+    "x": 9,
+    "y": 34,
+    "godot_offset": [
+     -9,
+     -34
+    ]
+   },
+   "notes": "Blinking LEDs loop."
+  },
+  {
+   "path": "props/prop_build_light_9x16_f2.png",
+   "kind": "sprite_strip",
+   "width": 18,
+   "height": 16,
+   "frames": {
+    "cell": [
+     9,
+     16
+    ],
+    "hframes": 2,
+    "names": [
+     "passing",
+     "failing"
+    ]
+   },
+   "notes": "Wall-mounted. Frame 0 = build passing (green), frame 1 = failing (red). Not an animation: set frame from game state."
+  },
+  {
+   "path": "ui/icons/icon_money_16.png",
+   "kind": "ui_icon",
+   "width": 16,
+   "height": 16
+  },
+  {
+   "path": "ui/icons/icon_energy_16.png",
+   "kind": "ui_icon",
+   "width": 16,
+   "height": 16
+  },
+  {
+   "path": "ui/icons/icon_calendar_16.png",
+   "kind": "ui_icon",
+   "width": 16,
+   "height": 16
+  },
+  {
+   "path": "ui/icons/icon_code_16.png",
+   "kind": "ui_icon",
+   "width": 16,
+   "height": 16
+  },
+  {
+   "path": "ui/icons/icon_social_16.png",
+   "kind": "ui_icon",
+   "width": 16,
+   "height": 16
+  },
+  {
+   "path": "ui/icons/icon_heart_16.png",
+   "kind": "ui_icon",
+   "width": 16,
+   "height": 16
+  },
+  {
+   "path": "ui/icons/icon_star_16.png",
+   "kind": "ui_icon",
+   "width": 16,
+   "height": 16
+  },
+  {
+   "path": "ui/icons/icons_atlas_16.png",
+   "kind": "ui_icon_atlas",
+   "width": 112,
+   "height": 16,
+   "frames": {
+    "cell": [
+     16,
+     16
+    ],
+    "hframes": 7,
+    "names": [
+     "money",
+     "energy",
+     "calendar",
+     "code",
+     "social",
+     "heart",
+     "star"
+    ]
+   },
+   "notes": "money=coin, energy=bolt, calendar, code=work/coding skill, social, heart=mood, star=XP/learning."
+  },
+  {
+   "path": "ui/chips/chip_done_11x9.png",
+   "kind": "ui_chip",
+   "width": 11,
+   "height": 9,
+   "notes": "Float over worker head (or empty desk for hire) only when relevant."
+  },
+  {
+   "path": "ui/chips/chip_stuck_11x9.png",
+   "kind": "ui_chip",
+   "width": 11,
+   "height": 9,
+   "notes": "Float over worker head (or empty desk for hire) only when relevant."
+  },
+  {
+   "path": "ui/chips/chip_idle_11x9.png",
+   "kind": "ui_chip",
+   "width": 11,
+   "height": 9,
+   "notes": "Float over worker head (or empty desk for hire) only when relevant."
+  },
+  {
+   "path": "ui/chips/chip_hire_11x9.png",
+   "kind": "ui_chip",
+   "width": 11,
+   "height": 9,
+   "notes": "Float over worker head (or empty desk for hire) only when relevant."
+  },
+  {
+   "path": "ui/chips/marker_you_23x16.png",
+   "kind": "ui_marker",
+   "width": 23,
+   "height": 16,
+   "pivot": {
+    "x": 11,
+    "y": 16,
+    "godot_offset": [
+     -11,
+     -16
+    ],
+    "note": "feet/footprint at bottom-centre"
+   },
+   "notes": "Persistent over the player; tail points down at the head."
+  },
+  {
+   "path": "ui/panels/panel_light_12.png",
+   "kind": "ui_9slice",
+   "width": 12,
+   "height": 12,
+   "notes": "NinePatchRect / StyleBoxTexture, margins 3 px all sides."
+  },
+  {
+   "path": "ui/panels/panel_selected_12.png",
+   "kind": "ui_9slice",
+   "width": 12,
+   "height": 12,
+   "notes": "Selected button state. Margins 3 px."
+  },
+  {
+   "path": "ui/panels/panel_dark_12.png",
+   "kind": "ui_9slice",
+   "width": 12,
+   "height": 12,
+   "notes": "Dark bars/overlays. Margins 3 px."
+  },
+  {
+   "path": "ui/bars/bar_frame_8x7.png",
+   "kind": "ui_9slice",
+   "width": 8,
+   "height": 7,
+   "notes": "TextureProgressBar under texture, 9-slice margins 2 px. Segment ticks for energy are drawn in code (1 px #2b2135)."
+  },
+  {
+   "path": "ui/bars/bar_fill_energy_6x5.png",
+   "kind": "ui_9slice",
+   "width": 6,
+   "height": 5,
+   "notes": "TextureProgressBar progress texture (stretch), inset 1 px inside bar_frame."
+  },
+  {
+   "path": "ui/bars/bar_fill_progress_6x5.png",
+   "kind": "ui_9slice",
+   "width": 6,
+   "height": 5,
+   "notes": "TextureProgressBar progress texture (stretch), inset 1 px inside bar_frame."
+  },
+  {
+   "path": "ui/bars/bar_fill_skill_6x5.png",
+   "kind": "ui_9slice",
+   "width": 6,
+   "height": 5,
+   "notes": "TextureProgressBar progress texture (stretch), inset 1 px inside bar_frame."
+  },
+  {
+   "path": "ui/bars/bar_fill_social_6x5.png",
+   "kind": "ui_9slice",
+   "width": 6,
+   "height": 5,
+   "notes": "TextureProgressBar progress texture (stretch), inset 1 px inside bar_frame."
+  },
+  {
+   "path": "ui/emotes/emotes_12x11_f3.png",
+   "kind": "sprite_strip",
+   "width": 36,
+   "height": 11,
+   "frames": {
+    "cell": [
+     12,
+     11
+    ],
+    "hframes": 3,
+    "names": [
+     "happy",
+     "stressed",
+     "sleepy"
+    ]
+   },
+   "notes": "Pop above head for ~1.5 s; tail bottom-centre."
+  },
+  {
+   "path": "fx/fx_code_glyphs_9x10_f4.png",
+   "kind": "sprite_strip",
+   "width": 36,
+   "height": 10,
+   "frames": {
+    "cell": [
+     9,
+     10
+    ],
+    "hframes": 4,
+    "fps": 6
+   },
+   "notes": "Rising '</>' while a worker types; loop or play once per task tick."
+  },
+  {
+   "path": "palette/palette_cozy32_v2_32x1.png",
+   "kind": "palette",
+   "width": 32,
+   "height": 1,
+   "notes": "All art uses only these 32 colours."
+  },
+  {
+   "path": "fonts/desk9.fnt",
+   "kind": "bitmap_font",
+   "page": "fonts/desk9_0.png",
+   "notes": "BMFont text format; Godot 4 imports .fnt directly as FontFile. Glyphs are white: tint with font_color. Cap height 9 px, line 13 px, base 9. Use at size 13 only (never fractional scale). Regular: all labels, sentence case."
+  },
+  {
+   "path": "fonts/desk9_0.png",
+   "kind": "font_page",
+   "width": 128,
+   "height": 65
+  },
+  {
+   "path": "fonts/desk9_bold.fnt",
+   "kind": "bitmap_font",
+   "page": "fonts/desk9_bold_0.png",
+   "notes": "BMFont text format; Godot 4 imports .fnt directly as FontFile. Glyphs are white: tint with font_color. Cap height 9 px, line 13 px, base 9. Use at size 13 only (never fractional scale). Bold: money and level values."
+  },
+  {
+   "path": "fonts/desk9_bold_0.png",
+   "kind": "font_page",
+   "width": 128,
+   "height": 65
+  }
+ ]
+}

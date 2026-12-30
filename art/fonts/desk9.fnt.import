@@ -1,0 +1,17 @@
+[remap]
+
+importer="font_data_bmfont"
+type="FontFile"
+uid="uid://b6wbp8sobefwv"
+path="res://.godot/imported/desk9.fnt-7cd28b6542b67e21f22157088edf823b.fontdata"
+
+[deps]
+
+source_file="res://art/fonts/desk9.fnt"
+dest_files=["res://.godot/imported/desk9.fnt-7cd28b6542b67e21f22157088edf823b.fontdata"]
+
+[params]
+
+fallbacks=[]
+compress=true
+scaling_mode=2
