@@ -115,6 +115,10 @@ func _autosave() -> void:
 func load_save(d: Dictionary) -> bool:
 	if int(d.get("version", 0)) != SAVE_VERSION:
 		return false
+	# Reject truncated or hand-edited saves before touching any state.
+	for k in ["seed", "rng_state", "day", "stats", "skills", "job", "employment"]:
+		if not d.has(k):
+			return false
 	st = Sim.normalize(d.duplicate(true))
 	rng.seed = int(String(st.seed))
 	rng.state = int(String(st.rng_state))

@@ -57,6 +57,24 @@ func _ready() -> void:
 	Game.save_game()
 	check(_read(Game.SAVE_PATH) == future, "failed continue + close overwrote the save")
 
+	# 3b. A save with the right version but missing core keys is rejected cleanly too.
+	var partial := "{\"version\": %d}" % Sim.SAVE_VERSION
+	_write(Game.SAVE_PATH, partial)
+	check(not Game.continue_game(), "continue accepted a save with no state")
+	check(Game.sim == null, "failed continue installed a Sim")
+	Game._notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	check(_read(Game.SAVE_PATH) == partial, "partial save overwritten on pause")
+
+	# 3c. A failed import keeps the running game and its save file.
+	Game.new_game("Test", {}, 7)
+	var running = Game.sim
+	var saved := _read(Game.SAVE_PATH)
+	check(not Game.import_save(future), "import accepted an unloadable save")
+	check(not Game.import_save(partial), "import accepted a save with no state")
+	check(Game.sim == running, "failed import replaced the running game")
+	Game._notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	check(JSON.parse_string(_read(Game.SAVE_PATH)) is Dictionary and _read(Game.BAK_PATH) == saved, "failed import broke the save")
+
 	# 4. Saving disabled (dev autoplay) never writes.
 	Game.new_game("Test", {}, 6)
 	var before := _read(Game.SAVE_PATH)
