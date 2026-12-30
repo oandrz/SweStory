@@ -37,6 +37,7 @@ var _toast_busy := false
 var _press_time := 0.0
 var _taps: Array = []
 var _auto_pending := false
+var _debug_hotspot: Control  # debug builds: catches calendar taps above the modal scrim
 
 
 func _ready() -> void:
@@ -202,6 +203,15 @@ func _build() -> void:
 
 	modals = ModalLayer.new(self)
 	add_child(modals)
+	if OS.is_debug_build():
+		# The modal scrim covers the calendar, so mirror it with an invisible hotspot above
+		# the scrim while a modal or sheet is open (QA OIN-24 B6).
+		_debug_hotspot = Control.new()
+		_debug_hotspot.mouse_filter = Control.MOUSE_FILTER_STOP
+		_debug_hotspot.visible = false
+		_debug_hotspot.gui_input.connect(_on_calendar_input)
+		add_child(_debug_hotspot)
+	set_process(_debug_hotspot != null)
 
 	tooltip = UIKit.panel()
 	tooltip.visible = false
@@ -490,6 +500,14 @@ func hide_tooltip() -> void:
 func _input(event: InputEvent) -> void:
 	if tooltip.visible and event is InputEventMouseButton and event.pressed:
 		hide_tooltip()
+
+
+func _process(_delta: float) -> void:
+	_debug_hotspot.visible = modals.scrim.visible
+	if _debug_hotspot.visible:
+		var r := calendar_label.get_global_rect()
+		_debug_hotspot.global_position = r.position
+		_debug_hotspot.size = r.size
 
 
 ## Triple-tap the calendar opens the debug menu in dev builds (GDD 7.1).
