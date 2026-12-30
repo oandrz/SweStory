@@ -13,6 +13,7 @@ var passed := 0
 func _init() -> void:
 	data = DataScript.new()
 	test_save_roundtrip()
+	test_reload_matches_unsaved()
 	test_all_events_resolve()
 	test_burnout()
 	test_pip_let_go_rehire()
@@ -44,6 +45,22 @@ func fresh(seed_value := 7) -> Array:
 
 func play_days(sim: Sim, bot: BalancedBot, n: int) -> bool:
 	return bot.play_until_day(int(sim.st.day) + n) >= 0
+
+
+# QA OIN-24 B8: a run that saves and reloads every day ends identical to one that never
+# touches disk (float snapping happens at autosave, not only on load).
+func test_reload_matches_unsaved() -> void:
+	for seed_value in [3, 21]:
+		var a: Array = fresh(seed_value)
+		var b: Array = fresh(seed_value)
+		for day in 60:
+			play_days(a[0], a[1], 1)
+			play_days(b[0], b[1], 1)
+			var sb: Sim = b[0]
+			check(sb.load_save(JSON.parse_string(Sim.save_json(sb.to_save()))), "B8 reload failed")
+		var ja := Sim.save_json(a[0].to_save())
+		var jb := Sim.save_json(b[0].to_save())
+		check(ja == jb, "B8 seed %d: reloaded run drifted from unsaved run" % seed_value)
 
 
 # GDD 7.3 #4: save -> load -> save gives identical JSON, including RNG state.

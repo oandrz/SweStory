@@ -100,8 +100,16 @@ func _empty_day_state() -> Dictionary:
 
 
 func to_save() -> Dictionary:
+	Sim.snap_in_place(st)
 	st.rng_state = str(rng.state)
 	return Sim.normalize(st.duplicate(true))
+
+
+## Autosave points snap the live state the same way a save/load would, so a game that is
+## saved and reloaded plays out exactly like one that never touched disk (QA OIN-24 B8).
+func _autosave() -> void:
+	Sim.snap_in_place(st)
+	autosave_requested.emit()
 
 
 func load_save(d: Dictionary) -> bool:
@@ -133,6 +141,25 @@ static func normalize(v: Variant) -> Variant:
 			return int(f)
 		return f
 	return v
+
+
+## Apply normalize()'s float snapping to the live state without replacing any Dictionary or
+## Array, so UI code holding a reference (e.g. the shown modal) still sees the same object.
+static func snap_in_place(v: Variant) -> void:
+	if v is Dictionary:
+		for k in v:
+			var x = v[k]
+			if x is Dictionary or x is Array:
+				snap_in_place(x)
+			elif x is float:
+				v[k] = normalize(x)
+	elif v is Array:
+		for i in v.size():
+			var x = v[i]
+			if x is Dictionary or x is Array:
+				snap_in_place(x)
+			elif x is float:
+				v[i] = normalize(x)
 
 
 ## Floats are written with 14 significant digits (not full precision): Godot's JSON parser
@@ -574,7 +601,7 @@ func _day_end() -> void:
 		_toast("The job offer expired.")
 	ds.overtime_streak = int(ds.overtime_streak) + (1 if ds.overtime_tonight else 0)
 	# 9. Autosave.
-	autosave_requested.emit()
+	_autosave()
 	if weekday() == 4:
 		st.stage = "weekend_start"
 	else:
@@ -1491,7 +1518,7 @@ func _quarter_end() -> void:
 		st.career.job_hopper_until = -1
 	if int(st.career.get("laid_off_until", -1)) >= 0 and qa >= int(st.career.laid_off_until):
 		st.career.laid_off_until = -1
-	autosave_requested.emit()
+	_autosave()
 
 
 func perf_review_breakdown() -> Dictionary:
