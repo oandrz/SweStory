@@ -1,60 +1,61 @@
 [gd_scene format=4]
 
-[ext_resource type="TileSet" path="res://art/resources/tileset_office.tres" id="1_wk4ct"]
-[ext_resource type="Texture2D" path="res://art/props/prop_window_day_34x24.png" id="2_um5pp"]
-[ext_resource type="Texture2D" path="res://art/props/prop_whiteboard_kanban_46x26.png" id="3_iufc5"]
-[ext_resource type="Texture2D" path="res://art/props/prop_build_light_9x16_f2.png" id="4_u1h4d"]
-[ext_resource type="Texture2D" path="res://art/props/prop_metrics_tv_34x21.png" id="5_ryaav"]
-[ext_resource type="Texture2D" path="res://art/props/prop_wall_clock_14x14.png" id="6_1cimo"]
-[ext_resource type="Texture2D" path="res://art/props/prop_plant_large_16x26.png" id="7_8hfaf"]
-[ext_resource type="SpriteFrames" path="res://art/resources/sprite_frames/prop_server_rack.tres" id="8_lhi65"]
-[ext_resource type="Texture2D" path="res://art/props/prop_can_green_5x7.png" id="9_hkbqc"]
-[ext_resource type="Texture2D" path="res://art/props/prop_chair_back_16x12.png" id="10_lqmba"]
-[ext_resource type="SpriteFrames" path="res://art/resources/sprite_frames/char_player.tres" id="11_tdnoi"]
-[ext_resource type="Texture2D" path="res://art/props/prop_desk_34x21.png" id="12_l7brg"]
-[ext_resource type="Texture2D" path="res://art/props/prop_laptop_back_a_15x10.png" id="13_tiamc"]
-[ext_resource type="Texture2D" path="res://art/props/prop_rubber_duck_8x8.png" id="14_j8x70"]
-[ext_resource type="Texture2D" path="res://art/props/prop_mug_red_7x7.png" id="15_djeof"]
-[ext_resource type="Texture2D" path="res://art/props/prop_succulent_8x9.png" id="16_nl6sr"]
-[ext_resource type="Texture2D" path="res://art/ui/chips/marker_you_23x16.png" id="17_4n1vx"]
-[ext_resource type="SpriteFrames" path="res://art/resources/sprite_frames/fx_code_glyphs.tres" id="18_b188a"]
-[ext_resource type="SpriteFrames" path="res://art/resources/sprite_frames/char_coworker_a.tres" id="19_83kku"]
-[ext_resource type="Texture2D" path="res://art/props/prop_monitor_back_14x15.png" id="20_uv743"]
-[ext_resource type="Texture2D" path="res://art/props/prop_keyboard_mech_14x6.png" id="21_lv8eu"]
-[ext_resource type="Texture2D" path="res://art/props/prop_headphones_9x8.png" id="22_4yba1"]
-[ext_resource type="Texture2D" path="res://art/props/prop_photo_frame_7x8.png" id="23_gc6f1"]
-[ext_resource type="Texture2D" path="res://art/ui/chips/chip_done_11x9.png" id="24_ndsim"]
-[ext_resource type="SpriteFrames" path="res://art/resources/sprite_frames/char_coworker_c.tres" id="25_l8qoj"]
-[ext_resource type="Texture2D" path="res://art/props/prop_desk_standing_34x28.png" id="26_87emq"]
-[ext_resource type="Texture2D" path="res://art/props/prop_laptop_back_b_15x10.png" id="27_f2e5h"]
-[ext_resource type="Texture2D" path="res://art/props/prop_can_blue_5x7.png" id="28_k6yld"]
-[ext_resource type="Texture2D" path="res://art/props/prop_desk_lamp_9x12.png" id="29_bps0b"]
-[ext_resource type="Texture2D" path="res://art/ui/emotes/emotes_12x11_f3.png" id="30_44pim"]
-[ext_resource type="Texture2D" path="res://art/props/prop_monitor_back_plain_14x15.png" id="31_ru6ke"]
-[ext_resource type="Texture2D" path="res://art/props/prop_laptop_back_c_15x10.png" id="32_d1ln0"]
-[ext_resource type="Texture2D" path="res://art/props/prop_chair_tucked_16x8.png" id="33_utagv"]
-[ext_resource type="Texture2D" path="res://art/ui/chips/chip_hire_11x9.png" id="34_deb11"]
-[ext_resource type="Texture2D" path="res://art/props/prop_stool_12x10.png" id="35_jn08t"]
-[ext_resource type="Texture2D" path="res://art/props/prop_round_table_30x20.png" id="36_eo0l2"]
-[ext_resource type="Texture2D" path="res://art/props/prop_beanbag_16x12.png" id="37_m2mmu"]
-[ext_resource type="SpriteFrames" path="res://art/resources/sprite_frames/char_coworker_b.tres" id="38_vwyyq"]
-[ext_resource type="Texture2D" path="res://art/characters/char_shadow_12x4.png" id="39_8v4vi"]
-[ext_resource type="Texture2D" path="res://art/props/prop_bookshelf_34x34.png" id="40_pxjmv"]
-[ext_resource type="Texture2D" path="res://art/props/prop_sofa_42x22.png" id="41_5qqno"]
-[ext_resource type="Texture2D" path="res://art/props/prop_kitchen_counter_50x24.png" id="42_5tec6"]
-[ext_resource type="Texture2D" path="res://art/props/prop_coffee_machine_14x18.png" id="43_isphu"]
-[ext_resource type="Texture2D" path="res://art/props/prop_mug_green_7x7.png" id="44_xkele"]
-[ext_resource type="Texture2D" path="res://art/props/prop_fridge_18x32.png" id="45_seccr"]
-[ext_resource type="Texture2D" path="res://art/props/prop_water_cooler_14x30.png" id="46_1krqr"]
-[ext_resource type="Texture2D" path="res://art/ui/icons/icon_money_16.png" id="47_5qc32"]
-[ext_resource type="Texture2D" path="res://art/ui/icons/icon_energy_16.png" id="48_yxdcs"]
-[ext_resource type="Texture2D" path="res://art/ui/icons/icon_calendar_16.png" id="49_mwq8f"]
-[ext_resource type="Texture2D" path="res://art/ui/icons/icon_code_16.png" id="50_88otr"]
-[ext_resource type="Texture2D" path="res://art/ui/icons/icon_star_16.png" id="51_6b1hh"]
-[ext_resource type="Texture2D" path="res://art/ui/icons/icon_social_16.png" id="52_2s0g7"]
-[ext_resource type="Texture2D" path="res://art/ui/icons/icon_heart_16.png" id="53_qa64p"]
+[ext_resource type="TileSet" path="res://art/resources/tileset_office.tres" id="1_um5pp"]
+[ext_resource type="Texture2D" path="res://art/props/prop_window_day_34x24.png" id="2_iufc5"]
+[ext_resource type="Texture2D" path="res://art/props/prop_whiteboard_kanban_46x26.png" id="3_u1h4d"]
+[ext_resource type="Texture2D" path="res://art/props/prop_build_light_9x16_f2.png" id="4_ryaav"]
+[ext_resource type="Texture2D" path="res://art/props/prop_metrics_tv_34x21.png" id="5_1cimo"]
+[ext_resource type="Texture2D" path="res://art/props/prop_wall_clock_14x14.png" id="6_8hfaf"]
+[ext_resource type="Texture2D" path="res://art/props/prop_plant_large_16x26.png" id="7_lhi65"]
+[ext_resource type="SpriteFrames" path="res://art/resources/sprite_frames/prop_server_rack.tres" id="8_hkbqc"]
+[ext_resource type="Texture2D" path="res://art/props/prop_can_green_5x7.png" id="9_lqmba"]
+[ext_resource type="Texture2D" path="res://art/props/prop_chair_back_16x12.png" id="10_tdnoi"]
+[ext_resource type="SpriteFrames" path="res://art/resources/sprite_frames/char_player.tres" id="11_l7brg"]
+[ext_resource type="Texture2D" path="res://art/props/prop_desk_34x21.png" id="12_tiamc"]
+[ext_resource type="Texture2D" path="res://art/props/prop_laptop_back_a_15x10.png" id="13_j8x70"]
+[ext_resource type="Texture2D" path="res://art/props/prop_rubber_duck_8x8.png" id="14_djeof"]
+[ext_resource type="Texture2D" path="res://art/props/prop_mug_red_7x7.png" id="15_nl6sr"]
+[ext_resource type="Texture2D" path="res://art/props/prop_succulent_8x9.png" id="16_4n1vx"]
+[ext_resource type="Texture2D" path="res://art/ui/chips/marker_you_23x16.png" id="17_b188a"]
+[ext_resource type="SpriteFrames" path="res://art/resources/sprite_frames/fx_code_glyphs.tres" id="18_83kku"]
+[ext_resource type="SpriteFrames" path="res://art/resources/sprite_frames/char_coworker_a.tres" id="19_uv743"]
+[ext_resource type="Texture2D" path="res://art/props/prop_monitor_back_14x15.png" id="20_lv8eu"]
+[ext_resource type="Texture2D" path="res://art/props/prop_keyboard_mech_14x6.png" id="21_4yba1"]
+[ext_resource type="Texture2D" path="res://art/props/prop_headphones_9x8.png" id="22_gc6f1"]
+[ext_resource type="Texture2D" path="res://art/props/prop_photo_frame_7x8.png" id="23_ndsim"]
+[ext_resource type="Texture2D" path="res://art/ui/chips/chip_done_11x9.png" id="24_l8qoj"]
+[ext_resource type="SpriteFrames" path="res://art/resources/sprite_frames/char_coworker_c.tres" id="25_87emq"]
+[ext_resource type="Texture2D" path="res://art/props/prop_desk_standing_34x28.png" id="26_f2e5h"]
+[ext_resource type="Texture2D" path="res://art/props/prop_laptop_back_b_15x10.png" id="27_k6yld"]
+[ext_resource type="Texture2D" path="res://art/props/prop_can_blue_5x7.png" id="28_bps0b"]
+[ext_resource type="Texture2D" path="res://art/props/prop_desk_lamp_9x12.png" id="29_44pim"]
+[ext_resource type="Texture2D" path="res://art/ui/emotes/emotes_12x11_f3.png" id="30_ru6ke"]
+[ext_resource type="Texture2D" path="res://art/props/prop_monitor_back_plain_14x15.png" id="31_d1ln0"]
+[ext_resource type="Texture2D" path="res://art/props/prop_laptop_back_c_15x10.png" id="32_utagv"]
+[ext_resource type="Texture2D" path="res://art/props/prop_chair_tucked_16x8.png" id="33_deb11"]
+[ext_resource type="Texture2D" path="res://art/ui/chips/chip_hire_11x9.png" id="34_jn08t"]
+[ext_resource type="Texture2D" path="res://art/props/prop_stool_12x10.png" id="35_eo0l2"]
+[ext_resource type="Texture2D" path="res://art/props/prop_round_table_30x20.png" id="36_m2mmu"]
+[ext_resource type="Texture2D" path="res://art/props/prop_beanbag_16x12.png" id="37_vwyyq"]
+[ext_resource type="SpriteFrames" path="res://art/resources/sprite_frames/char_coworker_b.tres" id="38_8v4vi"]
+[ext_resource type="Texture2D" path="res://art/characters/char_shadow_12x4.png" id="39_pxjmv"]
+[ext_resource type="Texture2D" path="res://art/props/prop_bookshelf_34x34.png" id="40_5qqno"]
+[ext_resource type="Texture2D" path="res://art/props/prop_sofa_42x22.png" id="41_5tec6"]
+[ext_resource type="Texture2D" path="res://art/props/prop_kitchen_counter_50x24.png" id="42_isphu"]
+[ext_resource type="Texture2D" path="res://art/props/prop_coffee_machine_14x18.png" id="43_xkele"]
+[ext_resource type="Texture2D" path="res://art/props/prop_mug_green_7x7.png" id="44_seccr"]
+[ext_resource type="Texture2D" path="res://art/props/prop_fridge_18x32.png" id="45_1krqr"]
+[ext_resource type="Texture2D" path="res://art/props/prop_water_cooler_14x30.png" id="46_5qc32"]
+[ext_resource type="Texture2D" path="res://art/ui/icons/icon_money_16.png" id="47_yxdcs"]
+[ext_resource type="Texture2D" path="res://art/ui/icons/icon_energy_16.png" id="48_mwq8f"]
+[ext_resource type="Texture2D" path="res://art/ui/bars/bar_ticks_energy_seg10_40x7.png" id="49_88otr"]
+[ext_resource type="Texture2D" path="res://art/ui/icons/icon_calendar_16.png" id="50_6b1hh"]
+[ext_resource type="Texture2D" path="res://art/ui/icons/icon_code_16.png" id="51_2s0g7"]
+[ext_resource type="Texture2D" path="res://art/ui/icons/icon_star_16.png" id="52_qa64p"]
+[ext_resource type="Texture2D" path="res://art/ui/icons/icon_social_16.png" id="53_lxiuv"]
+[ext_resource type="Texture2D" path="res://art/ui/icons/icon_heart_16.png" id="54_8sai4"]
 
-[sub_resource type="ButtonGroup" id="ButtonGroup_lxiuv"]
+[sub_resource type="ButtonGroup" id="ButtonGroup_gooh0"]
 
 [node name="MockOffice" type="Node2D" unique_id=949241051]
 
@@ -72,7 +73,7 @@ position = Vector2(7, 38)
 
 [node name="Floor" type="TileMapLayer" parent="World" unique_id=239236030]
 tile_map_data = PackedByteArray("AAAAAAAAAAAHAAAAAAABAAAAAAAHAAAAAAACAAAAAAAHAAAAAAADAAAAAAAHAAAAAAAEAAAAAAAHAAAAAAAFAAAAAAAHAAAAAAAGAAAAAAAHAAAAAAAHAAAAAAAHAAAAAAAIAAAAAAAHAAAAAAAJAAAAAAAHAAAAAAAKAAAAAAAHAAAAAAALAAAAAAAHAAAAAAAMAAAAAAAHAAAAAAANAAAAAAAHAAAAAAAOAAAAAAAHAAAAAAAPAAAAAAAHAAAAAAAAAAEAAAAIAAAAAAABAAEAAAAIAAAAAAACAAEAAAAIAAAAAAADAAEAAAAIAAAAAAAEAAEAAAAIAAAAAAAFAAEAAAAIAAAAAAAGAAEAAAAIAAAAAAAHAAEAAAAIAAAAAAAIAAEAAAAIAAAAAAAJAAEAAAAIAAAAAAAKAAEAAAAIAAAAAAALAAEAAAAIAAAAAAAMAAEAAAAIAAAAAAANAAEAAAAIAAAAAAAOAAEAAAAIAAAAAAAPAAEAAAAIAAAAAAAAAAIAAAACAAAAAAABAAIAAAACAAAAAAACAAIAAAACAAAAAAADAAIAAAACAAAAAAAEAAIAAAACAAAAAAAFAAIAAAACAAAAAAAGAAIAAAACAAAAAAAHAAIAAAACAAAAAAAIAAIAAAACAAAAAAAJAAIAAAACAAAAAAAKAAIAAAACAAAAAAALAAIAAAACAAAAAAAMAAIAAAACAAAAAAANAAIAAAACAAAAAAAOAAIAAAACAAAAAAAPAAIAAAACAAAAAAAAAAMAAAAAAAAAAAABAAMAAAAAAAAAAAACAAMAAAAAAAAAAAADAAMAAAABAAAAAAAEAAMAAAAAAAAAAAAFAAMAAAAAAAAAAAAGAAMAAAAAAAAAAAAHAAMAAAAAAAAAAAAIAAMAAAABAAAAAAAJAAMAAAAAAAAAAAAKAAMAAAAAAAAAAAALAAMAAAAAAAAAAAAMAAMAAAAAAAAAAAANAAMAAAABAAAAAAAOAAMAAAAAAAAAAAAPAAMAAAAAAAAAAAAAAAQAAAAAAAAAAAABAAQAAAAAAAAAAAACAAQAAAAAAAAAAAADAAQAAAAAAAAAAAAEAAQAAAABAAAAAAAFAAQAAAAAAAAAAAAGAAQAAAAAAAAAAAAHAAQAAAAAAAAAAAAIAAQAAAAAAAAAAAAJAAQAAAABAAAAAAAKAAQAAAAAAAAAAAALAAQAAAAAAAAAAAAMAAQAAAAAAAAAAAANAAQAAAAAAAAAAAAOAAQAAAABAAAAAAAPAAQAAAAAAAAAAAAAAAUAAAABAAAAAAABAAUAAAAAAAAAAAACAAUAAAAAAAAAAAADAAUAAAAAAAAAAAAEAAUAAAAAAAAAAAAFAAUAAAABAAAAAAAGAAUAAAAAAAAAAAAHAAUAAAAAAAAAAAAIAAUAAAAAAAAAAAAJAAUAAAAAAAAAAAAKAAUAAAABAAAAAAALAAUAAAAAAAAAAAAMAAUAAAAAAAAAAAANAAUAAAAAAAAAAAAOAAUAAAAAAAAAAAAPAAUAAAABAAAAAAAAAAYAAAAAAAAAAAABAAYAAAABAAAAAAACAAYAAAAAAAAAAAADAAYAAAAAAAAAAAAEAAYAAAAAAAAAAAAFAAYAAAAAAAAAAAAGAAYAAAABAAAAAAAHAAYAAAAAAAAAAAAIAAYAAAAAAAAAAAAJAAYAAAADAAAAAAAKAAYAAAADAAAAAAALAAYAAAADAAAAAAAMAAYAAAADAAAAAAANAAYAAAAAAAAAAAAOAAYAAAAAAAAAAAAPAAYAAAAAAAAAAAAAAAcAAAAAAAAAAAABAAcAAAAAAAAAAAACAAcAAAABAAAAAAADAAcAAAAAAAAAAAAEAAcAAAAAAAAAAAAFAAcAAAAAAAAAAAAGAAcAAAAAAAAAAAAHAAcAAAABAAAAAAAIAAcAAAAAAAAAAAAJAAcAAAADAAAAAAAKAAcAAAADAAAAAAALAAcAAAADAAAAAAAMAAcAAAADAAAAAAANAAcAAAAAAAAAAAAOAAcAAAAAAAAAAAAPAAcAAAAAAAAAAAAAAAgAAAAAAAAAAAABAAgAAAAAAAAAAAACAAgAAAAAAAAAAAADAAgAAAABAAAAAAAEAAgAAAAAAAAAAAAFAAgAAAAAAAAAAAAGAAgAAAAAAAAAAAAHAAgAAAAAAAAAAAAIAAgAAAABAAAAAAAJAAgAAAADAAAAAAAKAAgAAAADAAAAAAALAAgAAAADAAAAAAAMAAgAAAADAAAAAAANAAgAAAABAAAAAAAOAAgAAAAAAAAAAAAPAAgAAAAAAAAAAAAAAAkAAAAAAAAAAAABAAkAAAAAAAAAAAACAAkAAAAAAAAAAAADAAkAAAAAAAAAAAAEAAkAAAABAAAAAAAFAAkAAAAAAAAAAAAGAAkAAAAAAAAAAAAHAAkAAAAAAAAAAAAIAAkAAAAAAAAAAAAJAAkAAAABAAAAAAAKAAkAAAAAAAAAAAALAAkAAAAAAAAAAAAMAAkAAAAAAAAAAAANAAkAAAAAAAAAAAAOAAkAAAABAAAAAAAPAAkAAAAAAAAAAAAAAAoAAAABAAAAAAABAAoAAAAAAAAAAAACAAoAAAAAAAAAAAADAAoAAAAAAAAAAAAEAAoAAAAAAAAAAAAFAAoAAAABAAAAAAAGAAoAAAAAAAAAAAAHAAoAAAAAAAAAAAAIAAoAAAAAAAAAAAAJAAoAAAAAAAAAAAAKAAoAAAABAAAAAAALAAoAAAAAAAAAAAAMAAoAAAAAAAAAAAANAAoAAAAAAAAAAAAOAAoAAAAAAAAAAAAPAAoAAAABAAAAAAAAAAsAAAAAAAAAAAABAAsAAAABAAAAAAACAAsAAAAAAAAAAAADAAsAAAAAAAAAAAAEAAsAAAAAAAAAAAAFAAsAAAAAAAAAAAAGAAsAAAABAAAAAAAHAAsAAAAAAAAAAAAIAAsAAAAAAAAAAAAJAAsAAAAAAAAAAAAKAAsAAAAAAAAAAAALAAsAAAABAAAAAAAMAAsAAAAAAAAAAAANAAsAAAAAAAAAAAAOAAsAAAAAAAAAAAAPAAsAAAAAAAAAAAAAAAwAAAAAAAAAAAABAAwAAAAAAAAAAAACAAwAAAABAAAAAAADAAwAAAAAAAAAAAAEAAwAAAAAAAAAAAAFAAwAAAAAAAAAAAAGAAwAAAAAAAAAAAAHAAwAAAABAAAAAAAIAAwAAAAAAAAAAAAJAAwAAAAAAAAAAAAKAAwAAAAAAAAAAAALAAwAAAAAAAAAAAAMAAwAAAABAAAAAAANAAwAAAAAAAAAAAAOAAwAAAAAAAAAAAAPAAwAAAAAAAAAAAAAAA0AAAAAAAAAAAABAA0AAAAAAAAAAAACAA0AAAAAAAAAAAADAA0AAAABAAAAAAAEAA0AAAAAAAAAAAAFAA0AAAAAAAAAAAAGAA0AAAAAAAAAAAAHAA0AAAAAAAAAAAAIAA0AAAABAAAAAAAJAA0AAAAAAAAAAAAKAA0AAAAEAAAAAAALAA0AAAAEAAAAAAAMAA0AAAAEAAAAAAANAA0AAAAEAAAAAAAOAA0AAAAEAAAAAAAPAA0AAAAEAAAAAAAAAA4AAAAAAAAAAAABAA4AAAADAAAAAAACAA4AAAADAAAAAAADAA4AAAADAAAAAAAEAA4AAAADAAAAAAAFAA4AAAADAAAAAAAGAA4AAAADAAAAAAAHAA4AAAAAAAAAAAAIAA4AAAAAAAAAAAAJAA4AAAABAAAAAAAKAA4AAAAEAAAAAAALAA4AAAAEAAAAAAAMAA4AAAAEAAAAAAANAA4AAAAEAAAAAAAOAA4AAAAEAAAAAAAPAA4AAAAEAAAAAAAAAA8AAAABAAAAAAABAA8AAAADAAAAAAACAA8AAAADAAAAAAADAA8AAAADAAAAAAAEAA8AAAADAAAAAAAFAA8AAAADAAAAAAAGAA8AAAADAAAAAAAHAA8AAAAAAAAAAAAIAA8AAAAAAAAAAAAJAA8AAAAAAAAAAAAKAA8AAAAEAAAAAAALAA8AAAAEAAAAAAAMAA8AAAAEAAAAAAANAA8AAAAEAAAAAAAOAA8AAAAEAAAAAAAPAA8AAAAEAAAAAAAAABAAAAAAAAAAAAABABAAAAADAAAAAAACABAAAAADAAAAAAADABAAAAADAAAAAAAEABAAAAADAAAAAAAFABAAAAADAAAAAAAGABAAAAADAAAAAAAHABAAAAAAAAAAAAAIABAAAAAAAAAAAAAJABAAAAAAAAAAAAAKABAAAAAEAAAAAAALABAAAAAEAAAAAAAMABAAAAAEAAAAAAANABAAAAAEAAAAAAAOABAAAAAEAAAAAAAPABAAAAAEAAAAAAAAABEAAAAAAAAAAAABABEAAAADAAAAAAACABEAAAADAAAAAAADABEAAAADAAAAAAAEABEAAAADAAAAAAAFABEAAAADAAAAAAAGABEAAAADAAAAAAAHABEAAAABAAAAAAAIABEAAAAAAAAAAAAJABEAAAAAAAAAAAAKABEAAAAEAAAAAAALABEAAAAEAAAAAAAMABEAAAAEAAAAAAANABEAAAAEAAAAAAAOABEAAAAEAAAAAAAPABEAAAAEAAAAAAAAABIAAAAAAAAAAAABABIAAAAAAAAAAAACABIAAAAAAAAAAAADABIAAAABAAAAAAAEABIAAAAAAAAAAAAFABIAAAAAAAAAAAAGABIAAAAAAAAAAAAHABIAAAAAAAAAAAAIABIAAAABAAAAAAAJABIAAAAAAAAAAAAKABIAAAAEAAAAAAALABIAAAAEAAAAAAAMABIAAAAEAAAAAAANABIAAAAEAAAAAAAOABIAAAAEAAAAAAAPABIAAAAEAAAAAAAAABMAAAAGAAAAAAABABMAAAAGAAAAAAACABMAAAAGAAAAAAADABMAAAAGAAAAAAAEABMAAAAGAAAAAAAFABMAAAAGAAAAAAAGABMAAAAGAAAAAAAHABMAAAAGAAAAAAAIABMAAAAGAAAAAAAJABMAAAAGAAAAAAAKABMAAAAGAAAAAAALABMAAAAGAAAAAAAMABMAAAAGAAAAAAANABMAAAAGAAAAAAAOABMAAAAGAAAAAAAPABMAAAAGAAAAAAAAABQAAAAFAAAAAAABABQAAAAFAAAAAAACABQAAAAFAAAAAAADABQAAAAFAAAAAAAEABQAAAAFAAAAAAAFABQAAAAFAAAAAAAGABQAAAAFAAAAAAAHABQAAAAFAAAAAAAIABQAAAAFAAAAAAAJABQAAAAFAAAAAAAKABQAAAAFAAAAAAALABQAAAAFAAAAAAAMABQAAAAFAAAAAAANABQAAAAFAAAAAAAOABQAAAAFAAAAAAAPABQAAAAFAAAAAAAAABUAAAAFAAAAAAABABUAAAAFAAAAAAACABUAAAAFAAAAAAADABUAAAAFAAAAAAAEABUAAAAFAAAAAAAFABUAAAAFAAAAAAAGABUAAAAFAAAAAAAHABUAAAAFAAAAAAAIABUAAAAFAAAAAAAJABUAAAAFAAAAAAAKABUAAAAFAAAAAAALABUAAAAFAAAAAAAMABUAAAAFAAAAAAANABUAAAAFAAAAAAAOABUAAAAFAAAAAAAPABUAAAAFAAAAAAA=")
-tile_set = ExtResource("1_wk4ct")
+tile_set = ExtResource("1_um5pp")
 
 [node name="LoungeRugBorder" type="Node2D" parent="World" unique_id=1536069330]
 
@@ -112,38 +113,38 @@ color = Color(0.24705882, 0.45490196, 0.44313726, 1)
 
 [node name="WindowDay" type="Sprite2D" parent="World/WallDecor" unique_id=1571007998]
 position = Vector2(21, 27)
-texture = ExtResource("2_um5pp")
+texture = ExtResource("2_iufc5")
 centered = false
 offset = Vector2(-17, -24)
 
 [node name="WhiteboardKanban" type="Sprite2D" parent="World/WallDecor" unique_id=2122400668]
 position = Vector2(67, 28)
-texture = ExtResource("3_iufc5")
+texture = ExtResource("3_u1h4d")
 centered = false
 offset = Vector2(-23, -26)
 
 [node name="BuildLight" type="Sprite2D" parent="World/WallDecor" unique_id=1627067632]
 position = Vector2(100, 22)
-texture = ExtResource("4_u1h4d")
+texture = ExtResource("4_ryaav")
 centered = false
 offset = Vector2(-4, -16)
 hframes = 2
 
 [node name="MetricsTv" type="Sprite2D" parent="World/WallDecor" unique_id=231657833]
 position = Vector2(129, 25)
-texture = ExtResource("5_ryaav")
+texture = ExtResource("5_1cimo")
 centered = false
 offset = Vector2(-17, -21)
 
 [node name="WallClock" type="Sprite2D" parent="World/WallDecor" unique_id=1898466116]
 position = Vector2(159, 22)
-texture = ExtResource("6_1cimo")
+texture = ExtResource("6_8hfaf")
 centered = false
 offset = Vector2(-7, -14)
 
 [node name="WindowDay2" type="Sprite2D" parent="World/WallDecor" unique_id=303656432]
 position = Vector2(189, 27)
-texture = ExtResource("2_um5pp")
+texture = ExtResource("2_iufc5")
 centered = false
 offset = Vector2(-17, -24)
 
@@ -152,20 +153,20 @@ y_sort_enabled = true
 
 [node name="PlantLarge" type="Sprite2D" parent="World/Objects" unique_id=228013503]
 position = Vector2(216, 42)
-texture = ExtResource("7_8hfaf")
+texture = ExtResource("7_lhi65")
 centered = false
 offset = Vector2(-8, -26)
 
 [node name="PropServerRack" type="AnimatedSprite2D" parent="World/Objects" unique_id=493794318]
 position = Vector2(243, 56)
-sprite_frames = ExtResource("8_lhi65")
+sprite_frames = ExtResource("8_hkbqc")
 autoplay = "default"
 centered = false
 offset = Vector2(-9, -34)
 
 [node name="CanGreen" type="Sprite2D" parent="World/Objects" unique_id=485507640]
 position = Vector2(230, 57)
-texture = ExtResource("9_hkbqc")
+texture = ExtResource("9_lqmba")
 centered = false
 offset = Vector2(-2, -7)
 
@@ -174,66 +175,66 @@ position = Vector2(33, 85)
 
 [node name="ChairBack" type="Sprite2D" parent="World/Objects/StationPlayer" unique_id=70567211]
 position = Vector2(0, -18)
-texture = ExtResource("10_lqmba")
+texture = ExtResource("10_tdnoi")
 centered = false
 offset = Vector2(-8, -12)
 
 [node name="Player" type="AnimatedSprite2D" parent="World/Objects/StationPlayer" unique_id=1604922784]
 position = Vector2(0, -11)
-sprite_frames = ExtResource("11_tdnoi")
+sprite_frames = ExtResource("11_l7brg")
 animation = &"type"
 autoplay = "type"
 centered = false
 offset = Vector2(-8, -24)
 
 [node name="Desk" type="Sprite2D" parent="World/Objects/StationPlayer" unique_id=56250842]
-texture = ExtResource("12_l7brg")
+texture = ExtResource("12_tiamc")
 centered = false
 offset = Vector2(-17, -21)
 
 [node name="LaptopBackA" type="Sprite2D" parent="World/Objects/StationPlayer" unique_id=1958632021]
 position = Vector2(0, -14)
-texture = ExtResource("13_tiamc")
+texture = ExtResource("13_j8x70")
 centered = false
 offset = Vector2(-7, -10)
 
 [node name="RubberDuck" type="Sprite2D" parent="World/Objects/StationPlayer" unique_id=1747566876]
 position = Vector2(-12, -14)
-texture = ExtResource("14_j8x70")
+texture = ExtResource("14_djeof")
 centered = false
 offset = Vector2(-4, -8)
 
 [node name="MugRed" type="Sprite2D" parent="World/Objects/StationPlayer" unique_id=1498363031]
 position = Vector2(12, -14)
-texture = ExtResource("15_djeof")
+texture = ExtResource("15_nl6sr")
 centered = false
 offset = Vector2(-3, -7)
 
 [node name="Succulent" type="Sprite2D" parent="World/Objects/StationPlayer" unique_id=1469484617]
 position = Vector2(-12, -7)
-texture = ExtResource("16_nl6sr")
+texture = ExtResource("16_4n1vx")
 centered = false
 offset = Vector2(-4, -9)
 
 [node name="MarkerYou" type="Sprite2D" parent="World/Objects/StationPlayer" unique_id=1002154578]
 position = Vector2(1, -50)
-texture = ExtResource("17_4n1vx")
+texture = ExtResource("17_b188a")
 centered = false
 offset = Vector2(-11, -16)
 
-[node name="BarProgress" type="ProgressBar" parent="World/Objects/StationPlayer" unique_id=1444326557]
+[node name="BarTask" type="ProgressBar" parent="World/Objects/StationPlayer" unique_id=110499387]
 offset_left = -10.0
 offset_top = -48.0
 offset_right = 10.0
 offset_bottom = -43.0
 mouse_filter = 2
-theme_type_variation = &"BarProgress"
+theme_type_variation = &"BarTask"
 value = 60.0
 show_percentage = false
 
 [node name="FxCodeGlyphs" type="AnimatedSprite2D" parent="World/Objects/StationPlayer" unique_id=2093500291]
 position = Vector2(9, -37)
-sprite_frames = ExtResource("18_b188a")
+sprite_frames = ExtResource("18_83kku")
 autoplay = "default"
 centered = false
 offset = Vector2(-4, -10)
@@ -243,50 +244,50 @@ position = Vector2(65, 85)
 
 [node name="ChairBack" type="Sprite2D" parent="World/Objects/StationCoworkerA" unique_id=334673675]
 position = Vector2(7, -18)
-texture = ExtResource("10_lqmba")
+texture = ExtResource("10_tdnoi")
 centered = false
 offset = Vector2(-8, -12)
 
 [node name="CoworkerA" type="AnimatedSprite2D" parent="World/Objects/StationCoworkerA" unique_id=894845920]
 position = Vector2(7, -11)
-sprite_frames = ExtResource("19_83kku")
+sprite_frames = ExtResource("19_uv743")
 animation = &"type"
 autoplay = "type"
 centered = false
 offset = Vector2(-8, -24)
 
 [node name="Desk" type="Sprite2D" parent="World/Objects/StationCoworkerA" unique_id=1816238010]
-texture = ExtResource("12_l7brg")
+texture = ExtResource("12_tiamc")
 centered = false
 offset = Vector2(-17, -21)
 
 [node name="MonitorBack" type="Sprite2D" parent="World/Objects/StationCoworkerA" unique_id=465926092]
 position = Vector2(-10, -15)
-texture = ExtResource("20_uv743")
+texture = ExtResource("20_lv8eu")
 centered = false
 offset = Vector2(-7, -15)
 
 [node name="KeyboardMech" type="Sprite2D" parent="World/Objects/StationCoworkerA" unique_id=694132193]
 position = Vector2(6, -13)
-texture = ExtResource("21_lv8eu")
+texture = ExtResource("21_4yba1")
 centered = false
 offset = Vector2(-7, -6)
 
 [node name="Headphones" type="Sprite2D" parent="World/Objects/StationCoworkerA" unique_id=1177753842]
 position = Vector2(-11, -8)
-texture = ExtResource("22_4yba1")
+texture = ExtResource("22_gc6f1")
 centered = false
 offset = Vector2(-4, -8)
 
 [node name="PhotoFrame" type="Sprite2D" parent="World/Objects/StationCoworkerA" unique_id=2055170664]
 position = Vector2(12, -15)
-texture = ExtResource("23_gc6f1")
+texture = ExtResource("23_ndsim")
 centered = false
 offset = Vector2(-3, -8)
 
 [node name="ChipDone" type="Sprite2D" parent="World/Objects/StationCoworkerA" unique_id=1110825693]
 position = Vector2(6, -40)
-texture = ExtResource("24_ndsim")
+texture = ExtResource("24_l8qoj")
 centered = false
 offset = Vector2(-5, -9)
 
@@ -295,38 +296,38 @@ position = Vector2(121, 92)
 
 [node name="CoworkerC" type="AnimatedSprite2D" parent="World/Objects/StationCoworkerC" unique_id=1074769508]
 position = Vector2(0, -22)
-sprite_frames = ExtResource("25_l8qoj")
+sprite_frames = ExtResource("25_87emq")
 animation = &"idle_down"
 autoplay = "idle_down"
 centered = false
 offset = Vector2(-8, -24)
 
 [node name="DeskStanding" type="Sprite2D" parent="World/Objects/StationCoworkerC" unique_id=30556404]
-texture = ExtResource("26_87emq")
+texture = ExtResource("26_f2e5h")
 centered = false
 offset = Vector2(-17, -28)
 
 [node name="LaptopBackB" type="Sprite2D" parent="World/Objects/StationCoworkerC" unique_id=176052024]
 position = Vector2(0, -21)
-texture = ExtResource("27_f2e5h")
+texture = ExtResource("27_k6yld")
 centered = false
 offset = Vector2(-7, -10)
 
 [node name="CanBlue" type="Sprite2D" parent="World/Objects/StationCoworkerC" unique_id=1980701967]
 position = Vector2(12, -22)
-texture = ExtResource("28_k6yld")
+texture = ExtResource("28_bps0b")
 centered = false
 offset = Vector2(-2, -7)
 
 [node name="DeskLamp" type="Sprite2D" parent="World/Objects/StationCoworkerC" unique_id=1721458406]
 position = Vector2(-12, -22)
-texture = ExtResource("29_bps0b")
+texture = ExtResource("29_44pim")
 centered = false
 offset = Vector2(-4, -12)
 
 [node name="Emotes" type="Sprite2D" parent="World/Objects/StationCoworkerC" unique_id=1584269026]
 position = Vector2(7, -53)
-texture = ExtResource("30_44pim")
+texture = ExtResource("30_ru6ke")
 centered = false
 offset = Vector2(-6, -11)
 hframes = 3
@@ -335,43 +336,43 @@ hframes = 3
 position = Vector2(33, 171)
 
 [node name="Desk" type="Sprite2D" parent="World/Objects/StationCoworkerB" unique_id=1855373403]
-texture = ExtResource("12_l7brg")
+texture = ExtResource("12_tiamc")
 centered = false
 offset = Vector2(-17, -21)
 
 [node name="MonitorBackPlain" type="Sprite2D" parent="World/Objects/StationCoworkerB" unique_id=614393153]
 position = Vector2(-9, -15)
-texture = ExtResource("31_ru6ke")
+texture = ExtResource("31_d1ln0")
 centered = false
 offset = Vector2(-7, -15)
 
 [node name="LaptopBackC" type="Sprite2D" parent="World/Objects/StationCoworkerB" unique_id=991907256]
 position = Vector2(4, -14)
-texture = ExtResource("32_d1ln0")
+texture = ExtResource("32_utagv")
 centered = false
 offset = Vector2(-7, -10)
 
 [node name="CanGreen" type="Sprite2D" parent="World/Objects/StationCoworkerB" unique_id=876982007]
 position = Vector2(13, -16)
-texture = ExtResource("9_hkbqc")
+texture = ExtResource("9_lqmba")
 centered = false
 offset = Vector2(-2, -7)
 
 [node name="CanBlue" type="Sprite2D" parent="World/Objects/StationCoworkerB" unique_id=26389518]
 position = Vector2(10, -14)
-texture = ExtResource("28_k6yld")
+texture = ExtResource("28_bps0b")
 centered = false
 offset = Vector2(-2, -7)
 
 [node name="Headphones" type="Sprite2D" parent="World/Objects/StationCoworkerB" unique_id=1999009363]
 position = Vector2(-11, -9)
-texture = ExtResource("22_4yba1")
+texture = ExtResource("22_gc6f1")
 centered = false
 offset = Vector2(-4, -8)
 
 [node name="ChairBack" type="Sprite2D" parent="World/Objects" unique_id=390883245]
 position = Vector2(37, 180)
-texture = ExtResource("10_lqmba")
+texture = ExtResource("10_tdnoi")
 centered = false
 offset = Vector2(-8, -12)
 
@@ -379,73 +380,73 @@ offset = Vector2(-8, -12)
 position = Vector2(65, 171)
 
 [node name="Desk" type="Sprite2D" parent="World/Objects/StationHire" unique_id=1691699285]
-texture = ExtResource("12_l7brg")
+texture = ExtResource("12_tiamc")
 centered = false
 offset = Vector2(-17, -21)
 
 [node name="ChairTucked" type="Sprite2D" parent="World/Objects/StationHire" unique_id=172821717]
 position = Vector2(0, -19)
-texture = ExtResource("33_utagv")
+texture = ExtResource("33_deb11")
 centered = false
 offset = Vector2(-8, -8)
 
 [node name="ChipHire" type="Sprite2D" parent="World/Objects/StationHire" unique_id=1209563514]
 position = Vector2(0, -28)
-texture = ExtResource("34_deb11")
+texture = ExtResource("34_jn08t")
 centered = false
 offset = Vector2(-5, -9)
 
 [node name="PlantLarge2" type="Sprite2D" parent="World/Objects" unique_id=1081994705]
 position = Vector2(92, 146)
-texture = ExtResource("7_8hfaf")
+texture = ExtResource("7_lhi65")
 centered = false
 offset = Vector2(-8, -26)
 
 [node name="Stool" type="Sprite2D" parent="World/Objects" unique_id=1806882758]
 position = Vector2(158, 102)
-texture = ExtResource("35_jn08t")
+texture = ExtResource("35_eo0l2")
 centered = false
 offset = Vector2(-6, -10)
 
 [node name="Stool2" type="Sprite2D" parent="World/Objects" unique_id=1645072568]
 position = Vector2(192, 102)
-texture = ExtResource("35_jn08t")
+texture = ExtResource("35_eo0l2")
 centered = false
 offset = Vector2(-6, -10)
 
 [node name="RoundTable" type="Sprite2D" parent="World/Objects" unique_id=1132741413]
 position = Vector2(171, 118)
-texture = ExtResource("36_eo0l2")
+texture = ExtResource("36_m2mmu")
 centered = false
 offset = Vector2(-15, -20)
 
 [node name="Stool3" type="Sprite2D" parent="World/Objects" unique_id=1645072569]
 position = Vector2(156, 126)
-texture = ExtResource("35_jn08t")
+texture = ExtResource("35_eo0l2")
 centered = false
 offset = Vector2(-6, -10)
 
 [node name="Stool4" type="Sprite2D" parent="World/Objects" unique_id=1645072570]
 position = Vector2(194, 126)
-texture = ExtResource("35_jn08t")
+texture = ExtResource("35_eo0l2")
 centered = false
 offset = Vector2(-6, -10)
 
 [node name="Beanbag" type="Sprite2D" parent="World/Objects" unique_id=1663989237]
 position = Vector2(230, 120)
-texture = ExtResource("37_m2mmu")
+texture = ExtResource("37_vwyyq")
 centered = false
 offset = Vector2(-8, -12)
 
 [node name="PlantLarge3" type="Sprite2D" parent="World/Objects" unique_id=1081994706]
 position = Vector2(240, 150)
-texture = ExtResource("7_8hfaf")
+texture = ExtResource("7_lhi65")
 centered = false
 offset = Vector2(-8, -26)
 
 [node name="CoworkerB" type="AnimatedSprite2D" parent="World/Objects" unique_id=951055491]
 position = Vector2(135, 198)
-sprite_frames = ExtResource("38_vwyyq")
+sprite_frames = ExtResource("38_8v4vi")
 animation = &"walk_down"
 frame = 1
 centered = false
@@ -454,13 +455,13 @@ offset = Vector2(-8, -24)
 [node name="CharShadow" type="Sprite2D" parent="World/Objects/CoworkerB" unique_id=29173846]
 show_behind_parent = true
 position = Vector2(-1, 0)
-texture = ExtResource("39_8v4vi")
+texture = ExtResource("39_pxjmv")
 centered = false
 offset = Vector2(-6, -4)
 
 [node name="Emotes" type="Sprite2D" parent="World/Objects/CoworkerB" unique_id=759023071]
 position = Vector2(11, -25)
-texture = ExtResource("30_44pim")
+texture = ExtResource("30_ru6ke")
 centered = false
 offset = Vector2(-6, -11)
 hframes = 3
@@ -468,67 +469,67 @@ frame = 2
 
 [node name="Bookshelf" type="Sprite2D" parent="World/Objects" unique_id=1394437554]
 position = Vector2(17, 216)
-texture = ExtResource("40_pxjmv")
+texture = ExtResource("40_5qqno")
 centered = false
 offset = Vector2(-17, -34)
 
 [node name="Sofa" type="Sprite2D" parent="World/Objects" unique_id=380124574]
 position = Vector2(61, 244)
-texture = ExtResource("41_5qqno")
+texture = ExtResource("41_5tec6")
 centered = false
 offset = Vector2(-21, -22)
 
 [node name="Beanbag2" type="Sprite2D" parent="World/Objects" unique_id=1224553671]
 position = Vector2(94, 252)
-texture = ExtResource("37_m2mmu")
+texture = ExtResource("37_vwyyq")
 centered = false
 offset = Vector2(-8, -12)
 
 [node name="PlantLarge4" type="Sprite2D" parent="World/Objects" unique_id=1081994707]
 position = Vector2(100, 226)
-texture = ExtResource("7_8hfaf")
+texture = ExtResource("7_lhi65")
 centered = false
 offset = Vector2(-8, -26)
 
 [node name="Beanbag3" type="Sprite2D" parent="World/Objects" unique_id=1224553672]
 position = Vector2(132, 260)
-texture = ExtResource("37_m2mmu")
+texture = ExtResource("37_vwyyq")
 centered = false
 offset = Vector2(-8, -12)
 
 [node name="PlantLarge5" type="Sprite2D" parent="World/Objects" unique_id=1081994708]
 position = Vector2(144, 252)
-texture = ExtResource("7_8hfaf")
+texture = ExtResource("7_lhi65")
 centered = false
 offset = Vector2(-8, -26)
 
 [node name="KitchenCounter" type="Sprite2D" parent="World/Objects" unique_id=1064821307]
 position = Vector2(187, 228)
-texture = ExtResource("42_5tec6")
+texture = ExtResource("42_isphu")
 centered = false
 offset = Vector2(-25, -24)
 
 [node name="CoffeeMachine" type="Sprite2D" parent="World/Objects/KitchenCounter" unique_id=255578791]
 position = Vector2(-12, -16)
-texture = ExtResource("43_isphu")
+texture = ExtResource("43_xkele")
 centered = false
 offset = Vector2(-7, -18)
 
 [node name="MugGreen" type="Sprite2D" parent="World/Objects/KitchenCounter" unique_id=1852932740]
 position = Vector2(2, -22)
-texture = ExtResource("44_xkele")
+texture = ExtResource("44_seccr")
 centered = false
 offset = Vector2(-3, -7)
 
 [node name="Fridge" type="Sprite2D" parent="World/Objects" unique_id=1133712902]
 position = Vector2(223, 222)
-texture = ExtResource("45_seccr")
+texture = ExtResource("45_1krqr")
 centered = false
 offset = Vector2(-9, -32)
 
 [node name="WaterCooler" type="Sprite2D" parent="World/Objects" unique_id=1653042588]
 position = Vector2(243, 230)
-texture = ExtResource("46_1krqr")
+texture = ExtResource("46_5qc32")
 centered = false
 offset = Vector2(-7, -30)
 
@@ -555,7 +556,7 @@ offset_top = 8.0
 offset_right = 4.0
 offset_bottom = 8.0
 mouse_filter = 2
-texture = ExtResource("47_5qc32")
+texture = ExtResource("47_yxdcs")
 
 [node name="Label" type="Label" parent="HUD/Root/TopBar" unique_id=535782143]
 layout_mode = 0
@@ -573,7 +574,7 @@ offset_top = 8.0
 offset_right = 84.0
 offset_bottom = 8.0
 mouse_filter = 2
-texture = ExtResource("48_yxdcs")
+texture = ExtResource("48_mwq8f")
 
 [node name="BarEnergy" type="ProgressBar" parent="HUD/Root/TopBar" unique_id=2002165342]
 layout_mode = 0
@@ -585,6 +586,11 @@ mouse_filter = 2
 theme_type_variation = &"BarEnergy"
 value = 70.0
 show_percentage = false
+
+[node name="Ticks" type="TextureRect" parent="HUD/Root/TopBar/BarEnergy" unique_id=1225077739]
+layout_mode = 0
+mouse_filter = 2
+texture = ExtResource("49_88otr")
 
 [node name="Label2" type="Label" parent="HUD/Root/TopBar" unique_id=500941585]
 layout_mode = 0
@@ -601,7 +607,7 @@ offset_top = 8.0
 offset_right = 176.0
 offset_bottom = 8.0
 mouse_filter = 2
-texture = ExtResource("49_mwq8f")
+texture = ExtResource("50_6b1hh")
 
 [node name="Label3" type="Label" parent="HUD/Root/TopBar" unique_id=500941586]
 layout_mode = 0
@@ -658,9 +664,9 @@ offset_bottom = 54.0
 theme_type_variation = &"ButtonTab"
 toggle_mode = true
 button_pressed = true
-button_group = SubResource("ButtonGroup_lxiuv")
+button_group = SubResource("ButtonGroup_gooh0")
 text = "Work"
-icon = ExtResource("50_88otr")
+icon = ExtResource("51_2s0g7")
 icon_alignment = 1
 vertical_icon_alignment = 0
 
@@ -672,9 +678,9 @@ offset_right = 132.0
 offset_bottom = 54.0
 theme_type_variation = &"ButtonTab"
 toggle_mode = true
-button_group = SubResource("ButtonGroup_lxiuv")
+button_group = SubResource("ButtonGroup_gooh0")
 text = "Learn"
-icon = ExtResource("51_6b1hh")
+icon = ExtResource("52_qa64p")
 icon_alignment = 1
 vertical_icon_alignment = 0
 
@@ -686,9 +692,9 @@ offset_right = 198.0
 offset_bottom = 54.0
 theme_type_variation = &"ButtonTab"
 toggle_mode = true
-button_group = SubResource("ButtonGroup_lxiuv")
+button_group = SubResource("ButtonGroup_gooh0")
 text = "Chat"
-icon = ExtResource("52_2s0g7")
+icon = ExtResource("53_lxiuv")
 icon_alignment = 1
 vertical_icon_alignment = 0
 
@@ -700,9 +706,9 @@ offset_right = 264.0
 offset_bottom = 54.0
 theme_type_variation = &"ButtonTab"
 toggle_mode = true
-button_group = SubResource("ButtonGroup_lxiuv")
+button_group = SubResource("ButtonGroup_gooh0")
 text = "Rest"
-icon = ExtResource("53_qa64p")
+icon = ExtResource("54_8sai4")
 icon_alignment = 1
 vertical_icon_alignment = 0
 
@@ -713,7 +719,7 @@ offset_top = 58.0
 offset_right = 6.0
 offset_bottom = 58.0
 mouse_filter = 2
-texture = ExtResource("50_88otr")
+texture = ExtResource("51_2s0g7")
 
 [node name="BarSkill" type="ProgressBar" parent="HUD/Root/BottomBar" unique_id=779007733]
 layout_mode = 0
@@ -742,7 +748,7 @@ offset_top = 58.0
 offset_right = 77.0
 offset_bottom = 58.0
 mouse_filter = 2
-texture = ExtResource("52_2s0g7")
+texture = ExtResource("53_lxiuv")
 
 [node name="BarSocial" type="ProgressBar" parent="HUD/Root/BottomBar" unique_id=2089459601]
 layout_mode = 0
@@ -771,7 +777,7 @@ offset_top = 58.0
 offset_right = 142.0
 offset_bottom = 58.0
 mouse_filter = 2
-texture = ExtResource("53_qa64p")
+texture = ExtResource("54_8sai4")
 
 [node name="BarProgress" type="ProgressBar" parent="HUD/Root/BottomBar" unique_id=129825259]
 layout_mode = 0

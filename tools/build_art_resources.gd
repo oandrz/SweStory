@@ -226,6 +226,14 @@ func _build_theme() -> Theme:
 		var type_name := "Bar" + v.capitalize()
 		th.set_type_variation(type_name, "ProgressBar")
 		th.set_stylebox("fill", type_name, _bar_fill("ui/bars/bar_fill_%s_6x5.png" % v))
+	# Worker task bar (20x5 over a worker's head): small frame, 9-slice 1 px, and a 6x3 fill
+	# inset 1 px (inner 18x3). The fill is already 3 px tall, so it only stretches horizontally.
+	th.set_type_variation("BarTask", "ProgressBar")
+	th.set_stylebox("background", "BarTask", _nine("ui/bars/bar_frame_small_8x5.png", 1, 0))
+	var task_fill := StyleBoxTexture.new()
+	task_fill.texture = _tex("ui/bars/bar_fill_task_6x3.png")
+	task_fill.set_expand_margin_all(-1)
+	th.set_stylebox("fill", "BarTask", task_fill)
 	return th
 
 

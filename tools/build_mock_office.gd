@@ -88,7 +88,7 @@ func _add(parent: Node, node: Node, node_name: String) -> Node:
 
 
 func _tex(name: String) -> Texture2D:
-	for dir in ["props", "ui/chips", "ui/icons", "characters", "ui/emotes", "fx"]:
+	for dir in ["props", "ui/chips", "ui/icons", "ui/bars", "characters", "ui/emotes", "fx"]:
 		var d := DirAccess.open("res://art/" + dir)
 		if d == null:
 			continue
@@ -215,7 +215,7 @@ func _station(station_name: String, d: Vector2, who: String, props: Array, chips
 	for c: Array in chips:
 		match c[0]:
 			"bar":
-				_bar(st, "BarProgress", Rect2(d + Vector2(c[1], c[2]) - origin, Vector2(20, 5)), 60)
+				_bar(st, "BarTask", Rect2(d + Vector2(c[1], c[2]) - origin, Vector2(20, 5)), 60)
 			"fx":
 				_anim(st, "fx_code_glyphs", "default", d + Vector2(c[1], c[2]), Vector2(-4, -10), origin)
 			"emote_happy":
@@ -289,7 +289,10 @@ func _build_hud() -> void:
 	_icon(top, "icon_money", Vector2(4, 8))
 	_label(top, "$1,250", Vector2(22, 11), "LabelBold")
 	_icon(top, "icon_energy", Vector2(84, 8))
-	_bar(top, "BarEnergy", Rect2(101, 12, 40, 7), 70)
+	var energy := _bar(top, "BarEnergy", Rect2(101, 12, 40, 7), 70)
+	# 10-pip overlay drawn over the fill. A ProgressBar has no over texture, so it's a child
+	# TextureRect (manifest allows either). Native 40x7, never stretched.
+	_icon(energy, "bar_ticks_energy_seg10", Vector2.ZERO).name = "Ticks"
 	_label(top, "7/10", Vector2(145, 11))
 	_icon(top, "icon_calendar", Vector2(176, 8))
 	_label(top, "Mon 9:40", Vector2(194, 11))
