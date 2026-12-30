@@ -171,6 +171,7 @@ A single flat file for every tunable number: day length, tick rate, stat ranges 
 - `Content` loads every file at startup and validates it. It checks types, required keys, unknown keys, ID uniqueness, and cross-references: level IDs in `when.levels`, stat IDs, and `promote_to`. Validation errors are fatal in debug builds (`push_error` + `assert`). In release builds the bad entry is skipped.
 - `tools/validate_content.gd` runs the same validation headless (`godot --headless --script res://tools/validate_content.gd`) and exits non-zero on errors. Run it before you push any change to `data/`.
 - Loaded content is read-only. Systems copy what they need. Nothing writes back into `Content`.
+- **Exports:** `.json` files aren't Godot resources, so exports leave them out by default. Every export preset must list `data/*.json, data/events/*.json` in `include_filter` (Export → Resources → "Filters to export non-resource files"). Enumerate `data/events/` with `DirAccess.get_files_at()`, and verify on an exported build that events actually load.
 
 ## 7. Save data
 
@@ -193,7 +194,7 @@ A single flat file for every tunable number: day length, tick rate, stat ranges 
     "event_cooldowns": { "coffee_machine_chat": 5 },
     "events_seen": ["coffee_machine_chat"],
     "current_task": { "id": "task_0007", "progress": 40 },
-    "rng_state": 123456789
+    "rng_state": "123456789"
   }
 }
 ```
@@ -202,6 +203,7 @@ A single flat file for every tunable number: day length, tick rate, stat ranges 
 - Missing keys load with defaults from `balance.json`. Unknown IDs (a removed event, for example) are dropped with a warning, and the load continues.
 - **Atomic writes:** write `slot_0.json.tmp`, then rename it over `slot_0.json`. Keep the previous file as `slot_0.json.bak` and fall back to it if the main file fails to parse.
 - Store integers where possible: money in whole coins, time in minutes, stats as ints. Avoid floats in saves.
+- **Godot's `JSON.parse` returns every number as a `float`.** `from_dict` must cast each one back with `int(...)` (and stat or ID dictionaries need their values cast too). Floats are exact only up to 2^53, so **64-bit values such as `rng_state` are saved as decimal strings** (`str(rng.state)` / `String.to_int()`) or they will silently lose precision.
 - Randomness goes through one seeded `RandomNumberGenerator` owned by `GameState`. Its `state` is saved, so a reloaded game replays the same way, which makes bugs reproducible.
 
 ## 8. Naming and style
