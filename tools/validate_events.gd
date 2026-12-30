@@ -172,3 +172,9 @@ func _check_strings(v, w: String) -> void:
 			_check_strings(v[i], "%s[%d]" % [w, i])
 	elif v is String:
 		_text(v.replace("%s", "").replace("%d", ""), 200, w)
+
+
+# Free the Data node: it never joins the tree, so it would leak at exit (QA OIN-24 B9).
+func _finalize() -> void:
+	if is_instance_valid(data):
+		data.free()

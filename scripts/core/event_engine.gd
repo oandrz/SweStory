@@ -31,11 +31,16 @@ const STATES := ["layoff", "counter_accepted", "switch_proceeds"]
 const FORCED_EVENINGS := ["overtime", "study", "hang_out", "resume", "go_home"]
 const SCHEDULED_DAY_EVENTS := ["EV_MTG_ALL_HANDS", "EV_PERF_SELF_REVIEW", "EV_DL_DEMO_DAY"]
 
-var sim: Sim
+## Weak back-reference: Sim owns this engine, so a strong one would be a RefCounted cycle and
+## every Sim would leak (QA OIN-24 B9).
+var _sim_ref: WeakRef
+var sim: Sim:
+	get:
+		return _sim_ref.get_ref()
 
 
 func _init(s: Sim) -> void:
-	sim = s
+	_sim_ref = weakref(s)
 
 
 func D():

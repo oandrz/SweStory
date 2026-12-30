@@ -5,6 +5,8 @@ extends SceneTree
 
 const DataScript := preload("res://scripts/core/data.gd")
 
+var data
+
 
 func _init() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -13,7 +15,7 @@ func _init() -> void:
 	var style := _sarg(args, "--style", "balanced")
 	var roundtrip := args.has("--roundtrip")
 	var verbose := args.has("--verbose")
-	var data = DataScript.new()
+	data = DataScript.new()
 	if not data.load_errors.is_empty():
 		printerr("data errors: ", data.load_errors)
 		quit(1)
@@ -115,3 +117,9 @@ func _arg(args: PackedStringArray, name: String, default: int) -> int:
 func _sarg(args: PackedStringArray, name: String, default: String) -> String:
 	var i := args.find(name)
 	return args[i + 1] if i >= 0 and i + 1 < args.size() else default
+
+
+# Free the Data node: it never joins the tree, so it would leak at exit (QA OIN-24 B9).
+func _finalize() -> void:
+	if is_instance_valid(data):
+		data.free()

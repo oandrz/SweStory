@@ -263,3 +263,9 @@ func test_shop_effects_from_data() -> void:
 	check(absf(sim.item_effect("meeting_stress", 3.0, true) - float(shop.headphones.meeting_stress)) < 0.001, "headphones effect not from data")
 	check(absf(sim.item_effect_xp("cod") - float(shop.keyboard.xp_bonus.cod)) < 0.001, "keyboard effect not from data")
 	check(absf(sim.weekly_expenses() - (float(data.b("expenses.base")) + float(data.b("expenses.salary_pct")) * float(sim.st.job.salary))) < 0.01, "weekly expenses wrong")
+
+
+# Free the Data node: it never joins the tree, so it would leak at exit (QA OIN-24 B9).
+func _finalize() -> void:
+	if is_instance_valid(data):
+		data.free()
