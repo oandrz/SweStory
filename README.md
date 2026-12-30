@@ -14,6 +14,8 @@ godot --path . -e         # open in the editor
 ```
 
 ## Project layout
+Conventions for gameplay code (folder layout, autoloads, signals, content and save formats, style) are in [ARCHITECTURE.md](ARCHITECTURE.md).
+
 | Path | What |
 |---|---|
 | `art/` | Starter art pack v1 from the Pixel Art Director (see `art/manifest.md` / `manifest.json`). Source PNGs + fonts. |
