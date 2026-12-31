@@ -6,6 +6,11 @@
 ## and listen to `changed`, `toast` and `autosave_requested`.
 ##
 ## The whole game state is the `st` Dictionary, saved verbatim as JSON (GDD 5.7).
+##
+## Sim owns the state, the calendar, the day pipeline (advance()) and the public API. The game
+## rules live in helper models that work on the same `st` (ARCHITECTURE.md §10): WeekCycle,
+## SprintModel, CareerModel, JobMarket and ActionTray, plus EventEngine for events. Their
+## public methods are forwarded below, so callers only ever talk to Sim.
 class_name Sim
 extends RefCounted
 
@@ -817,9 +822,6 @@ func day_tray_order() -> Array: return action_tray.day_tray_order()
 func available_treats() -> Array: return action_tray.available_treats()
 func action_enabled(id: String) -> bool: return action_tray.action_enabled(id)
 func act(id: String, params: Dictionary = {}) -> bool: return action_tray.act(id, params)
-
-
-# @@FORWARDERS_END@@
 
 
 # =====================================================================================
