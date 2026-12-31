@@ -27,6 +27,7 @@ var week_cycle: WeekCycle
 var sprint_model: SprintModel
 var career_model: CareerModel
 var job_market_model: JobMarket
+var action_tray: ActionTray
 var _day_snapshot: Dictionary = {}
 
 
@@ -37,6 +38,7 @@ func _init(data) -> void:
 	sprint_model = SprintModel.new(self)
 	career_model = CareerModel.new(self)
 	job_market_model = JobMarket.new(self)
+	action_tray = ActionTray.new(self)
 
 
 # =====================================================================================
@@ -701,231 +703,8 @@ func _expire_timed() -> void:
 
 
 # =====================================================================================
-# Actions (GDD 1.4)
+# Action helpers (GDD 1.4), shared by the tray and the models
 # =====================================================================================
-## Returns the tray for the current stage: [{id, label, enabled, reason, energy, stress, mode}].
-func available_actions() -> Array:
-	var out: Array = []
-	if not st.modals.is_empty():
-		return out
-	match st.stage:
-		"block_action":
-			var kind: String = st.day_state.block_kind
-			if kind == "meeting":
-				out.append(_act_entry("meeting", true, "", "meeting"))
-			elif kind == "interview":
-				out.append(_act_entry("interview", true, "", "meeting"))
-			elif kind.begins_with("forced_"):
-				out.append(_act_entry(kind.trim_prefix("forced_"), true, "", "meeting"))
-			elif kind == "unemployed":
-				for id in ["job_search", "learn", "side_project", "rest", "walk"]:
-					out.append(_day_entry(id))
-			else:
-				for id in day_tray_order():
-					out.append(_day_entry(id))
-		"evening":
-			var fe = st.day_state.forced_evening
-			if fe != null:
-				var fid: String = fe if fe is String else String(fe.action)
-				out.append(_act_entry("forced_evening", true, "", "evening", fid))
-			else:
-				for id in ["go_home", "overtime", "study", "hang_out", "job_search"]:
-					out.append(_evening_entry(id))
-		"weekend_action":
-			for id in ["rest", "study", "social", "side_project", "blog_post", "job_search", "treat"]:
-				out.append(_weekend_entry(id))
-	return out
-
-
-## Day tray order (GDD 6.2): matching work action first, then support actions.
-func day_tray_order() -> Array:
-	var first := "code"
-	var t := active_task()
-	if not t.is_empty():
-		match String(t.type):
-			"bug": first = "fix_bug"
-			"debt": first = "refactor"
-			"design": first = "design_doc"
-	var order := [first]
-	for id in ["code", "fix_bug", "refactor", "design_doc", "review", "help", "learn", "coffee", "walk"]:
-		if not order.has(id):
-			order.append(id)
-	return order
-
-
-func _act_entry(id: String, enabled: bool, reason: String, mode: String, sub := "") -> Dictionary:
-	var label_id := sub if sub != "" else id
-	var conf: Dictionary = D.b("actions." + id, {}) if D.balance.actions.has(id) else {}
-	return {"id": id, "sub": sub, "label": D.s("actions.%s.label" % label_id, label_id.capitalize()),
-		"tip": D.s("actions.%s.tip" % label_id, ""), "enabled": enabled, "reason": reason, "mode": mode,
-		"energy": conf.get("energy", 0), "stress": conf.get("stress", 0)}
-
-
-func _day_entry(id: String) -> Dictionary:
-	var e := _act_entry(id, true, "", "day")
-	var conf: Dictionary = D.balance.actions.get(id, {})
-	if conf.has("unlock") and level() < int(conf.unlock):
-		e.enabled = false
-		e.reason = D.s("disabled.locked_level") % int(conf.unlock)
-		return e
-	if conf.get("work", false) and id != "refactor":
-		if find_task_for(conf.types).is_empty():
-			e.enabled = false
-			e.reason = D.s("disabled.no_task") % D.s("task_types." + String(conf.types[0])).to_lower()
-			return e
-	if id == "rest":
-		e.stress = D.b("actions.rest_unemployed.stress")
-	if float(conf.get("energy", 0)) < 0 and energy() < float(D.b("energy.min_to_work")):
-		e.enabled = false
-		e.reason = D.s("disabled.tired")
-	return e
-
-
-func _evening_entry(id: String) -> Dictionary:
-	var e := _act_entry(id, true, "", "evening")
-	var conf: Dictionary = D.balance.evening.get(id, {})
-	e.energy = conf.get("energy", 0)
-	e.stress = conf.get("stress", 0)
-	match id:
-		"overtime":
-			if open_tasks().is_empty():
-				e.enabled = false
-				e.reason = D.s("disabled.no_task") % "open"
-			elif energy() < float(D.b("energy.min_to_work")):
-				e.enabled = false
-				e.reason = D.s("disabled.tired")
-		"study":
-			if energy() < float(D.b("energy.min_to_work")):
-				e.enabled = false
-				e.reason = D.s("disabled.tired")
-		"hang_out":
-			if overdrawn():
-				e.enabled = false
-				e.reason = D.s("disabled.overdraft")
-			elif st.day_state.hangout_this_week:
-				e.enabled = false
-				e.reason = D.s("disabled.once_week")
-	return e
-
-
-func _weekend_entry(id: String) -> Dictionary:
-	var e := _act_entry(id, true, "", "weekend")
-	var conf: Dictionary = D.balance.weekend.get(id, {})
-	e.stress = conf.get("stress", 0)
-	match id:
-		"social":
-			if overdrawn():
-				e.enabled = false
-				e.reason = D.s("disabled.overdraft")
-		"blog_post":
-			if st.weekend.blog_done:
-				e.enabled = false
-				e.reason = D.s("disabled.once_weekend")
-		"treat":
-			if overdrawn():
-				e.enabled = false
-				e.reason = D.s("disabled.overdraft")
-			elif available_treats().is_empty():
-				e.enabled = false
-				e.reason = "No treat available"
-	return e
-
-
-func available_treats() -> Array:
-	var out: Array = []
-	for t in D.shop.treats:
-		if money() < float(t.price):
-			continue
-		if int(t.blocks) > int(st.weekend.blocks) - int(st.weekend.block):
-			continue
-		if int(t.per_quarter) > 0 and int(st.inventory.treats_used_quarter) >= int(t.per_quarter):
-			continue
-		out.append(t)
-	return out
-
-
-func action_enabled(id: String) -> bool:
-	for a in available_actions():
-		if a.id == id:
-			return a.enabled
-	return false
-
-
-## Performs a tray action. params: {skill, course} for learn/study, {treat} for treats.
-func act(id: String, params: Dictionary = {}) -> bool:
-	if not st.modals.is_empty():
-		return false
-	var entry := {}
-	for a in available_actions():
-		if a.id == id:
-			entry = a
-	if entry.is_empty() or not entry.enabled:
-		return false
-	match st.stage:
-		"block_action":
-			_do_day_action(id, params)
-			st.day_state.last_action = id
-			if not st.day_state.get("job_board_pending", false):
-				st.day_state.block_used = true
-		"evening":
-			_do_evening_action(id, params)
-		"weekend_action":
-			_do_weekend_action(id, params)
-	advance()
-	return true
-
-
-func _do_day_action(id: String, params: Dictionary) -> void:
-	var conf: Dictionary = D.balance.actions.get(id, {})
-	match id:
-		"code", "fix_bug", "design_doc":
-			sprint_model._work(id, conf.types, 1.0, true)
-		"refactor":
-			if find_task_for(conf.types).is_empty():
-				_apply_cost(conf)
-				_grant_xp(conf.get("xp", {}))
-				add_debt(float(conf.no_task_debt))
-			else:
-				sprint_model._work(id, conf.types, 1.0, true)
-		"review":
-			_apply_cost(conf)
-			_grant_xp(conf.xp)
-			st.quarter_counters.reviews += 1
-			if rng.randf() < float(conf.catch_chance):
-				add_rep(float(conf.catch_rep))
-				_toast("You caught a teammate's bug. Rep +1")
-		"help":
-			_apply_cost(conf)
-			_grant_xp(conf.xp)
-			st.quarter_counters.helps += 1
-			_consume_forced_block()
-		"learn":
-			_apply_cost(conf)
-			var course := _use_course(params)
-			add_xp(String(params.get("skill", lowest_skill())), float(conf.learn_xp), true, course)
-			st.quarter_counters.learn_blocks += 1
-		"coffee":
-			st.day_state.coffees_today = int(st.day_state.coffees_today) + 1
-			if int(st.day_state.coffees_today) <= int(conf.full_uses):
-				add_energy(item_effect("coffee_energy", float(conf.energy), true))
-				add_stress(float(conf.stress))
-			else:
-				add_energy(float(conf.reduced_energy))
-				add_stress(float(conf.reduced_stress))
-		"walk":
-			_apply_cost(conf)
-		"rest":
-			add_stress(float(D.b("actions.rest_unemployed.stress")))
-		"side_project":
-			_side_project()
-		"meeting":
-			_meeting()
-		"interview":
-			job_market_model._interview_block()
-		"job_search":
-			job_market_model._open_job_board("day")
-
-
 func _apply_cost(conf: Dictionary) -> void:
 	add_energy(float(conf.get("energy", 0)))
 	add_stress(float(conf.get("stress", 0)))
@@ -936,167 +715,12 @@ func _grant_xp(xp: Dictionary) -> void:
 		add_xp(String(s), float(xp[s]))
 
 
-func _use_course(params: Dictionary) -> bool:
-	if params.get("course", false) and int(st.inventory.course_charges) > 0:
-		st.inventory.course_charges = int(st.inventory.course_charges) - 1
-		return true
-	return false
-
-
 func lowest_skill() -> String:
 	var best := "cod"
 	for s in SKILLS:
 		if total_xp(s) < total_xp(best):
 			best = s
 	return best
-
-
-func _meeting() -> void:
-	var conf: Dictionary = D.b("actions.meeting")
-	add_energy(float(conf.energy))
-	add_stress(item_effect("meeting_stress", float(conf.stress), true))
-	_grant_xp(conf.xp)
-	var mac := float(st.day_state.meeting_also_code)
-	if mac > 0:
-		var t := find_task_for(["feature", "chore"])
-		if not t.is_empty():
-			sprint_model._progress_task(t, efficiency_for(t, energy()) * mac)
-
-
-func _side_project() -> void:
-	var conf: Dictionary = D.b("weekend.side_project")
-	_grant_xp(conf.xp)
-	st.career.side_project_blocks = int(st.career.side_project_blocks) + 1
-	if int(st.career.side_project_blocks) % int(conf.clout_every) == 0:
-		add_clout(1)
-		_toast("Side project: Clout +1")
-
-
-func _consume_forced_block() -> void:
-	var key := "%d:%d" % [int(st.day), int(st.block)]
-	for i in range(st.forced_blocks.size() - 1, -1, -1):
-		if st.forced_blocks[i].key == key:
-			var group: int = st.forced_blocks[i].group
-			st.forced_blocks.remove_at(i)
-			var left := 0
-			for fb in st.forced_blocks:
-				if fb.group == group:
-					left += 1
-			if left == 0:
-				for r in st.forced_rewards:
-					if r.group == group:
-						events.apply_effects(r.effects, {})
-						_toast("Onboarding buddy done!")
-				st.forced_rewards = st.forced_rewards.filter(func(r): return r.group != group)
-
-
-func _do_evening_action(id: String, params: Dictionary) -> void:
-	var ev_conf: Dictionary = D.b("evening")
-	var action := id
-	var fe = st.day_state.forced_evening
-	var fixed_xp := -1.0
-	var free := false
-	if id == "forced_evening":
-		if fe is String:
-			action = fe
-		else:
-			action = String(fe.action)
-			fixed_xp = float(fe.get("xp", -1))
-			free = bool(fe.get("free", false))
-			if fe.has("skill"):
-				params = {"skill": fe.skill}
-	var decay := 5.0
-	match action:
-		"go_home", "resume":
-			decay = float(ev_conf.go_home.decay)
-		"overtime":
-			var c: Dictionary = ev_conf.overtime
-			var t := active_task()
-			if t.is_empty():
-				var ot := open_tasks()
-				t = ot[0] if not ot.is_empty() else {}
-			if not t.is_empty():
-				sprint_model._progress_task(t, efficiency_for(t, energy()))
-				_grant_xp({_skill_key_for(String(t.type)): float(c.xp)})
-			add_energy(float(c.energy))
-			add_stress(float(c.stress))
-			st.day_state.overtime_tonight = true
-			decay = float(c.decay)
-		"study":
-			var c: Dictionary = ev_conf.study
-			add_energy(float(c.energy))
-			add_stress(float(c.stress))
-			var course := _use_course(params)
-			add_xp(String(params.get("skill", lowest_skill())), fixed_xp if fixed_xp > 0 else float(c.learn_xp), true, course)
-			decay = float(c.decay)
-		"hang_out":
-			var c: Dictionary = ev_conf.hang_out
-			add_stress(float(c.stress))
-			if not free:
-				add_money(float(c.money))
-				st.day_state.hangout_this_week = true
-			_grant_xp(c.xp)
-			decay = float(c.decay)
-		"job_search":
-			job_market_model._open_job_board("evening")
-			return
-	_finish_evening(decay)
-
-
-func _finish_evening(decay: float) -> void:
-	add_stress(-decay)
-	if stress() >= float(D.b("stress.burnout_at")):
-		career_model._start_burnout()
-	st.block = 3
-	st.stage = "day_end"
-
-
-func _do_weekend_action(id: String, params: Dictionary) -> void:
-	var w: Dictionary = D.b("weekend")
-	var used := 1
-	match id:
-		"rest":
-			add_stress(float(w.rest.stress))
-		"study":
-			add_stress(float(w.study.stress))
-			add_xp(String(params.get("skill", lowest_skill())), float(w.study.learn_xp), true, _use_course(params))
-		"social":
-			add_stress(float(w.social.stress))
-			add_money(float(w.social.money))
-			_grant_xp(w.social.xp)
-		"side_project":
-			_side_project()
-		"blog_post":
-			add_stress(float(w.blog_post.stress))
-			_grant_xp(w.blog_post.xp)
-			add_clout(float(w.blog_post.clout))
-			st.weekend.blog_done = true
-		"job_search":
-			job_market_model._open_job_board("weekend")
-			return
-		"treat":
-			var tid: String = params.get("treat", "")
-			var treat := {}
-			for t in available_treats():
-				if t.id == tid or tid == "":
-					treat = t
-					break
-			if treat.is_empty():
-				return
-			add_money(-float(treat.price))
-			add_stress(float(treat.stress))
-			used = int(treat.blocks)
-			if int(treat.per_quarter) > 0:
-				st.inventory.treats_used_quarter = int(st.inventory.treats_used_quarter) + 1
-	st.weekend.block = int(st.weekend.block) + used
-
-
-func _skill_key_for(task_type: String) -> String:
-	match task_type:
-		"bug": return "dbg"
-		"design": return "arc"
-		"debt": return "cod"
-	return "cod"
 
 
 # =====================================================================================
@@ -1185,6 +809,14 @@ func add_recruiter_posting(threshold_mod: float) -> void: job_market_model.add_r
 func can_counter_offer() -> bool: return job_market_model.can_counter_offer()
 func accept_switch() -> void: job_market_model.accept_switch()
 func cancel_offer_counter() -> void: job_market_model.cancel_offer_counter()
+
+
+# ---- ActionTray forwarders (bodies in scripts/core/action_tray.gd) ----
+func available_actions() -> Array: return action_tray.available_actions()
+func day_tray_order() -> Array: return action_tray.day_tray_order()
+func available_treats() -> Array: return action_tray.available_treats()
+func action_enabled(id: String) -> bool: return action_tray.action_enabled(id)
+func act(id: String, params: Dictionary = {}) -> bool: return action_tray.act(id, params)
 
 
 # @@FORWARDERS_END@@

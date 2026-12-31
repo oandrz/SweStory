@@ -154,7 +154,7 @@ func _resolve_job_board(m: Dictionary, answer: Dictionary) -> bool:
 				st.day_state.block_used = true
 		"evening":
 			if applied:
-				sim._finish_evening(float(D.b("evening.job_search.decay")))
+				sim.action_tray._finish_evening(float(D.b("evening.job_search.decay")))
 		"weekend":
 			if applied:
 				st.weekend.block = int(st.weekend.block) + 1
