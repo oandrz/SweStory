@@ -5,12 +5,14 @@
 # throwaway state folder per checkout, and `stop` deletes it. It never installs anything
 # and never touches your own AVDs, adb server or Godot editor settings.
 set -euo pipefail
-trap 'rc=$?; [ $rc = 0 ] || echo "android.sh: \"${c:-}\" did not finish (exit $rc)" >&2' EXIT
+trap 'rc=$?; [ $rc = 0 ] || [ -z "${c:-}" ] || echo "android.sh: \"$c\" did not finish (exit $rc)" >&2' EXIT
 
 PKG=com.swestory.prototype
 REPO=$(cd "$(dirname "$0")/../.." && pwd -P)
 APK="$REPO/build/android/SWEStory-debug.apk"
 STATE=${SWE_ANDROID_STATE:-/tmp/swestory-android-$(id -u)-$(printf %s "$REPO" | cksum | cut -d' ' -f1)}
+# One lock for every checkout on this machine, so it can't live in the state folder.
+BOOT_LOCK=/tmp/swestory-android-$(id -u).lock
 MAX_RUNNING=${SWE_ANDROID_MAX:-2}
 BOOT_TIMEOUT=${SWE_ANDROID_BOOT_TIMEOUT:-300}
 
@@ -58,13 +60,17 @@ find_jdk() {
 	/usr/libexec/java_home -v 17 2>/dev/null || die "JDK 17 not found. Set JAVA_HOME."
 }
 
+# Look for this Godot version's debug APK, not just the folder: any headless editor run
+# leaves an empty export_templates folder in the session's own $HOME.
 find_templates() {
-	local d
+	local d v
+	v=$(godot --version 2>/dev/null) || die "godot is not on PATH."
+	v=${v%.*.*}  # 4.7.2.stable.official.ed1daf0bf -> 4.7.2.stable
 	for d in "$HOME" "$(real_home)"; do
 		d="$d/Library/Application Support/Godot/export_templates"
-		if [ -d "$d" ]; then echo "$d"; return; fi
+		if [ -f "$d/$v/android_debug.apk" ]; then echo "$d"; return; fi
 	done
-	die "Godot export templates not found. Ask before downloading them."
+	die "Godot $v export templates for Android not found. Ask before downloading them."
 }
 
 init_state() {
@@ -78,13 +84,14 @@ init_state() {
 
 # Free means nobody holds the emulator's two ports or its private adb server's port, and no
 # emulator is still starting on it. Check ports one by one: given several, lsof only
-# succeeds if all of them are in use.
+# succeeds if all of them are in use. Here and below, [-] keeps a search from matching
+# another session's pgrep or grep, which would count as an extra emulator.
 port_free() {
 	local q
 	for q in "$1" $(($1 + 1)) $(($1 + 10000)); do
 		if lsof -nP -iTCP:"$q" -sTCP:LISTEN >/dev/null 2>&1; then return 1; fi
 	done
-	! pgrep -f -- "-avd swestory_$1 " >/dev/null
+	! pgrep -f "[-]avd swestory_$1 " >/dev/null
 }
 
 port() { cat "$STATE/port" 2>/dev/null || true; }
@@ -93,7 +100,7 @@ running() {
 	local pid
 	pid=$(cat "$STATE/pid" 2>/dev/null) || return 1
 	# Check the command line too, in case the pid was reused.
-	ps -p "$pid" -o command= 2>/dev/null | grep -q -- "-avd swestory_$(port)"
+	ps -p "$pid" -o command= 2>/dev/null | grep -q "[-]avd swestory_$(port) "
 }
 
 # A private HOME (adb keys) and a private adb server, so other sessions can't interfere.
@@ -137,9 +144,14 @@ cmd_doctor() {
 cmd_boot() {
 	local image p try count
 	SDK=$(find_sdk)
-	if running; then echo "already running for this checkout: emulator-$(port)"; return; fi
 	image=$(find_image)
-	count=$( (pgrep -f -- "-avd swestory_" || true) | wc -l | tr -d ' ')
+
+	# One boot at a time from here until the new emulator shows up in the process list, so two
+	# can't take the last slot or the same port. The kernel drops the lock if this is killed.
+	exec 9>>"$BOOT_LOCK"
+	lockf -s -t 60 9 || die "another boot has held $BOOT_LOCK for 60s. Try again."
+	if running; then echo "already running for this checkout: emulator-$(port)"; return; fi
+	count=$( (pgrep -f "[-]avd swestory_" || true) | wc -l | tr -d ' ')
 	[ "$count" -lt "$MAX_RUNNING" ] || die "$count SWEStory emulators are already running on this machine (limit $MAX_RUNNING). Wait for one to stop; don't kill someone else's."
 
 	# Ports from 5600 up stay clear of Android Studio, which starts at 5554. adb servers
@@ -178,8 +190,10 @@ EOF
 	HOME="$STATE/home" ANDROID_HOME="$SDK" ANDROID_SDK_ROOT="$SDK" ANDROID_AVD_HOME="$STATE/avd" \
 		ANDROID_ADB_SERVER_PORT=$((p + 10000)) \
 		nohup "$SDK/emulator/emulator" -avd "swestory_$p" -port "$p" -no-window -no-audio \
-		-no-snapshot -no-boot-anim -gpu swiftshader_indirect > "$STATE/emulator.log" 2>&1 < /dev/null &
+		-no-snapshot -no-boot-anim -gpu swiftshader_indirect > "$STATE/emulator.log" 2>&1 < /dev/null 9>&- &
 	echo $! > "$STATE/pid"
+	for try in $(seq 1 50); do running && break; sleep 0.1; done
+	exec 9>&-
 
 	local start=$SECONDS
 	until [ "$(run_adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do
