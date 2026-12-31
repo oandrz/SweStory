@@ -37,6 +37,9 @@ func _init() -> void:
 	test_oin75_choices_reordered()
 	test_oin75_choice_reworded_or_removed()
 	test_oin75_deleted_event_cards()
+	test_oin79_shipped_hints()
+	test_oin79_hint_if_else()
+	test_oin79_hint_rules()
 	test_oin90_task_titles()
 	test_frame_stats()
 	for f in failures:
@@ -764,6 +767,96 @@ func test_oin75_deleted_event_cards() -> void:
 	bot = BalancedBot.new(only, "balanced", 75)
 	check(bot.play_until_day(int(only.st.day) + 10) >= 0, "OIN-75 game stuck on an empty queue")
 	changed.free()
+
+
+# OIN-79 (G19): the hint line shows when a stat can go either way or might not change.
+func _card_hint(sim: Sim, id: String, text: String) -> String:
+	sim.st.modals = []
+	sim.debug_force_event(id)
+	for c in sim.current_modal().get("choices", []):
+		if c.text == text:
+			return c.hint
+	return "no choice '%s' in %s" % [text, id]
+
+
+## The Game Designer's table (OIN-76), the choices rule 2 also changes, and some that stay the same.
+func test_oin79_shipped_hints() -> void:
+	var sim: Sim = fresh(79)[0]
+	for row in [
+		# Mixed, by chance.
+		["EV_CR_47_COMMENTS", "Propose a linter", "Arc+ Debt- Rep+/-"],
+		["EV_DL_DEMO_DAY", "Fake it with a mock", "Debt+ Rep+/-"],
+		["EV_MTG_ALL_HANDS", "Ask about snacks", "S- Rep+/-"],
+		# Mixed, behind a skill check.
+		["EV_MTG_ALL_HANDS", "Ask about the roadmap", "Rep+/- Clout+ S+"],
+		["EV_TEAM_REORG_RUMOR", "Ask Marisol directly", "S+/-"],
+		["EV_ONCALL_PAGE_3AM", "Dive in solo", "E- S+ Rep+/- Dbg+"],
+		["EV_PERF_CREDIT_TAKEN", "Clarify in the channel", "Rep+/- S+"],
+		["EV_CR_STYLE_WAR", "Call a vote, move on", "Rep+ S+/-"],
+		["EV_MTG_COULD_BE_A_MESSAGE", "Suggest async updates", "Rep+/-"],
+		# Only some outcomes touch the stat.
+		["EV_BUG_FRIDAY", "Quietly log off", "S- Rep-?"],
+		["EV_ONCALL_PAGE_3AM", "Snooze and hope", "Rep-? S+?"],
+		["EV_BUG_WORKS_LOCALLY", "Say staging is broken", "S- Rep-?"],
+		["EV_PERF_SELF_REVIEW", "Oversell a little", "Rep-?"],
+		["EV_PERF_CREDIT_TAKEN", "Talk to Callum privately", "Com+ Rep+?"],
+		["EV_CR_LGTM", "Review it carefully", "Cod+ Dbg+ Rep+?"],
+		["EV_DL_HOTFIX_FRIDAY", "Ship the hotfix now", "S+ Rep-?"],
+		["EV_MTG_COULD_BE_A_MESSAGE", "Attend and multitask", "Rep-?"],
+		["EV_DEBT_COMES_DUE", "Patch over it", "Debt+ Rep-?"],
+		["EV_WB_OFFICE_CAT", "Gently relocate Null", "Rep+?"],
+		# Certain, with and without a check.
+		["EV_CR_47_COMMENTS", "Address every one", "Cod+ Com+ S+ Rep+"],
+		["EV_CR_47_COMMENTS", "Hop on a quick call", "Rep+ Com+ S+"],
+		["EV_CR_LGTM", "Approve", "Rep+"],
+	]:
+		var hint := _card_hint(sim, row[0], row[1])
+		check(hint == row[2], "OIN-79 %s '%s': hint is '%s', not '%s'" % [row[0], row[1], hint, row[2]])
+
+	# Every shipped hint fits its button: 248 px wide, with the text 6 px in (modal_layer.gd).
+	var font: Font = load("res://art/fonts/desk9.fnt")
+	for id in data.event_order:
+		for c in data.events[id].choices:
+			var v := sim.events.choice_view(c)
+			var line: String = ("Uses block  " if v.uses_block else "") + v.hint
+			var width := font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x
+			check(width <= 242, "OIN-79 %s: hint '%s' is %d px wide" % [id, line, width])
+
+
+func test_oin79_hint_if_else() -> void:
+	var sim: Sim = fresh(79)[0]
+	for row in [[3, "Com+ Rep-"], [4, "Com+ Rep+"]]:
+		sim.st.skills.com.lvl = row[0]
+		check(sim.skill("com") == row[0], "OIN-79 could not set Communication to %d" % row[0])
+		var rng_before: int = sim.rng.state
+		var hint := _card_hint(sim, "EV_DL_DEMO_DAY", "Demo what works")
+		check(hint == row[1], "OIN-79 if/else at Com %d: hint is '%s', not '%s'" % [row[0], hint, row[1]])
+		check(sim.rng.state == rng_before, "OIN-79 building a hint used the RNG")
+
+
+## Rules no shipped choice needs today: amounts of 0, negative XP and the 4-entry limit.
+func test_oin79_hint_rules() -> void:
+	var sim: Sim = fresh(79)[0]
+	var certain := func(fx: Dictionary) -> Array: return [{"text": "", "effects": fx}]
+	var either := func(a: Dictionary, b: Dictionary) -> Array:
+		return [{"chance": 0.5, "text": "", "effects": a}, {"chance": 0.5, "text": "", "effects": b}]
+	for row in [
+		["zero is left out", certain.call({"stress": 0, "rep": 2, "xp": {"cod": 0}}), "Rep+"],
+		["zero in one outcome is no change", either.call({"rep": 0}, {"rep": 2}), "Rep+?"],
+		["XP loss", certain.call({"xp": {"cod": -5}}), "Cod-"],
+		["mixed XP", either.call({"xp": {"cod": 5}}, {"xp": {"cod": -5}}), "Cod+/-"],
+		["both energy effects share a label", certain.call({"energy": -5, "next_morning_energy": -5}), "E-"],
+		["mixed wins over maybe", [{"chance": 0.3, "effects": {"rep": 1}}, {"chance": 0.3, "effects": {"rep": -1}},
+			{"chance": 0.4, "effects": {}}], "Rep+/-"],
+		["limit drops the last XP first", certain.call({"xp": {"cod": 5, "dbg": 5}, "rep": 1, "stress": 1, "debt": 1}),
+			"Cod+ Rep+ S+ Debt+"],
+		["limit drops the last stat when no XP is left",
+			certain.call({"rep": 1, "stress": 1, "energy": 1, "money": 1, "debt": 1}), "Rep+ S+ E+ $+"],
+		["limit keeps uncertain entries", either.call({"rep": 1, "stress": 1, "energy": 1, "money": 1, "xp": {"cod": 5}},
+			{"rep": 1, "stress": 1, "energy": 1, "money": -1}), "Rep+ S+ $+/- Cod+?"],
+	]:
+		var hint: String = sim.events.choice_view({"text": "x", "outcomes": row[1]}).hint
+		check(hint == row[2], "OIN-79 %s: hint is '%s', not '%s'" % [row[0], hint, row[2]])
 
 
 # OIN-90: no task title is listed twice while its type still has unused titles, and avoiding the
