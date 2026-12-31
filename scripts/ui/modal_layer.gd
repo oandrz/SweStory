@@ -66,6 +66,7 @@ func _hide() -> void:
 
 
 func _show() -> void:
+	UIKit.pass_drags(body)  # swipes on sheet buttons scroll the body (OIN-42)
 	scrim.visible = true
 	panel.visible = true
 	await get_tree().process_frame

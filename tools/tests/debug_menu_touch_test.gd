@@ -38,6 +38,8 @@ func _ready() -> void:
 	for b in buttons:
 		check(b.mouse_filter != Control.MOUSE_FILTER_STOP, "'%s' swallows drags (MOUSE_FILTER_STOP)" % b.text)
 		check(b.get_global_rect().end.x <= PHONE.x, "'%s' is clipped off the right edge" % b.text)
+		# Clipped text lets a button shrink to its padding (OIN-42: Close/Refresh were 8 px).
+		check(b.size.x >= 44, "'%s' is only %.0f px wide" % [b.text, b.size.x])
 
 	for f in failures:
 		printerr("FAIL: ", f)
