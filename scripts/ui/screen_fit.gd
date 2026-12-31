@@ -7,15 +7,23 @@
 ##   landscape and desktop windows. Pixels stay exactly square, as before.
 ## - **Fractional scale** on phones where a whole number would leave the column too narrow
 ##   (1008 and 720 px wide). Godot's own fractional blit is nearest-neighbour, which makes
-##   some art pixels a device pixel wider than others. Instead, the root viewport is taken
-##   off the screen and drawn by a single full-screen quad with a sharp-bilinear shader:
-##   every art pixel is an equal-sized solid block, and only the one device pixel on a block
-##   edge that straddles two art pixels is blended.
+##   some art pixels a device pixel wider than others. Instead, the root viewport is
+##   detached from the screen and copied to it by a separate window-sized viewport that
+##   draws one full-screen quad with a sharp-bilinear shader: every art pixel is an
+##   equal-sized solid block, and only the one device pixel on a block edge that straddles
+##   two art pixels is blended. This costs extra full-screen fills (the presenter's render
+##   target plus its blit to the screen) compared with Godot's single blit.
 ## In both cases the viewport size is chosen so the picture covers the window to within one
 ## art pixel on each axis, and Godot's own stretch transform still maps input, so touches
 ## land on what is drawn.
 class_name ScreenFit
 extends Node
+
+## Emitted at the end of every re-fit, after the new stretch is applied. Listen to this as
+## well as `size_changed`: two sizes can share a viewport size but not a scale (1080x2400
+## and 720x1600 are both 270x600), and Godot sends no `size_changed` then, yet the
+## safe-area insets in viewport pixels still change.
+signal fitted
 
 const MIN_W := 268  # the 266 px play column plus a 1 px margin each side
 const MIN_H := 480  # the hub needs 480 px of height
@@ -37,7 +45,9 @@ void fragment() {
 	ivec2 size = textureSize(game, 0);
 	vec2 texel = UV * vec2(size);
 	vec2 d = fract(texel) - 0.5;
-	vec2 range = 0.5 - 0.5 / scale;
+	// Below 1x (a window under 270x480) there is no solid centre; clamp so the shader
+	// falls back to plain bilinear instead of an undefined clamp(lo > hi).
+	vec2 range = max(0.5 - 0.5 / scale, vec2(0.0));
 	// Texel-space sample point, pulled to the texel centre except within one device pixel
 	// of an edge. The blend is done by hand because GLES3 does not apply a linear filter
 	// to the root viewport's texture.
@@ -54,6 +64,9 @@ void fragment() {
 
 ## The current fit, as returned by compute().
 var fit := {}
+## Tests only: a made-up safe rectangle in window pixels, used by UIKit.safe_margins()
+## instead of the display's (which is empty on desktop). Ignored while it has no area.
+var safe_area_override := Rect2()
 var _win := Vector2i.ZERO
 var _xf := Transform2D()
 # Sharp presenter (fractional fits only): a bare RenderingServer viewport with no parent,
@@ -125,6 +138,7 @@ func _refit() -> void:
 		_free_presenter()
 	else:
 		_sync_presenter()
+	fitted.emit()
 
 
 func _sync_presenter() -> void:
@@ -143,9 +157,10 @@ func _sync_presenter() -> void:
 		_material.set_shader_parameter("scale", k)
 		_material.set_shader_parameter("game", root.get_texture())
 		rs.viewport_attach_to_screen(_present_vp, Rect2(Vector2.ZERO, Vector2(_win)), DisplayServer.MAIN_WINDOW_ID)
-	# Godot re-attaches the root viewport whenever its stretch changes. Keep it off the
-	# screen so only the sharp copy is shown. This is a cheap flag change on the server.
-	RenderingServer.viewport_attach_to_screen(root.get_viewport_rid(), Rect2())
+	# Godot re-attaches the root viewport whenever its stretch changes. Detach it again so
+	# only the sharp copy reaches the screen. Only INVALID_WINDOW_ID detaches; an empty rect
+	# on the main window would still blit the root at its native size every frame.
+	RenderingServer.viewport_attach_to_screen(root.get_viewport_rid(), Rect2(), DisplayServer.INVALID_WINDOW_ID)
 
 
 func _make_presenter() -> void:
@@ -171,7 +186,7 @@ func _free_presenter() -> void:
 	if not _present_vp.is_valid():
 		return
 	var rs := RenderingServer
-	rs.viewport_attach_to_screen(_present_vp, Rect2())
+	rs.viewport_attach_to_screen(_present_vp, Rect2(), DisplayServer.INVALID_WINDOW_ID)
 	rs.free_rid(_present_item)
 	rs.free_rid(_present_canvas)
 	rs.free_rid(_present_vp)

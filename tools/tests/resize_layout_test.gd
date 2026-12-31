@@ -13,11 +13,13 @@ extends Node
 
 ## Window sizes in device pixels: phone, Pixel Fold inner (letterboxed and full screen),
 ## Pixel Fold cover, Pixel Tablet portrait and landscape, Pixel 9 Pro XL at full and
-## lower resolution, other common phones, and back to the phone.
+## lower resolution, other common phones, a small landscape window (split screen or a
+## desktop window: the scale drops below 1), and back to the phone.
 const SIZES := [
 	Vector2i(1080, 1920), Vector2i(1380, 1840), Vector2i(2208, 1840), Vector2i(1080, 2092),
 	Vector2i(1600, 2560), Vector2i(2560, 1600), Vector2i(1344, 2992), Vector2i(1008, 2244),
-	Vector2i(1080, 2400), Vector2i(720, 1600), Vector2i(1440, 3120), Vector2i(1080, 1920),
+	Vector2i(1080, 2400), Vector2i(720, 1600), Vector2i(1440, 3120), Vector2i(400, 300),
+	Vector2i(1080, 1920),
 ]
 const COLUMN_W := 266
 const PHONE_ASPECT := 1.7
@@ -60,6 +62,7 @@ func _ready() -> void:
 		_place_probes(probes)
 		await get_tree().process_frame
 		_check_taps(probes, sz)
+	await _check_insets_follow_scale(hub)
 	_check_sheet_tap(hub)
 	_finish()
 
@@ -128,6 +131,30 @@ func _check_taps(probes: Array, sz: Vector2i) -> void:
 		check(_probe_hits.has(String(b.name)), "%dx%d: a tap drawn on the %s button did not reach it" % [sz.x, sz.y, b.name])
 
 
+## 1080x2400 and 720x1600 share a 270x600 viewport, so Godot sends no size_changed when
+## switching between them, but the scale (4x to 2.67x) and so the insets change. The hub
+## must re-place itself anyway (Screen's fitted signal). Uses a made-up safe area with a
+## 120 px cutout band, because the real one is empty on desktop.
+func _check_insets_follow_scale(hub: Hub) -> void:
+	var root := get_tree().root
+	var fitter := root.get_node_or_null("Screen")
+	check(fitter != null and "safe_area_override" in fitter, "no Screen.safe_area_override to inject a cutout with")
+	if fitter == null or not "safe_area_override" in fitter:
+		return
+	for step in [[Vector2i(1080, 2400), 30], [Vector2i(720, 1600), 45], [Vector2i(1080, 2400), 30]]:
+		var sz: Vector2i = step[0]
+		fitter.safe_area_override = Rect2(0, 120, sz.x, sz.y - 120)
+		root.size = sz
+		for i in 3:
+			await get_tree().process_frame
+		var want := 4 + int(step[1])  # Hub: 4 px gap below the top inset
+		check(is_equal_approx(hub.column.offset_top, want), "%dx%d with a 120 px cutout: column top at %d, want %d (insets not refreshed after a scale change)" % [sz.x, sz.y, hub.column.offset_top, want])
+	fitter.safe_area_override = Rect2()
+	root.size = Vector2i(1080, 1920)
+	for i in 3:
+		await get_tree().process_frame
+
+
 ## A tap at a real control's drawn position: the first button of the open sheet.
 func _check_sheet_tap(hub: Hub) -> void:
 	var btn: Button = null
@@ -175,6 +202,9 @@ func _check_safe_area_maths() -> void:
 	xf = Transform2D(0, Vector2(3, 3), 0, Vector2(0, 200))
 	ins = sf.safe_insets(Rect2(0, 120, 1380, 1840 - 120), xf, Vector2(460, 480))
 	check(ins == Vector4.ZERO, "a cutout above a letterboxed picture must not inset it: got %s" % ins)
+	# A window under 480 px tall gets a scale below 1 that still fits the whole hub.
+	var small: Dictionary = sf.compute(Vector2i(400, 300))
+	check(not small.integer and small.scale < 1.0 and small.viewport.y >= 480 and small.viewport.x >= 268, "400x300 should fit a >= 268x480 viewport at a scale below 1: got %s" % small)
 
 
 func _finish() -> void:
