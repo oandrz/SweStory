@@ -19,6 +19,7 @@ var settings := {"auto_dismiss_standup": false, "reduce_motion": false, "music":
 
 
 func _ready() -> void:
+	settings.auto_dismiss_standup = bool(Data.b("pacing.standup_auto_dismiss_default", false))  # OIN-27 5a
 	_load_settings()
 
 

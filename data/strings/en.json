@@ -32,6 +32,31 @@
     "once_weekend": "Already done this weekend",
     "evening_only": "Open the Job Board in the evening or weekend"
   },
+  "promo": {
+    "committee_row": "Promotion committee: %d%%",
+    "committee_miss": "Calibration didn't land this time. You're first in line next quarter.",
+    "committee_next": "Next quarter's committee odds: %d%%",
+    "committee_title": "Not this quarter"
+  },
+  "jobs": {
+    "mod_resume": "Resume +%d",
+    "mod_laid_off": "Laid off +%d",
+    "mod_hopper": "Job-hopper %d",
+    "mod_recruiter": "Recruiter +%d",
+    "mod_lower": "Lower level +%d",
+    "mod_none": "No modifiers",
+    "zero_hint": "Raise skills or Clout"
+  },
+  "pacing": {
+    "standup_toast": "Standup: %s",
+    "on_call": "On call",
+    "meetings": "%d meeting",
+    "meetings_plural": "%d meetings",
+    "no_meetings": "No meetings",
+    "eod_ribbon": "Day %d done",
+    "eod_quiet": "Day %d done, a quiet day",
+    "week_header": "Week done"
+  },
   "blocks": ["Morning", "Midday", "Afternoon", "Evening"],
   "weekdays": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
   "skills": {"cod": "Coding", "dbg": "Debugging", "arc": "Architecture", "com": "Communication", "ldr": "Leadership"},

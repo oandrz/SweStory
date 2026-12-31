@@ -64,7 +64,7 @@ func _init_state(player_name: String, avatar: Dictionary, seed_value: int) -> vo
 		"sprint": _empty_sprint(),
 		"quarter_counters": _empty_quarter_counters(),
 		"day_state": _empty_day_state(),
-		"weekend": {"block": 0, "blocks": 2, "consumed_next": 0, "blog_done": false},
+		"weekend": {"block": 0, "blocks": 2, "consumed_next": 0, "blog_done": false, "settled": false},
 		"flags": {},
 		"modifiers": [],
 		"meeting_mods": [],
@@ -398,7 +398,8 @@ func _snapshot() -> Dictionary:
 	var xp := 0.0
 	for s in SKILLS:
 		xp += total_xp(s)
-	return {"energy": energy(), "stress": stress(), "money": money(), "rep": rep(), "clout": clout(), "debt": debt(), "xp": xp}
+	return {"energy": energy(), "stress": stress(), "money": money(), "rep": rep(), "clout": clout(), "debt": debt(), "xp": xp,
+		"levelups": int(st.quarter_counters.skill_levelups) if st.has("quarter_counters") else 0}
 
 
 func _day_start() -> void:
@@ -457,8 +458,31 @@ func _day_start() -> void:
 		return
 	if employed():
 		st.job.days_at_employer = int(st.job.days_at_employer) + 1
-		push_modal({"type": "standup"})
+		push_modal({"type": "standup", "must_show": _standup_must_show(), "badges": standup_badges()})
 	st.stage = "block_start"
+
+
+## OIN-27 5a: the standup sheet still opens on an interview day or the first day of an on-call week.
+func _standup_must_show() -> bool:
+	if on_call() and weekday() == 0:
+		return true
+	for iv in st.job_market.interviews:
+		if int(String(iv.key).get_slice(":", 0)) == int(st.day):
+			return true
+	return false
+
+
+## OIN-27 5a: the toast text shown when the standup is auto-dismissed.
+func standup_badges() -> String:
+	var parts: Array = []
+	if on_call():
+		parts.append(D.s("pacing.on_call"))
+	var mt := meetings_on_day(int(st.day))
+	if mt <= 0:
+		parts.append(D.s("pacing.no_meetings"))
+	else:
+		parts.append(D.s("pacing.meetings" if mt == 1 else "pacing.meetings_plural") % mt)
+	return D.s("pacing.standup_toast") % ", ".join(parts)
 
 
 func _week_start() -> void:
@@ -566,7 +590,8 @@ func _end_of_block_checks() -> void:
 	if stress() >= float(D.b("stress.burnout_at")):
 		_start_burnout()
 	elif stress() >= float(D.b("stress.warning_at")) and employed():
-		events.try_scheduled("EV_WB_BURNOUT_WARNING")
+		if events.try_scheduled("EV_WB_BURNOUT_WARNING"):
+			st.day_state.burnout_warned = true
 
 
 func _day_end() -> void:
@@ -581,7 +606,9 @@ func _day_end() -> void:
 		push_modal({"type": "end_of_day", "day": int(st.day), "label": calendar_label(),
 			"deltas": {"energy": now.energy - snap.energy, "stress": now.stress - snap.stress, "money": now.money - snap.money,
 				"rep": now.rep - snap.rep, "xp": now.xp - snap.xp},
-			"tomorrow_meetings": meetings_on_day(int(st.day) + 1) if weekday() < 4 else 0, "skipped": ds.skipped})
+			"tomorrow_meetings": meetings_on_day(int(st.day) + 1) if weekday() < 4 else 0, "skipped": ds.skipped,
+			"levelups": int(st.quarter_counters.skill_levelups) - int(snap.get("levelups", st.quarter_counters.skill_levelups)),
+			"notable": _eod_notable(snap)})
 	# Rep drift (GDD 3.3).
 	if employed() and rep() > float(D.b("rep.drift_above")):
 		add_rep(float(D.b("rep.drift_per_day")))
@@ -611,6 +638,17 @@ func _day_end() -> void:
 	else:
 		st.day = int(st.day) + 1
 		st.stage = "day_start"
+
+
+## OIN-27 5b: days that still get the full End of Day sheet instead of the ribbon.
+func _eod_notable(snap: Dictionary) -> bool:
+	if weekday() == 4 or quarter_day() == 30:
+		return true
+	if employed() and sprint_day() == 10 and st.sprint.active:
+		return true
+	if st.job_market.offer != null or bool(st.day_state.get("burnout_warned", false)):
+		return true
+	return int(st.quarter_counters.skill_levelups) > int(snap.get("levelups", st.quarter_counters.skill_levelups))
 
 
 func _end_skip() -> void:
@@ -654,11 +692,28 @@ func _weekend_start() -> void:
 	st.weekend.treat_used = false
 	if on_call():
 		_oncall_roll()
-	push_modal({"type": "weekend_intro", "blocks": int(st.weekend.blocks)})
+	# OIN-27 5c: the week summary is settled here and shown as the header of one Weekend screen.
+	var w := _settle_week()
+	push_modal({"type": "weekend", "blocks": int(st.weekend.blocks), "expenses": w.expenses, "oncall_note": w.oncall_note})
 	st.stage = "weekend_action"
 
 
 func _weekend_end() -> void:
+	if not bool(st.weekend.get("settled", false)):
+		# A save from before OIN-27 5c, made mid-weekend: settle the week now.
+		var w := _settle_week()
+		push_modal({"type": "week_summary", "expenses": w.expenses, "oncall_note": w.oncall_note})
+	st.weekend.settled = false
+	if (not employed() and int(st.employment.overdraft_weeks) >= int(D.b("fresh_start.overdraft_weeks"))) \
+			or money() < float(D.b("fresh_start.money_floor")):
+		_fresh_start()
+	st.day = int(st.day) + 1
+	st.stage = "day_start"
+
+
+## Weekly expenses, the on-call week result and the overdraft counter (GDD 2.3, 3.6, 3.9).
+func _settle_week() -> Dictionary:
+	st.weekend.settled = true
 	# Weekly expenses (GDD 2.3 lifestyle creep).
 	var exp := weekly_expenses()
 	add_money(-exp)
@@ -675,12 +730,7 @@ func _weekend_end() -> void:
 		st.employment.overdraft_weeks = int(st.employment.overdraft_weeks) + 1
 	elif not overdrawn():
 		st.employment.overdraft_weeks = 0
-	push_modal({"type": "week_summary", "expenses": exp, "oncall_note": oncall_note})
-	if (not employed() and int(st.employment.overdraft_weeks) >= int(D.b("fresh_start.overdraft_weeks"))) \
-			or money() < float(D.b("fresh_start.money_floor")):
-		_fresh_start()
-	st.day = int(st.day) + 1
-	st.stage = "day_start"
+	return {"expenses": exp, "oncall_note": oncall_note}
 
 
 # =====================================================================================
@@ -1574,7 +1624,7 @@ func _apply_rating(r: Dictionary) -> void:
 	add_clout(float(info.clout))
 	st.job.rating_history.append(r.rating)
 	push_modal({"type": "perf_review", "breakdown": r, "rating_name": info.name, "raise": float(info.raise), "bonus": bonus,
-		"rep": float(info.rep), "checklist": promotion_checklist(), "level": level()})
+		"rep": float(info.rep), "checklist": promotion_checklist(), "committee": promotion_committee_row(), "level": level()})
 
 
 ## Promotion requirements as a checklist [{label, met}] (GDD 3.4 review screen, 3.5).
@@ -1622,11 +1672,44 @@ func _promotion_check() -> bool:
 			if c.key != "quarters":
 				all_but_quarters = false
 	if all_met:
-		_promote()
-		return true
+		var chance := promotion_committee_chance()
+		if chance >= 1.0 or rng.randf() < chance:
+			_promote()
+			return true
+		push_modal({"type": "info", "title": D.s("promo.committee_title"), "portrait": "marisol",
+			"text": "Marisol: '%s'\n%s" % [D.s("promo.committee_miss"), D.s("promo.committee_next") % int(round(promotion_committee_chance(1) * 100))]})
+		return false
 	if all_but_quarters:
 		push_modal({"type": "info", "title": "Almost there", "portrait": "marisol", "text": "Marisol: 'You're close - one more quarter.'"})
 	return false
+
+
+## OIN-27 1c: the promotion committee's odds once every requirement is met.
+## extra_q previews a later quarter. Returns 1.0 (guaranteed) if promotion.chance is absent.
+func promotion_committee_chance(extra_q := 0) -> float:
+	var ch = D.balance.get("promotion", {}).get("chance")
+	if not ch is Dictionary or st.job.is_empty():
+		return 1.0
+	var need_q := maxi(int(D.level_info(level()).min_quarters) + int(employer().get("promo_quarters_mod", 0)), 1)
+	var hist: Array = st.job.rating_history
+	var outstanding := 0
+	for x in hist.slice(maxi(0, hist.size() - 3)):
+		if x == "outstanding":
+			outstanding += 1
+	var extra := maxi(0, int(st.job.quarters_at_level) + extra_q - need_q)
+	var c := float(ch.base.get(str(level()), 1.0)) + float(ch.per_outstanding) * outstanding + float(ch.per_extra_quarter) * extra
+	return clampf(c, 0.0, 1.0)
+
+
+## The committee row for the review checklist: the chance once every other row is met, else -1.
+func promotion_committee_row() -> float:
+	var cl := promotion_checklist()
+	if cl.is_empty():
+		return -1.0
+	for c in cl:
+		if not c.met:
+			return -1.0
+	return promotion_committee_chance()
 
 
 func _promote() -> void:
@@ -1842,9 +1925,32 @@ func interview_base(posting: Dictionary) -> float:
 		score += float(j.resume_ready)
 	if int(st.career.get("laid_off_until", -1)) > quarter_abs():
 		score += float(j.laid_off)
-	if int(st.career.get("job_hopper_until", -1)) > quarter_abs():
+	if _hopper_penalty_applies():
 		score += float(j.job_hopper)
 	return score + float(posting.get("threshold_mod", 0))
+
+
+## OIN-27 2a: the job-hopper interview penalty applies only while employed (by default).
+func _hopper_penalty_applies() -> bool:
+	if int(st.career.get("job_hopper_until", -1)) <= quarter_abs():
+		return false
+	return employed() or bool(D.b("jobs").get("job_hopper_applies_unemployed", true))
+
+
+## OIN-27 2c: the posting's active interview modifiers, for the Job Board card.
+func posting_modifiers(posting: Dictionary) -> Array:
+	var j: Dictionary = D.b("jobs")
+	var out: Array = []
+	if has_flag("resume_ready"):
+		out.append(D.s("jobs.mod_resume") % int(j.resume_ready))
+	if int(st.career.get("laid_off_until", -1)) > quarter_abs():
+		out.append(D.s("jobs.mod_laid_off") % int(j.laid_off))
+	if _hopper_penalty_applies():
+		out.append(D.s("jobs.mod_hopper") % int(j.job_hopper))
+	var tm := int(round(float(posting.get("threshold_mod", 0))))
+	if tm != 0:
+		out.append(D.s("jobs.mod_recruiter" if posting.get("recruiter", false) else "jobs.mod_lower") % tm)
+	return out
 
 
 func interview_threshold(posting: Dictionary) -> float:
@@ -1870,21 +1976,28 @@ func _refresh_postings() -> void:
 		var slots := 0
 		if lplus and lvl < int(D.b("max_level")):
 			slots = 2 if clout() >= float(D.b("jobs.lplus1_clout")) else 1
-		var up_idx: Array = []
-		while up_idx.size() < slots:
-			var i := rng.randi_range(0, 2)
-			if not up_idx.has(i):
-				up_idx.append(i)
-		for i in 3:
-			if ids[i] == cur and not up_idx.has(i):
-				continue
-			postings.append(_make_posting(ids[i], lvl + (1 if up_idx.has(i) else 0)))
+		# OIN-27 3: one posting per other tier; the current employer never appears.
+		var others: Array = ids.filter(func(id): return id != cur)
+		var up: Array = []
+		while up.size() < mini(slots, others.size()):
+			var id: String = others[rng.randi_range(0, others.size() - 1)]
+			if not up.has(id):
+				up.append(id)
+		for id in others:
+			postings.append(_make_posting(id, lvl + (1 if up.has(id) else 0)))
 	else:
 		var lvl := int(st.career.last_level)
 		for id in ids:
 			postings.append(_make_posting(id, lvl))
 		if int(st.employment.unemployed_weeks) >= int(D.b("jobs.unemployed_lower_after_weeks")):
-			postings.append(_make_posting(ids[rng.randi_range(0, 2)], maxi(1, lvl - 1), -float(D.b("jobs.unemployed_lower_threshold"))))
+			var low := _make_posting(ids[rng.randi_range(0, 2)], maxi(1, lvl - 1), -float(D.b("jobs.unemployed_lower_threshold")))
+			# OIN-27 2b: the lower posting's pass chance is never below the floor.
+			var floor_c := float(D.b("jobs").get("lower_posting_min_chance", 0.0))
+			var guard := 0
+			while interview_chance(low) < floor_c and guard < 200:
+				low.threshold_mod = float(low.threshold_mod) + 1.0
+				guard += 1
+			postings.append(low)
 	st.job_market.postings = postings
 
 
@@ -1967,15 +2080,19 @@ func _interview_block() -> void:
 			push_modal({"type": "offer"})
 
 
+## GDD 3.7: no counter-offer from this employer in the last 4 quarters (Q-4 is allowed again, OIN-27 4).
+func can_counter_offer() -> bool:
+	return employed() and rep() >= float(D.b("jobs.counter_rep_min")) and not has_flag("flight_risk") \
+		and int(st.job.get("counter_offer_quarter", -99)) <= quarter_abs() - int(D.b("jobs.counter_quarters"))
+
+
 func _resolve_offer(decision: String) -> void:
 	var offer = st.job_market.offer
 	if offer == null:
 		return
 	match decision:
 		"accept":
-			var can_counter := employed() and rep() >= float(D.b("jobs.counter_rep_min")) and not has_flag("flight_risk") \
-				and (int(st.job.get("counter_offer_quarter", -99)) < quarter_abs() - int(D.b("jobs.counter_quarters")))
-			if can_counter and rng.randf() < float(D.b("jobs.counter_chance")):
+			if can_counter_offer() and rng.randf() < float(D.b("jobs.counter_chance")):
 				st.job.counter_offer_quarter = quarter_abs()
 				events.push_event("EV_JOB_COUNTER_OFFER", true)
 			else:

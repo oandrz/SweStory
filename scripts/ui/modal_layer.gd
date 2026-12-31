@@ -18,6 +18,9 @@ var footer: VBoxContainer  # pinned under the scroll area (primary buttons stay 
 var shown_modal = null  # the Sim modal Dictionary currently drawn
 var sheet := ""  # UI sheet kind, "" when none
 var sheet_data := {}
+var ribbon: Button  # OIN-27 5b: non-blocking End of Day ribbon
+var _ribbon_for = null  # the end_of_day modal the ribbon is showing
+var _expanded_eod = null  # an end_of_day modal the player tapped open into the full sheet
 
 
 func _init(h: Hub) -> void:
@@ -48,6 +51,11 @@ func _ready() -> void:
 	scroll.add_child(body)
 	footer = UIKit.vbox(2)
 	outer.add_child(footer)
+	ribbon = UIKit.button("", Vector2(INNER_W, 24))
+	ribbon.clip_text = true
+	ribbon.visible = false
+	ribbon.pressed.connect(_expand_ribbon)
+	add_child(ribbon)
 	_hide()
 
 
@@ -78,6 +86,34 @@ func _show() -> void:
 	scroll.scroll_vertical = 0
 
 
+## OIN-27 5b: a 24 px ribbon that auto-advances; tap it to open the full End of Day sheet.
+func _show_ribbon(m: Dictionary) -> void:
+	sheet = ""
+	shown_modal = m
+	_ribbon_for = m
+	_clear()
+	_hide()
+	var d := UIKit.delta_line(m.deltas)
+	ribbon.text = (Data.s("pacing.eod_ribbon") % (int(m.day) + 1) + "  " + d) if d != "" else Data.s("pacing.eod_quiet") % (int(m.day) + 1)
+	ribbon.size = Vector2(INNER_W, 24)
+	ribbon.position = Vector2(floorf((get_viewport_rect().size.x - INNER_W) / 2.0), 84 + hub._safe_margins().y)
+	ribbon.visible = true
+	var secs := float(Data.b("pacing.eod_ribbon_seconds", 1.5))
+	get_tree().create_timer(secs).timeout.connect(func():
+		if ribbon.visible and is_same(_ribbon_for, m) and is_same(sim.current_modal(), m):
+			_resolve({}))
+
+
+func _expand_ribbon() -> void:
+	if _ribbon_for == null:
+		return
+	_expanded_eod = _ribbon_for
+	ribbon.visible = false
+	_ribbon_for = null
+	shown_modal = null
+	sync()
+
+
 func _clear() -> void:
 	for box in [header, body, footer]:
 		for c in box.get_children():
@@ -95,6 +131,9 @@ func _on_scrim_input(ev: InputEvent) -> void:
 func sync() -> void:
 	sim = Game.sim
 	var m := sim.current_modal()
+	if ribbon.visible and not is_same(_ribbon_for, m):
+		ribbon.visible = false
+		_ribbon_for = null
 	if m.is_empty():
 		shown_modal = null
 		if sheet == "":
@@ -104,8 +143,14 @@ func sync() -> void:
 		return
 	if shown_modal != null and is_same(shown_modal, m):
 		return
-	if m.type == "standup" and Game.settings.get("auto_dismiss_standup", false):
+	if m.type == "standup" and Game.settings.get("auto_dismiss_standup", false) and not m.get("must_show", false):
+		var badges := String(m.get("badges", ""))
 		sim.resolve_modal({})
+		if badges != "":
+			hub._queue_toast(badges)
+		return
+	if m.type == "end_of_day" and not m.get("notable", true) and not is_same(_expanded_eod, m):
+		_show_ribbon(m)
 		return
 	sheet = ""
 	shown_modal = m
@@ -194,6 +239,7 @@ func _draw_modal(m: Dictionary) -> void:
 		"interview_result": _interview_result(m)
 		"offer": _offer()
 		"away": _away(m)
+		"weekend": _weekend(m)
 		"weekend_intro": _weekend_intro(m)
 		"week_summary": _week_summary(m)
 		"fresh_start": _fresh_start(m)
@@ -368,7 +414,15 @@ func _perf_review(m: Dictionary) -> void:
 		for c in cl:
 			var l := _line(("OK  " if c.met else "--  ") + String(c.label))
 			l.add_theme_color_override("font_color", UIKit.GREEN if c.met else UIKit.CORAL)
+		_committee_row(float(m.get("committee", -1.0)))
 	_continue()
+
+
+## OIN-27 1c: the promotion committee's odds, shown once every other requirement is met.
+func _committee_row(chance: float) -> void:
+	if chance < 0.0:
+		return
+	_line("..  " + Data.s("promo.committee_row") % int(round(chance * 100))).add_theme_color_override("font_color", UIKit.TEAL)
 
 
 func _promotion(m: Dictionary) -> void:
@@ -395,7 +449,16 @@ func _job_board(m: Dictionary) -> void:
 		row.add_child(v)
 		var title := "%s - %s%s" % [emp.name, Data.level_info(int(p.level)).title, " - recruiter" if p.get("recruiter", false) else ""]
 		v.add_child(UIKit.label(title, "LabelLight", INNER_W - 8))
-		v.add_child(UIKit.label("%s - %s   Pass %d%%" % [Data.money(float(p.salary_lo)), Data.money(float(p.salary_hi)), int(round(sim.interview_chance(p) * 100))], "LabelLight"))
+		var chance := sim.interview_chance(p)
+		v.add_child(UIKit.label("%s - %s   Pass %d%%" % [Data.money(float(p.salary_lo)), Data.money(float(p.salary_hi)), int(round(chance * 100))], "LabelLight"))
+		# OIN-27 2c: show why the chance is what it is.
+		var mods: Array = sim.posting_modifiers(p)
+		if chance <= 0.0:
+			mods.append(Data.s("jobs.zero_hint"))
+		if not mods.is_empty():
+			var ml := UIKit.label(", ".join(mods), "LabelLight", INNER_W - 8)
+			ml.add_theme_color_override("font_color", UIKit.CORAL if chance <= 0.0 else UIKit.MUTED)
+			v.add_child(ml)
 		var ap := UIKit.button("Applied" if p.applied else "Apply - uses block", Vector2(INNER_W - 8, 32))
 		ap.disabled = p.applied or String(m.get("context", "")) == "none" and false
 		var pid := int(p.id)
@@ -449,6 +512,23 @@ func _weekend_intro(m: Dictionary) -> void:
 	if sim.on_call():
 		_text("[i:pager] Still on call this weekend.")
 	_continue()
+
+
+## OIN-27 5c: the week summary as a header strip above the weekend.
+func _weekend(m: Dictionary) -> void:
+	var strip := UIKit.panel("PanelSelected")
+	var v := UIKit.vbox(1)
+	strip.add_child(v)
+	v.add_child(UIKit.label(Data.s("pacing.week_header"), "LabelBold"))
+	v.add_child(UIKit.rich("[i:coin] Weekly costs: -%s" % Data.money(float(m.expenses)), INNER_W - 8))
+	if String(m.oncall_note) != "":
+		v.add_child(UIKit.label(m.oncall_note, "", INNER_W - 8))
+	body.add_child(strip)
+	_title("Weekend!", "null")
+	_text("Sat and Sun: %d free block%s. Rest, learn or work on a side project." % [int(m.blocks), "" if int(m.blocks) == 1 else "s"])
+	if sim.on_call():
+		_text("[i:pager] Still on call this weekend.")
+	_continue("Start the weekend")
 
 
 func _week_summary(m: Dictionary) -> void:
@@ -668,6 +748,7 @@ func _profile() -> void:
 		for c in cl:
 			var l := _line(("OK  " if c.met else "--  ") + String(c.label))
 			l.add_theme_color_override("font_color", UIKit.GREEN if c.met else UIKit.CORAL)
+		_committee_row(sim.promotion_committee_row())
 	if sim.level() >= 3:
 		_line("Manager track - coming soon").add_theme_color_override("font_color", UIKit.MUTED)
 	_button("Found a company - coming later", func(): pass, false)
