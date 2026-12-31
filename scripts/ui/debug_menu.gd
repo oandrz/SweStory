@@ -36,6 +36,24 @@ func _ready() -> void:
 	out.add_theme_font_size_override("font_size", 8)
 	v.add_child(out)
 
+	# One button per row: the two-column grids below are wider than the 270 px viewport.
+	# The overlay stays up after Close and is never saved.
+	_section(v, "Performance")
+	var fps_toggle := Button.new()
+	fps_toggle.custom_minimum_size = Vector2(0, 28)
+	fps_toggle.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	fps_toggle.text = _fps_text()
+	fps_toggle.pressed.connect(func():
+		FpsOverlay.toggle(get_tree())
+		fps_toggle.text = _fps_text())
+	v.add_child(fps_toggle)
+	var fps_reset := Button.new()
+	fps_reset.custom_minimum_size = Vector2(0, 28)
+	fps_reset.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	fps_reset.text = "Reset FPS stats"
+	fps_reset.pressed.connect(FpsOverlay.reset)
+	v.add_child(fps_reset)
+
 	_section(v, "Set values")
 	_grid(v, [
 		["E +25", func(): sim.add_energy(25)], ["E -25", func(): sim.add_energy(-25)],
@@ -95,6 +113,10 @@ func _btn(t: String, cb: Callable) -> Button:
 		sim.changed.emit()
 		_refresh())
 	return b
+
+
+func _fps_text() -> String:
+	return "FPS overlay: ON" if FpsOverlay.is_on() else "FPS overlay: off"
 
 
 func _section(v: VBoxContainer, t: String) -> void:

@@ -222,15 +222,7 @@ func _build() -> void:
 
 
 func _safe_margins() -> Vector4:
-	# x/y/z/w = left/top/right/bottom insets in viewport pixels (GDD 6.0 safe area).
-	var win := DisplayServer.window_get_size()
-	var safe := DisplayServer.get_display_safe_area()
-	if win.x <= 0 or safe.size.x <= 0 or OS.has_feature("pc"):
-		return Vector4.ZERO
-	var vp := get_viewport_rect().size
-	var k := vp.y / float(win.y)
-	return Vector4(safe.position.x * k, safe.position.y * k,
-		maxf(0, win.x - safe.end.x) * k, maxf(0, win.y - safe.end.y) * k)
+	return UIKit.safe_margins(get_viewport_rect().size)
 
 
 func _stat_tap(c: Control, stat: String) -> Control:
