@@ -32,5 +32,10 @@ jobs:
       - name: Save-file safety (real autoloads)
         run: godot --headless --path . res://tools/tests/save_safety_test.tscn
 
+      - name: Touch layout tests (debug menu, sheets)
+        run: |
+          godot --headless --path . res://tools/tests/debug_menu_touch_test.tscn
+          godot --headless --path . res://tools/tests/sheet_touch_test.tscn
+
       - name: Bot year, 10 seeds, with save round-trips
         run: godot --headless --script res://tools/run_bot.gd -- --seeds 10 --days 120 --roundtrip

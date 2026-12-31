@@ -28,8 +28,11 @@ func _ready() -> void:
 	sc.add_child(v)
 	var top := HBoxContainer.new()
 	v.add_child(top)
-	top.add_child(_btn("Close", queue_free))
-	top.add_child(_btn("Refresh", _refresh))
+	# _fit_for_touch() clips text with a 0 minimum width, so an HBox child that doesn't
+	# expand shrinks to its padding (OIN-42). Share the row instead.
+	for b in [_btn("Close", queue_free), _btn("Refresh", _refresh)]:
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		top.add_child(b)
 	out = Label.new()
 	out.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	out.custom_minimum_size.x = 250

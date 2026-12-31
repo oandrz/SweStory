@@ -35,6 +35,7 @@ godot --headless --script res://tools/validate_events.gd                # event/
 godot --headless --script res://tools/run_tests.gd                      # save round-trip, all 41 events x every choice, failure states, formulas
 godot --headless --path . res://tools/tests/save_safety_test.tscn       # atomic save, .bak fallback, failed Continue never overwrites
 godot --headless --path . res://tools/tests/debug_menu_touch_test.tscn  # debug menu fits a 270 px phone and scrolls by dragging on buttons
+godot --headless --path . res://tools/tests/sheet_touch_test.tscn       # swipes on sheet and modal buttons reach the scroll container
 godot --headless --script res://tools/run_bot.gd -- --seeds 10 --days 120 --roundtrip   # bot years (balanced|grinder|lazy|random via --style)
 godot --headless --script res://tools/run_bot.gd -- --seeds 100 --days 360 --treats   # bots also buy treats on stressed weekends
 godot --path . -- --autoplay --days 120                                 # one in-game year through the real UI at 10x (debug builds only, never saves)

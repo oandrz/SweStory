@@ -76,6 +76,17 @@ static func button(text: String, min_size := Vector2(0, TOUCH), variation := "")
 	return b
 
 
+## Lets drags that start on buttons under `root` reach their ScrollContainer (OIN-39,
+## OIN-42). Button's default STOP filter swallows the press, so a swipe on a button
+## doesn't scroll the list. A plain tap still presses the button. Only use this inside
+## scrollable content whose ancestors don't handle clicks themselves.
+static func pass_drags(root: Node) -> void:
+	for c in root.get_children():
+		if c is BaseButton:
+			c.mouse_filter = Control.MOUSE_FILTER_PASS
+		pass_drags(c)
+
+
 static func panel(variation := "") -> PanelContainer:
 	var p := PanelContainer.new()
 	p.theme_type_variation = variation
