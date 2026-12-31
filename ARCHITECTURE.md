@@ -34,7 +34,7 @@ res://
     strings/en.json    Player-facing UI strings
   tools/               Headless entry points: run_tests.gd, validate_events.gd, run_bot.gd, art build scripts
     tests/             Scene-based tests that need the real autoloads (save safety, touch, resize)
-    dev/               Dev-only helpers (screenshot.gd, pixel_diff.gd, make_icon.gd)
+    dev/               Dev-only helpers (screenshot.gd, pixel_diff.gd, sharp_capture.gd, make_icon.gd)
   docs/                Reference images and screenshots (.gdignore). Not exported.
 ```
 
