@@ -91,7 +91,7 @@ func _weekend_end() -> void:
 	st.weekend.settled = false
 	if (not sim.employed() and int(st.employment.overdraft_weeks) >= int(D.b("fresh_start.overdraft_weeks"))) \
 			or sim.money() < float(D.b("fresh_start.money_floor")):
-		sim._fresh_start()
+		sim.career_model._fresh_start()
 	st.day = int(st.day) + 1
 	st.stage = "day_start"
 

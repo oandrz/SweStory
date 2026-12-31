@@ -352,7 +352,7 @@ func _sprint_review() -> void:
 	sim.push_modal({"type": "sprint_review", "delivered": float(sp.delivered), "committed": float(sp.committed),
 		"capacity": float(sp.capacity), "ratio": ratio, "rep": rep_delta, "pay": pay, "note": mentor_note})
 	if sp.pip_sprint:
-		sim._pip_review()
+		sim.career_model._pip_review()
 	sp.active = false
 
 
