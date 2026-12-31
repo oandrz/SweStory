@@ -165,13 +165,13 @@ func sync() -> void:
 		return
 	if shown_modal != null and is_same(shown_modal, m):
 		return
-	if m.type == "standup" and Game.settings.get("auto_dismiss_standup", false) and not m.get("must_show", false):
-		var badges := String(m.get("badges", ""))
+	if m.type == "standup" and Game.settings.get("auto_dismiss_standup", false) and not bool(m.must_show):
+		var badges := String(m.badges)
 		sim.resolve_modal({})
 		if badges != "":
 			hub._queue_toast(badges)
 		return
-	if m.type == "end_of_day" and not m.get("notable", true) and not is_same(_expanded_eod, m):
+	if m.type == "end_of_day" and not bool(m.notable) and not is_same(_expanded_eod, m):
 		_show_ribbon(m)
 		return
 	sheet = ""
@@ -436,7 +436,7 @@ func _perf_review(m: Dictionary) -> void:
 		for c in cl:
 			var l := _line(("OK  " if c.met else "--  ") + String(c.label))
 			l.add_theme_color_override("font_color", UIKit.GREEN if c.met else UIKit.CORAL)
-		_committee_row(float(m.get("committee", -1.0)))
+		_committee_row(float(m.committee))
 	_continue()
 
 

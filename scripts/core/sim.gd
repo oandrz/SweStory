@@ -13,7 +13,7 @@ signal changed
 signal toast(text: String)
 signal autosave_requested
 
-const SAVE_VERSION := 1
+const SAVE_VERSION := 2  # ARCHITECTURE.md §7: any change to the shape of st bumps this and adds a _migrate step
 const SKILLS := ["cod", "dbg", "arc", "com", "ldr"]
 const BLOCK_NAMES := ["morning", "midday", "afternoon", "evening"]
 const RATING_ORDER := ["ni", "meets", "exceeds", "outstanding"]
@@ -96,7 +96,7 @@ func _empty_day_state() -> Dictionary:
 	return {"coffees_today": 0, "overtime_last_night": false, "overtime_tonight": false, "overtime_streak": 0,
 		"hangout_this_week": false, "block_used": false, "skip_rest": false, "skipped": false, "block_kind": "work",
 		"forced_evening": null, "next_morning_delta": 0, "next_morning_set": -1, "meeting_also_code": 0.0,
-		"meeting_also_code_until": -1, "last_action": ""}
+		"meeting_also_code_until": -1, "last_action": "", "burnout_warned": false}
 
 
 func to_save() -> Dictionary:
@@ -113,17 +113,89 @@ func _autosave() -> void:
 
 
 func load_save(d: Dictionary) -> bool:
-	if int(d.get("version", 0)) != SAVE_VERSION:
+	var ver := Sim.save_version_of(d)
+	# No version, a garbage version or one newer than this build: refuse, and touch no state.
+	if ver < 1 or ver > SAVE_VERSION:
 		return false
 	# Reject truncated or hand-edited saves before touching any state.
 	for k in ["seed", "rng_state", "day", "stats", "skills", "job", "employment"]:
 		if not d.has(k):
 			return false
-	st = Sim.normalize(d.duplicate(true))
+	var m := Sim.migrate(d.duplicate(true))
+	if m.is_empty():
+		return false
+	st = Sim.normalize(m)
 	rng.seed = int(String(st.seed))
 	rng.state = int(String(st.rng_state))
 	changed.emit()
 	return true
+
+
+## The save's version as an int, or -1 if it is missing or not a whole number.
+static func save_version_of(d: Dictionary) -> int:
+	var v = d.get("version")
+	if not (v is int or v is float):
+		return -1
+	if not is_finite(float(v)) or float(v) != floorf(float(v)):
+		return -1
+	return int(v)
+
+
+## Bring a save of any version <= SAVE_VERSION up to SAVE_VERSION, one step at a time
+## (ARCHITECTURE.md §7). Returns {} if a step can't handle the data.
+static func migrate(d: Dictionary) -> Dictionary:
+	var ver := Sim.save_version_of(d)
+	while ver < SAVE_VERSION:
+		match ver:
+			1: d = Sim._migrate_1_to_2(d)
+			_: return {}
+		if d.is_empty():
+			return {}
+		ver += 1
+		d.version = ver
+	return d
+
+
+## v1 -> v2: OIN-27 (PR #7, v0.1.2) changed the save shape without a bump, so v1 files exist
+## both with and without these keys. Fill in what a pre-OIN-27 file lacks; later code reads
+## them directly.
+static func _migrate_1_to_2(d: Dictionary) -> Dictionary:
+	for k in ["weekend", "day_state", "quarter_counters"]:
+		if not d.get(k) is Dictionary:
+			return {}
+	if not d.get("modals", []) is Array:
+		return {}
+	# OIN-27 5c: the week is settled at weekend start. false sends a pre-OIN-27 mid-weekend
+	# save through the settle-at-weekend-end path in _weekend_end().
+	if not d.weekend.has("settled"):
+		d.weekend.settled = false
+	# OIN-27 5b: set when today's burnout warning fired. Was written only when it did.
+	if not d.day_state.has("burnout_warned"):
+		d.day_state.burnout_warned = false
+	# OIN-27 5b: skill level-ups counted since the morning. No level-ups yet for an old snapshot.
+	var snap = d.day_state.get("snapshot")
+	if snap is Dictionary and not snap.has("levelups"):
+		snap.levelups = d.quarter_counters.get("skill_levelups", 0)
+	# OIN-27 5a/5b/1c: fields added to queued modals. Old modals keep their old behavior: the
+	# standup always opens, the End of Day sheet always shows in full, no committee row.
+	for m in d.get("modals", []):
+		if not m is Dictionary:
+			continue
+		match String(m.get("type", "")):
+			"standup":
+				if not m.has("must_show"):
+					m.must_show = true
+				if not m.has("badges"):
+					m.badges = ""
+			"end_of_day":
+				if not m.has("levelups"):
+					m.levelups = 0
+				if not m.has("notable"):
+					m.notable = true
+			"perf_review":
+				if not m.has("committee"):
+					m.committee = -1.0
+	return d
 
 
 ## JSON turns every number into a float. Turn integral floats back into ints so that
@@ -607,7 +679,7 @@ func _day_end() -> void:
 			"deltas": {"energy": now.energy - snap.energy, "stress": now.stress - snap.stress, "money": now.money - snap.money,
 				"rep": now.rep - snap.rep, "xp": now.xp - snap.xp},
 			"tomorrow_meetings": meetings_on_day(int(st.day) + 1) if weekday() < 4 else 0, "skipped": ds.skipped,
-			"levelups": int(st.quarter_counters.skill_levelups) - int(snap.get("levelups", st.quarter_counters.skill_levelups)),
+			"levelups": int(st.quarter_counters.skill_levelups) - int(snap.levelups),
 			"notable": _eod_notable(snap)})
 	# Rep drift (GDD 3.3).
 	if employed() and rep() > float(D.b("rep.drift_above")):
@@ -646,9 +718,9 @@ func _eod_notable(snap: Dictionary) -> bool:
 		return true
 	if employed() and sprint_day() == 10 and st.sprint.active:
 		return true
-	if st.job_market.offer != null or bool(st.day_state.get("burnout_warned", false)):
+	if st.job_market.offer != null or bool(st.day_state.burnout_warned):
 		return true
-	return int(st.quarter_counters.skill_levelups) > int(snap.get("levelups", st.quarter_counters.skill_levelups))
+	return int(st.quarter_counters.skill_levelups) > int(snap.levelups)
 
 
 func _end_skip() -> void:
@@ -699,8 +771,8 @@ func _weekend_start() -> void:
 
 
 func _weekend_end() -> void:
-	if not bool(st.weekend.get("settled", false)):
-		# A save from before OIN-27 5c, made mid-weekend: settle the week now.
+	if not bool(st.weekend.settled):
+		# A pre-OIN-27 save made mid-weekend (migrated by _migrate_1_to_2): settle the week now.
 		var w := _settle_week()
 		push_modal({"type": "week_summary", "expenses": w.expenses, "oncall_note": w.oncall_note})
 	st.weekend.settled = false
