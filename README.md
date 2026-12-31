@@ -14,7 +14,7 @@ A cozy pixel-art management sim about a software engineer's career, built in **G
 - **Desk Shop**, books, courses and treats (GDD 5.2).
 - **Save/load**: a single JSON slot including the RNG state. Autosaves every day and after reviews. Writes are atomic, and the previous save is kept as `save.json.bak` for recovery.
 - **Office Hub UI** (GDD 6): office scene built from the starter art pack, stat strip, task card, contextual action tray with Auto and More, event cards and review screens.
-- **Debug menu** for dev builds (GDD 7.1): triple-tap the calendar.
+- **Debug menu** for dev builds (GDD 7.1): triple-tap the calendar. Its *Performance* section has the FPS overlay (see [Measuring frame rate](#measuring-frame-rate-on-a-device)).
 
 Conventions for gameplay code (folder layout, autoloads, signals, content and save formats, style) are in [ARCHITECTURE.md](ARCHITECTURE.md).
 
@@ -126,6 +126,10 @@ The macOS build is ad-hoc signed and not notarized. On first launch, right-click
    godot --headless --export-debug "Android" build/android/SWEStory-debug.apk
    adb install -r build/android/SWEStory-debug.apk
    ```
+   Release assets are named with the version, e.g. `SWEStory-0.1.3-debug.apk`. If `godot --headless` reports *A valid Java SDK path is required*, the Java SDK path in Editor Settings is empty. Set it to a JDK 17 home:
+   ```sh
+   /usr/libexec/java_home -v 17
+   ```
 3. For a store release, create a private release keystore and enter it only in your local export settings, or set it through the `GODOT_ANDROID_KEYSTORE_RELEASE_PATH`, `_USER` and `_PASSWORD` environment variables. Never commit it.
 
 The package is `com.swestory.prototype`, min SDK 24, arm64-v8a + armeabi-v7a, portrait.
@@ -145,6 +149,21 @@ iOS builds have to be signed with an Apple Developer Program membership, which o
 6. Press *Run* to install on the device. For TestFlight, use *Product → Archive* and then *Distribute App → App Store Connect*.
 
 Portrait orientation is set in both the preset and the project settings.
+
+### Measuring frame rate on a device
+GDD 7.3 item 7 asks for 60 fps on a real Android phone. Debug builds have an on-device overlay:
+triple-tap the calendar → *Performance* → **FPS overlay: off/ON**, then *Close*. The overlay stays up while you play and goes away when the app restarts. It is never saved, and release exports have no debug menu, so they can't show it.
+
+| Line | Meaning |
+|---|---|
+| `FPS 60   low 58 (5s)` | Godot's current frames per second, and the lowest frame count in any whole second of the last 5 s |
+| `worst 18.2 ms (5s)` | the longest single frame in the last 5 s (16.7 ms = 60 fps, 8.3 ms = 120 fps) |
+| `>20 ms: 3 of 1234 frames` | frames slower than 20 ms (below 50 fps) out of all frames since the overlay was turned on or *Reset FPS stats* was pressed |
+| `display 120 Hz  vsync on  max_fps 0 (no cap)` | the refresh rate Android is currently giving the app, the V-Sync mode, and `Engine.max_fps` (0 = no cap) |
+
+Frame times are measured with the wall clock between frames, not Godot's smoothed `_process` delta, so hitches aren't hidden.
+
+**What the build targets:** the project leaves the rendering defaults alone. V-Sync is on, `max_fps` is 0 (uncapped) and no preferred frame rate is requested from Android. Godot presents one frame per display refresh at whatever rate Android picks for the app. On a 120 Hz phone like the Pixel 9 Pro XL, that's 60 or 120 Hz depending on the system's *Smooth Display* setting and its own frame-rate policy. The overlay's `display` line shows which one you got, and `FPS` should match it. On the emulator's 160 Hz-capable Fold cover screen, Android gave the app 53 Hz (160/3), and the build held 53 fps.
 
 ## Known gaps (tracked for follow-up)
 - **Art still pending from the art list (GDD 7.1):**
