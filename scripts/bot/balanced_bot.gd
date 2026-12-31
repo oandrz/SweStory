@@ -1,6 +1,7 @@
 ## Auto-play bot (GDD 5.3 player profiles, 7.1 debug auto-play, 7.3 acceptance runs).
 ## Styles: "balanced" (2 work + 1 support, Walk if S >= 55, Rest + Study weekends),
-## "grinder" (overtime nightly, never walks), "lazy" (1 work block a day), "random".
+## "grinder" (overtime nightly, never walks), "lazy" (1 work block a day), "random",
+## "steady" (OIN-25: 3 work blocks a day, Walk only if S >= 75, shops like balanced).
 ## buy_treats (off by default, run_bot --treats): non-grinder styles spend weekend
 ## blocks on the strongest affordable treat when stress is high (OIN-32 part C).
 class_name BalancedBot
@@ -169,7 +170,7 @@ func choose_action(acts: Array) -> Dictionary:
 				for a in acts:
 					if a.enabled:
 						ids[a.id] = a
-			if style != "grinder" and sim.stress() >= 55 and ids.has("walk"):
+			if style != "grinder" and sim.stress() >= (75 if style == "steady" else 55) and ids.has("walk"):
 				return {"id": "walk"}
 			if sim.energy() < 25 and ids.has("coffee") and int(sim.st.day_state.coffees_today) < 2:
 				return {"id": "coffee"}
@@ -178,7 +179,7 @@ func choose_action(acts: Array) -> Dictionary:
 				if id in ["code", "fix_bug", "refactor", "design_doc"] and ids.has(id):
 					work_id = id
 					break
-			var max_work := 2 if style == "balanced" else (3 if style == "grinder" else 1)
+			var max_work := 2 if style == "balanced" else (3 if style in ["grinder", "steady"] else 1)
 			if work_id != "" and work_today < max_work:
 				return {"id": work_id, "kind": "work"}
 			var support := ["review", "help", "learn"]
@@ -229,7 +230,7 @@ func _pick_treat() -> String:
 
 
 func _shop() -> void:
-	if style != "balanced" or not sim.employed():
+	if not style in ["balanced", "steady"] or not sim.employed():
 		return
 	if sim.money() > 4000:
 		for it in sim.D.shop.desk_items:

@@ -37,7 +37,8 @@ godot --headless --path . res://tools/tests/save_safety_test.tscn       # atomic
 godot --headless --path . res://tools/tests/debug_menu_touch_test.tscn  # debug menu fits a 270 px phone and scrolls by dragging on buttons
 godot --headless --path . res://tools/tests/sheet_touch_test.tscn       # swipes on sheet and modal buttons reach the scroll container
 godot --headless --path . res://tools/tests/resize_layout_test.tscn     # column and open sheet stay centred through rotation / fold / unfold resizes
-godot --headless --script res://tools/run_bot.gd -- --seeds 10 --days 120 --roundtrip   # bot years (balanced|grinder|lazy|random via --style)
+godot --headless --script res://tools/run_bot.gd -- --seeds 10 --days 120 --roundtrip   # bot years (balanced|grinder|lazy|random|steady via --style)
+godot --headless --script res://tools/dev/balance_diag.gd -- --seeds 100 --days 360 --style balanced   # balance diag: promotion reach, ratings
 godot --headless --script res://tools/run_bot.gd -- --seeds 100 --days 360 --treats   # bots also buy treats on stressed weekends
 godot --path . -- --autoplay --days 120                                 # one in-game year through the real UI at 10x (debug builds only, never saves)
 godot --path . --resolution 270x480 -- --shots /tmp/shots               # screenshots of key screens
