@@ -36,6 +36,7 @@ godot --headless --script res://tools/run_tests.gd                      # save r
 godot --headless --path . res://tools/tests/save_safety_test.tscn       # atomic save, .bak fallback, failed Continue never overwrites
 godot --headless --path . res://tools/tests/debug_menu_touch_test.tscn  # debug menu fits a 270 px phone and scrolls by dragging on buttons
 godot --headless --script res://tools/run_bot.gd -- --seeds 10 --days 120 --roundtrip   # bot years (balanced|grinder|lazy|random via --style)
+godot --headless --script res://tools/run_bot.gd -- --seeds 100 --days 360 --treats   # bots also buy treats on stressed weekends
 godot --path . -- --autoplay --days 120                                 # one in-game year through the real UI at 10x (debug builds only, never saves)
 godot --path . --resolution 270x480 -- --shots /tmp/shots               # screenshots of key screens
 ```
@@ -127,7 +128,7 @@ The macOS build is ad-hoc signed and not notarized. On first launch, right-click
    godot --headless --export-debug "Android" build/android/SWEStory-debug.apk
    adb install -r build/android/SWEStory-debug.apk
    ```
-   Release assets are named with the version, e.g. `SWEStory-0.1.3-debug.apk`. If `godot --headless` reports *A valid Java SDK path is required*, the Java SDK path in Editor Settings is empty. Set it to a JDK 17 home:
+   Release assets are named with the version, e.g. `SWEStory-0.1.4-debug.apk`. If `godot --headless` reports *A valid Java SDK path is required*, the Java SDK path in Editor Settings is empty. Set it to a JDK 17 home:
    ```sh
    /usr/libexec/java_home -v 17
    ```
@@ -176,7 +177,7 @@ Frame times are measured with the wall clock between frames, not Godot's smoothe
 - **Font:** Desk 9 has no `( ) & " # < > =` or brackets, so text avoids them. For example "Lunch & Learn" is written "Lunch and Learn".
 - **Not in the prototype by design:** audio, the business path, the manager track, the Style Shop and ads (GDD 7.2).
 - **Interpretation to confirm with the Game Designer:** while unemployed, only events tagged `home` roll (currently the recruiter), because the rest happen at the office.
-- **Balance:** bot runs reach L2 / L3 / L4 at a median of Q2 / Q5 / Q9, within the GDD 5.3 targets. Ratings skew higher than the designer's no-events re-sim (more Outstanding ratings), because events add Rep and perf bonus. That's for the QA re-sim (GDD Appendix A).
+- **Balance (OIN-32 patch, v0.1.4):** 100 balanced bot years (360 days) reach L2 / L3 / L4 in 100 / 96 / 64 runs, at a median of Q2 / Q6.3 / Q10.3, with 0 burnouts. The random tapper reaches L4 in 9 runs. The burnout-warning threshold is `stress.warning_at` in `balance.json`. The validator fails if `EV_WB_BURNOUT_WARNING.conditions.stress_gte` doesn't match it, so change both together.
 
 ## Licenses
 See [LICENSES.md](LICENSES.md).

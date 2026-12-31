@@ -1,6 +1,8 @@
 ## Auto-play bot (GDD 5.3 player profiles, 7.1 debug auto-play, 7.3 acceptance runs).
 ## Styles: "balanced" (2 work + 1 support, Walk if S >= 55, Rest + Study weekends),
 ## "grinder" (overtime nightly, never walks), "lazy" (1 work block a day), "random".
+## buy_treats (off by default, run_bot --treats): non-grinder styles spend weekend
+## blocks on the strongest affordable treat when stress is high (OIN-32 part C).
 class_name BalancedBot
 extends RefCounted
 
@@ -12,6 +14,9 @@ var support_today := 0
 var last_day := -1
 var apply_jobs := true
 var searched_day := -1
+var buy_treats := false
+const TREAT_STRESS_AT := 50.0
+const TREAT_CASH_CUSHION := 3000.0
 
 
 func _init(s: Sim, bot_style := "balanced", seed_value := 1) -> void:
@@ -198,12 +203,29 @@ func choose_action(acts: Array) -> Dictionary:
 		"weekend_action":
 			if style == "grinder":
 				return {"id": "study", "params": {"skill": learn_skill()}}
+			if buy_treats and ids.has("treat") and sim.stress() >= TREAT_STRESS_AT:
+				var tid := _pick_treat()
+				if tid != "":
+					return {"id": "treat", "params": {"treat": tid}}
 			if int(sim.st.weekend.block) == 0 and ids.has("rest"):
 				return {"id": "rest"}
 			if ids.has("study"):
 				return {"id": "study", "params": {"skill": learn_skill(), "course": true}}
 			return {"id": ids.keys()[0]}
 	return {"id": ids.keys()[0]}
+
+
+## Strongest stress relief among available treats that keeps a cash cushion.
+func _pick_treat() -> String:
+	var best := ""
+	var best_stress := 0.0
+	for t in sim.available_treats():
+		if sim.money() - float(t.price) < TREAT_CASH_CUSHION:
+			continue
+		if float(t.stress) < best_stress:
+			best_stress = float(t.stress)
+			best = t.id
+	return best
 
 
 func _shop() -> void:

@@ -15,7 +15,7 @@
     "job_search": {"label": "Job Board", "tip": "Browse postings and apply"},
     "side_project": {"label": "Side Proj", "tip": "Coding XP. Every 3 blocks gives Clout +1"},
     "rest": {"label": "Rest", "tip": "Stress down"},
-    "go_home": {"label": "Go Home", "tip": "Stress -5 overnight"},
+    "go_home": {"label": "Go Home", "tip": "Stress -4 overnight"},
     "overtime": {"label": "Overtime", "tip": "Code tonight. Tired tomorrow morning"},
     "study": {"label": "Study", "tip": "Study one skill"},
     "hang_out": {"label": "Hang Out", "tip": "Stress -12, costs money. Once a week"},

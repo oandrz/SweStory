@@ -16,7 +16,7 @@
    },
    "scheduled": true,
    "conditions": {
-    "stress_gte": 75
+    "stress_gte": 62
    },
    "choices": [
     {

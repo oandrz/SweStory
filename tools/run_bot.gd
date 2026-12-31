@@ -1,5 +1,5 @@
 ## Headless bot runs (GDD 7.3 acceptance 1, 2, 4, 6).
-##   godot --headless --script res://tools/run_bot.gd -- [--seeds 20] [--days 120] [--style balanced] [--roundtrip]
+##   godot --headless --script res://tools/run_bot.gd -- [--seeds 20] [--days 120] [--style balanced] [--treats] [--roundtrip]
 ## Prints one line per seed and a summary. Exit code 1 on a stuck game or save mismatch.
 extends SceneTree
 
@@ -14,6 +14,7 @@ func _init() -> void:
 	var days := _arg(args, "--days", 120)
 	var style := _sarg(args, "--style", "balanced")
 	var roundtrip := args.has("--roundtrip")
+	var treats := args.has("--treats")
 	var verbose := args.has("--verbose")
 	data = DataScript.new()
 	if not data.load_errors.is_empty():
@@ -34,6 +35,7 @@ func _init() -> void:
 		var sim := Sim.new(data)
 		sim.new_game("Bot", {"skin": 0, "hair": 0, "shirt": 0}, seed_value)
 		var bot := BalancedBot.new(sim, style, seed_value)
+		bot.buy_treats = treats
 		var promo_day := {}
 		var modal_types := {}
 		var burn := 0
@@ -92,7 +94,7 @@ func _init() -> void:
 		if verbose:
 			print("   modals: ", modal_types)
 	print("---")
-	print("style=%s seeds=%d days=%d" % [style, seeds, days])
+	print("style=%s treats=%s seeds=%d days=%d" % [style, treats, seeds, days])
 	for l in [2, 3, 4]:
 		var arr: Array = promo_q[l]
 		arr.sort()
