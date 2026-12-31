@@ -1,210 +1,150 @@
 # SWEStory architecture and conventions
 
-Owner: Software Architect (OIN-18). Status: **v1**, written before the career prototype (OIN-3) lands. It describes what is in `main` today and sets the rules for new gameplay code. Where this doc and the code disagree, raise it on the PR. Fix the code or update this doc, but don't leave the two out of step.
+Owner: Software Architect (OIN-18). Status: **v2** (2026-12-31). It describes the career prototype as built on `main` (v0.1.4, PRs #6–#11) and sets the rules for changing it. v1 was written before any gameplay code existed and proposed a layout (`core/`, `systems/`, an `Events` bus, `Content`/`Save` autoloads) that the prototype didn't adopt. v2 follows the code instead of asking for a rewrite. Where this doc and the code disagree, raise it on the PR. Fix the code or update this doc, but don't leave the two out of step.
 
-Target: Godot **4.7.x**, GDScript only, Mobile renderer, portrait 270×480 viewport with integer scaling, low-end Android and iOS phones. The art and display rules in `README.md` (pixel snapping, Nearest filter, `centered=false` sprites) still apply. This doc doesn't repeat them.
+Target: Godot **4.7.x**, GDScript only, **GL Compatibility** renderer (desktop and mobile), portrait 270×480 viewport (`expand` + `integer`), low-end Android and iOS phones. The art and display rules in `README.md` (pixel snapping, Nearest filter, `centered=false` sprites, wide-screen resize rule) still apply. This doc doesn't repeat them.
 
 ---
 
 ## 1. Principles
 
-1. **Simulation is separate from presentation.** Game rules (time, stats, work, events, levels) run in plain scripts that don't touch nodes, so they can be tested headless. Scenes only show state and forward input.
-2. **Content is data.** Events, job levels and balance numbers live in `data/*.json`. Adding an event must never require a code change.
-3. **One owner per piece of state.** Each stat, flag or counter is written by one system. Everything else reads it or listens to a signal.
-4. **Small files, clear owners.** Each feature has its own folder, so two engineers rarely edit the same file (see §10).
-5. **Cheap on phones.** No per-frame polling for UI, no allocations in `_process`, no work while the game is paused or in the background.
+1. **Simulation is separate from presentation.** All game rules live in `Sim` and `EventEngine` (`scripts/core/`), which are `RefCounted`, touch no nodes and do no file IO. The UI only shows `Sim` state and forwards taps. That is why the bot (`tools/run_bot.gd`) and the test suite can run a whole game year headless.
+2. **Content is data.** Events, levels, tasks, employers, the shop, strings and every tunable number live in `data/*.json`. Adding an event must never require a code change. Adding a new *kind* of condition or effect does (§6.2).
+3. **One owner per piece of state.** The whole game state is `Sim.st`. Only `Sim` and `EventEngine` write to it. UI code reads it and calls `Sim` methods.
+4. **Deterministic.** All randomness goes through `Sim.rng`, which is seeded and saved. A seed plus a list of choices replays exactly, before or after a save/load (the bot's `--roundtrip` checks this).
+5. **Cheap on phones.** No per-frame game logic. The UI redraws when the simulation changes, not every frame (§9).
 
 ## 2. Folder layout
 
-Folders marked `*` exist today. The others are created when they're first needed. Don't create empty folders ahead of time.
-
 ```
 res://
-  * art/               Art pack (source PNGs, fonts, manifest). Owned by the Pixel Art Director.
-    * resources/       GENERATED TileSet + SpriteFrames (tools/build_art_resources.gd). Don't hand-edit.
-    * tools/           Python art generators (.gdignore).
-  * ui/
-    * theme/           GENERATED swestory_theme.tres. Don't hand-edit.
-    hud/               Always-on HUD: hud.tscn/.gd and its widgets
-    screens/           Full-screen or modal UI, one folder each: screens/event_dialog/, screens/career/, …
-    widgets/           Reusable controls (stat_bar.tscn, money_label.tscn, …)
-  * scenes/
-    * smoke/           GENERATED art smoke scene. Not gameplay, never the shipping main scene.
-    main/              main.tscn: the root scene. It composes world + HUD + screen stack.
-    office/            Office world: office.tscn, desk stations, workers, props
-  core/                Autoload scripts (§4) and shared non-node classes
-  systems/             Pure simulation: time, stats, work, events, career. RefCounted or Resource, no nodes.
+  art/                 Art pack (source PNGs, fonts, manifest). Owned by the Pixel Art Director.
+    resources/         GENERATED TileSet + SpriteFrames (tools/build_art_resources.gd). Don't hand-edit.
+    tools/             Python art generators (.gdignore).
+  ui/theme/            GENERATED swestory_theme.tres. Don't hand-edit.
+  scenes/
+    main.tscn          The game's root scene: one Control with scripts/ui/main.gd.
+    smoke/             GENERATED art smoke scene. Not gameplay.
+  scripts/
+    core/              Autoloads (data.gd, game.gd) and the pure simulation (sim.gd, event_engine.gd)
+    ui/                Everything on screen, built in code (main, hub, modal_layer, office_view, ui_kit, debug/dev)
+    bot/               Auto-play bot used by tools/run_bot.gd and --autoplay
   data/                Content JSON (§6). Hand-edited by designers and engineers.
-    events/            One file per event family, e.g. events/office_social.json
-  tests/               Headless test runner and test_*.gd files (§9)
-  * tools/             Build scripts (art resources, smoke scene) and content tools (validate_content.gd)
-    * dev/             Dev-only helpers (screenshot.gd, pixel_diff.gd)
-  * docs/              Reference images and screenshots (.gdignore)
+    events/            One file per event family (bugs.json, meetings.json, …)
+    strings/en.json    Player-facing UI strings
+  tools/               Headless entry points: run_tests.gd, validate_events.gd, run_bot.gd, art build scripts
+    tests/             Scene-based tests that need the real autoloads (save safety, touch, resize)
+    dev/               Dev-only helpers (screenshot.gd, pixel_diff.gd, make_icon.gd)
+  docs/                Reference images and screenshots (.gdignore). Not exported.
 ```
 
-When OIN-3 has a real gameplay scene, `run/main_scene` should change from `scenes/smoke/mock_office.tscn` to `scenes/main/main.tscn`.
+New top-level folders need a line here. Scratch output such as balance patches and bot dumps doesn't belong in `docs/`. Attach it to the task instead.
 
 ## 3. Scene and script structure
 
-- **One scene, one script, same name, same folder:** `ui/hud/hud.tscn` + `ui/hud/hud.gd`. The script is attached to the scene's root node.
-- **Scene tree of `main.tscn`:**
-  ```
-  Main (Node)                 main.gd: boot order, owns nothing else
-    World (Node2D)            office.tscn instance (y-sorted objects as in the smoke scene)
-    UI (CanvasLayer)
-      HUD                     ui/hud/hud.tscn
-      Screens (Control)       screen stack: event dialog, career, settings
-  ```
-- **Calls down, signals up.** A parent may call methods on its children. A child never reaches up with `get_parent()` or `../` paths. It emits a signal, and the parent (or the bus, §5) handles it.
-- **No hard-coded node paths across scenes.** Use `%UniqueName` inside a scene and `@export` node references between scenes.
-- **Systems don't know about nodes.** A file in `systems/` must not `extends Node`, use `get_tree()`, `load()` a scene, or reference `ui/`. If a system needs a time source or randomness, pass one in (see `Clock` and `Rng` in §4).
-- **Generated files** (`art/resources/`, `ui/theme/`, `scenes/smoke/`) are changed only through their build scripts. A PR that edits them by hand will get "request changes".
-- Prefer composing small scenes (a `desk_station.tscn` instanced N times) over one big hand-built scene. Small scenes also merge much more cleanly in git.
+- **UI is built in code.** `scenes/main.tscn` is the only gameplay scene. `main.gd` builds the title, the avatar creator and the `Hub`. `Hub` builds the top bar, the stat strip, the `OfficeView`, the task card and the action tray, and owns a `ModalLayer`. Building UI in code is the project's convention: it diffs cleanly and has no editor-only wiring. Keep each screen or sheet in its own `class_name` script under `scripts/ui/`, and use `UIKit` helpers for labels, buttons and panels.
+- **How the UI drives the simulation.** There are two entry points:
+  - `sim.current_modal()` / `sim.resolve_modal(answer)`: one modal at a time (event cards, planning, reviews, the job board).
+  - `sim.available_actions()` / `sim.act(id, params)`: the action tray.
+
+  After either call, `Sim` runs `advance()` until it needs player input again, then emits `changed`. The UI never sets fields in `sim.st`.
+- **Calls down, signals up.** A parent may call methods on its children. A child never reaches up through `get_parent()`. Explicit back-references passed at construction (`ModalLayer.hub`) are allowed. Keep them to one level.
+- **The core never knows about the UI.** Files in `scripts/core/` (other than the two autoloads) must not `extends Node`, use `get_tree()`, `load()` a scene, or reference anything in `scripts/ui/`.
+- **Generated files** (`art/resources/`, `ui/theme/`, `scenes/smoke/`) are changed only through their build scripts.
+- Anything placed with explicit coordinates re-places itself on `get_viewport().size_changed` (rotation, fold and unfold, OIN-37). Prefer anchors and containers for new UI.
 
 ## 4. Autoloads
 
-Keep autoloads **few and thin**: they hold shared state and services. Game rules belong in `systems/`. Proposed set (scripts in `core/`, registered in `project.godot` in this order):
-
 | Autoload | Script | Responsibility |
 |---|---|---|
-| `Events` | `core/events_bus.gd` | Signal bus only (§5). No state, no methods besides signals. |
-| `Content` | `core/content.gd` | Loads and validates `data/*.json` once at startup, then exposes read-only lookups (`Content.event(id)`, `Content.level(id)`, `Content.balance`). |
-| `Game` | `core/game.gd` | Owns the one `GameState` instance (`systems/game_state.gd`) and the `systems/*` objects. Runs the clock tick. The only place the simulation is mutated from UI input. |
-| `Save` | `core/save_service.gd` | Serialises `GameState` to and from `user://` (§7). Autosaves on `Events.day_ended` and on `NOTIFICATION_APPLICATION_PAUSED` / `WM_CLOSE_REQUEST`. |
+| `Data` | `scripts/core/data.gd` | Loads every file under `res://data/` at startup. `Data.b("dotted.path")` reads balance, `Data.s("dotted.path")` reads strings, `Data.money()` formats money. Read-only after load. `load_errors` collects problems. |
+| `Game` | `scripts/core/game.gd` | Owns the running `Sim`, the save file (§7) and the player settings (`user://settings.json`). Re-emits `Sim` signals for the UI. Saves on `NOTIFICATION_APPLICATION_PAUSED` and `WM_CLOSE_REQUEST`. |
 
 Rules:
-- Don't add a new autoload without a note on the PR saying why a scene-owned node won't do.
-- Autoloads don't reference each other in `_init`. Startup order is handled in `_ready` or by `main.gd`.
-- `Settings` (volume, language) can join the list later as its own small autoload, saved separately from game progress.
+- Don't add an autoload without a note on the PR saying why a node owned by `Hub` or `Main` won't do.
+- `Sim` takes `Data` as a constructor argument (`Sim.new(Data)`) rather than reading the global. Tools pass their own `data.gd` instance. Keep it that way, so the simulation stays testable without the scene tree.
 
 ## 5. Signals
 
-- **Names are past tense, snake_case, and describe what happened:** `day_ended`, `stat_changed`, `event_resolved`, `level_promoted`. No `on_` prefix in signal names.
-- **Handlers are `_on_<emitter>_<signal>`:** `_on_events_day_ended`, `_on_choice_button_pressed`.
-- **Typed parameters:** `signal stat_changed(stat_id: StringName, old_value: int, new_value: int)`.
-- **Connect in code with callables,** `Events.day_ended.connect(_on_events_day_ended)`, not with editor connections. Editor connections are invisible in a diff review. Exception: a scene's internal button connections, if they stay inside that scene.
-- **Local vs global.** A signal that only matters inside one scene is declared on that scene's script. A signal that crosses features (simulation → HUD, event → career) goes on the `Events` bus. The bus starts with:
-  ```
-  time_ticked(minute_of_day: int)    day_started(day: int)       day_ended(day: int)
-  stat_changed(stat_id, old, new)    money_changed(old, new)
-  work_progressed(task_id, progress) task_completed(task_id)
-  event_triggered(event_id)          event_resolved(event_id, choice_id)
-  level_promoted(old_level_id, new_level_id)
-  game_loaded()                      game_saved()
-  ```
-  Add a signal to the bus only if two or more features need it.
-- Only the system that owns a piece of state emits its change signal (§1.3). UI never emits `stat_changed`.
-- Disconnect isn't needed for children freed with their parent. Do disconnect from `Events` in `_exit_tree` for nodes that are freed while the bus lives on (screens, dialogs).
+The simulation is turn-based, so the prototype uses **one coarse change signal plus a full refresh**, not a bus of fine-grained signals.
+
+| Emitter | Signal | Meaning |
+|---|---|---|
+| `Sim` | `changed` | State changed. The UI should redraw from `sim.st`. |
+| `Sim` | `toast(text)` | Show a short toast. |
+| `Sim` | `autosave_requested` | A pipeline autosave point (step 9, after reviews). `Game` writes the file. |
+| `Game` | `sim_changed`, `toast(text)`, `game_started` | Re-emitted for the UI, so screens don't hold on to a `Sim` that a load can replace. |
+| `Hub` | `quit_to_title` | Back to the title screen. |
+
+Rules:
+- **Names are past tense or a noun phrase for a request** (`changed`, `game_started`, `autosave_requested`). No `on_` prefix.
+- **Handlers are `_on_<emitter>_<signal>`** for new code.
+- **Connect in code with callables.** No editor connections (there are no gameplay `.tscn` files to hold them anyway).
+- A finer-grained signal (for example `level_promoted`, so a celebration plays) is fine when a redraw can't express it. Emit it from `Sim`, re-emit it from `Game`, and add it to this table. Don't add a global signal bus for the prototype.
+- `Hub.refresh()` rebuilds the banners and the tray on every `sim_changed`. That's acceptable at turn-based rates. Don't connect anything to `sim_changed` that does expensive work, such as loading textures or rebuilding the office.
 
 ## 6. Content data format
 
-All content is **JSON** (UTF-8, 2-space indent, sorted keys not required). JSON matches the existing `art/manifest.json`, diffs well, and can be edited without the Godot editor. Every file has a top-level `"schema"` integer so the loader can reject files it doesn't understand.
+All content is **JSON** (UTF-8). It must be listed in every export preset's `include_filter` (`data/*` today), because exports leave out non-resource files by default. Files with a top-level `"_doc"` key use it for designer notes, and `Data` strips it on load.
 
-IDs are `snake_case` strings, unique within their type, and **never renamed once shipped**, because saves refer to them. Stat IDs are a fixed set defined in `balance.json` (prototype: `energy`, `skill`, `social`, `reputation`, plus `money`). Player-facing text goes in `"text"` fields, so localisation can later replace them with `tr()` keys.
+| File | Holds | Read through |
+|---|---|---|
+| `data/balance.json` | Every tunable number, grouped by system (`time`, `stress`, `actions`, `levels`, `promotion`, `jobs`, `events`, …). Job levels are `balance.levels[]`. | `Data.b("stress.warning_at")` |
+| `data/events/*.json` | `{"events": [...]}` (§6.1) | `Data.events[id]`, `Data.event_order` |
+| `data/tasks.json` | Task title pools per type (`feature`, `bug`, `debt`, `design`, `chore`) | `Data.tasks` |
+| `data/employers.json` | Employers by id: tier, tag weights, modifiers | `Data.employers` |
+| `data/shop.json` | Desk items (with `effect`), books, the course, treats | `Data.shop` |
+| `data/cosmetics.json`, `data/strings/en.json` | Avatar options; UI strings | `Data.cosmetics`, `Data.s()` |
 
-### 6.1 Events: `data/events/*.json`
+**No magic numbers in `scripts/core/`.** If a designer would tune it, it goes in `balance.json`. Structural constants (skill IDs, block names, rating order) stay as `const`s in `Sim`.
+
+### 6.1 Events
+The schema is defined by the key lists at the top of `scripts/core/event_engine.gd` (`EVENT_KEYS`, `CHOICE_KEYS`, `OUTCOME_KEYS`, `CONDITION_KEYS`, `EFFECT_KEYS`). `tools/validate_events.gd` enforces them in CI. The shape:
 ```json
-{
-  "schema": 1,
-  "events": [
-    {
-      "id": "coffee_machine_chat",
-      "title": "Coffee break",
-      "text": "A coworker is complaining about the build again.",
-      "weight": 10,
-      "cooldown_days": 3,
-      "once": false,
-      "when": {
-        "time": ["morning", "afternoon"],
-        "min_day": 2,
-        "levels": ["junior", "mid"],
-        "stats": { "energy": { "min": 20 } },
-        "flags_all": [],
-        "flags_none": ["met_cto"]
-      },
-      "choices": [
-        {
-          "id": "listen",
-          "text": "Listen and nod",
-          "effects": { "stats": { "social": 5, "energy": -5 }, "set_flags": [], "clear_flags": [] }
-        },
-        {
-          "id": "fix_it",
-          "text": "Offer to fix the build",
-          "requires": { "stats": { "skill": { "min": 30 } } },
-          "effects": { "stats": { "reputation": 8, "energy": -15 }, "set_flags": ["fixed_build_once"] }
-        }
-      ]
-    }
-  ]
-}
+{ "id": "EV_BUG_FRIDAY", "category": "bug", "tags": ["chaos"], "title": "…", "text": "…", "portrait": "marisol",
+  "weight": 10, "weight_formula": null, "cooldown_days": 10, "limit": null, "scheduled": false,
+  "conditions": { "weekday": 5, "block": "afternoon" },
+  "choices": [
+    { "text": "Fix it now", "uses_block": true, "check": { "skill": "dbg", "difficulty": 3 },
+      "result": { "success": [ { "text": "…", "effects": { "rep": 5, "xp": { "dbg": 25 } } } ],
+                  "fail":    [ { "text": "…", "effects": { "rep": 2 } } ] } },
+    { "text": "Quietly log off", "uses_block": false,
+      "outcomes": [ { "chance": 0.4, "text": "…", "effects": { "rep": -6 } },
+                    { "chance": 0.6, "text": "…", "effects": { "stress": -3 } } ] } ] }
 ```
-- `when` keys are all optional and combined with AND. Unknown keys are a **validation error**, not ignored, so typos fail loudly.
-- An event needs 1–3 choices, so the dialog fits a portrait screen. A choice with no `requires` is always available, and each event must have at least one.
-- Effects are deltas. The system clamps stats to the ranges in `balance.json`.
-- Event chains use flags (`set_flags` + `flags_all`), not direct "next event" links. That keeps every event independently testable.
+- Event IDs are `EV_<FAMILY>_<NAME>`, and **never renamed once shipped**, because saves store them (cooldowns, limits, `seen_events`, chains, queued modals).
+- `weekday` is **1-based** (1 = Mon … 5 = Fri). Internally `Sim.weekday()` is 0-based. `block` is a name from `Sim.BLOCK_NAMES`.
+- Unknown keys are validation errors. Outcome `chance`s in a branch must sum to 1.0. Text has length caps (`balance.text_caps`) and may only use glyphs Desk 9 has.
+- Chains use the `chain` effect and are queued in `event_state.chains`. Use flags (`set_flags` / `flags_all` / `flags_none`) for longer story state.
 
-### 6.2 Job levels: `data/levels.json`
-```json
-{
-  "schema": 1,
-  "levels": [
-    { "id": "intern", "title": "Intern", "salary_per_day": 40,
-      "promote_to": "junior", "requires": { "stats": { "skill": { "min": 20 }, "reputation": { "min": 10 } }, "min_days_at_level": 5 } },
-    { "id": "junior", "title": "Junior Engineer", "salary_per_day": 80, "promote_to": null, "requires": {} }
-  ]
-}
-```
-The list order is the career order. `promote_to: null` marks the last level.
+### 6.2 Adding a new condition or effect key
+1. Add it to the key list in `event_engine.gd`.
+2. Implement it in `_cond()` or `apply_effects()`.
+3. Teach `validate_events.gd` its value type, if that isn't already generic.
+4. Add a `run_tests.gd` case.
+5. Mention it in the PR.
 
-### 6.3 Balance: `data/balance.json`
-A single flat file for every tunable number: day length, tick rate, stat ranges and starting values, energy cost per work tick, work progress per tick, event chance per tick, and so on. **No magic numbers in `systems/`.** If a number is something a designer would want to tune, it belongs here. Group keys by system:
-```json
-{ "schema": 1,
-  "time":  { "day_start_minute": 540, "day_end_minute": 1080, "minutes_per_tick": 10, "seconds_per_tick": 1.0 },
-  "stats": { "energy": { "min": 0, "max": 100, "start": 100 }, "skill": { "min": 0, "max": 100, "start": 5 } },
-  "work":  { "energy_per_tick": 2, "progress_per_tick": 5 },
-  "events":{ "chance_per_tick": 0.08 } }
-```
+An event that uses an unimplemented key fails validation. It never silently does nothing.
 
-### 6.4 Loading and validation
-- `Content` loads every file at startup and validates it. It checks types, required keys, unknown keys, ID uniqueness, and cross-references: level IDs in `when.levels`, stat IDs, and `promote_to`. Validation errors are fatal in debug builds (`push_error` + `assert`). In release builds the bad entry is skipped.
-- `tools/validate_content.gd` runs the same validation headless (`godot --headless --script res://tools/validate_content.gd`) and exits non-zero on errors. Run it before you push any change to `data/`.
-- Loaded content is read-only. Systems copy what they need. Nothing writes back into `Content`.
-- **Exports:** `.json` files aren't Godot resources, so exports leave them out by default. Every export preset must list `data/*.json, data/events/*.json` in `include_filter` (Export → Resources → "Filters to export non-resource files"). Enumerate `data/events/` with `DirAccess.get_files_at()`, and verify on an exported build that events actually load.
+### 6.3 Duplicated values
+If a number has to appear both in `balance.json` and in an event condition (today: `stress.warning_at` and `EV_WB_BURNOUT_WARNING.conditions.stress_gte`), the validator must check that the two agree. Prefer adding a way for a condition to reference a balance key, so the value is stored once (tech-debt list).
 
 ## 7. Save data
 
-**Location:** `user://save/slot_0.json`. JSON written through `FileAccess` with `JSON.stringify`. **Never use `ResourceSaver`/`ResourceLoader` or `str_to_var` on `user://` saves.** Loading a `.tres` from a writable location can run embedded scripts, and JSON keeps the schema explicit.
+**Files:** `user://save.json`, written atomically through `save.json.tmp`, with the previous save kept as `save.json.bak`. `Game.continue_game()` tries the main file, then the `.bak`. A failed load never installs an empty `Sim`, so a later autosave can't overwrite the player's file. Settings live separately in `user://settings.json`. **JSON only: never `ResourceSaver`/`ResourceLoader` or `str_to_var` on `user://`.** A `.tres` loaded from a writable location can run embedded scripts.
 
-**Envelope:**
+**Shape:** the save *is* `Sim.st`, written verbatim by `Sim.to_save()`:
 ```json
-{
-  "save_version": 1,
-  "game_version": "0.1.0",
-  "saved_at_unix": 1767225600,
-  "state": {
-    "day": 3,
-    "minute_of_day": 600,
-    "money": 120,
-    "stats": { "energy": 80, "skill": 12, "social": 30, "reputation": 5 },
-    "level_id": "intern",
-    "days_at_level": 2,
-    "flags": ["fixed_build_once"],
-    "event_cooldowns": { "coffee_machine_chat": 5 },
-    "events_seen": ["coffee_machine_chat"],
-    "current_task": { "id": "task_0007", "progress": 40 },
-    "rng_state": "123456789"
-  }
-}
+{ "version": 1, "seed": "123", "rng_state": "9876543210123", "day": 42, "block": 1, "stage": "block_action",
+  "modals": [ … ], "next_id": 57, "player": {…}, "stats": {…}, "skills": {…}, "inventory": {…},
+  "employment": {…}, "job": {…}, "career": {…}, "sprint": {…}, "quarter_counters": {…}, "day_state": {…},
+  "weekend": {…}, "flags": {…}, "modifiers": [], "meeting_mods": [], "event_state": {…},
+  "job_market": {…}, "forced_blocks": [], "forced_rewards": [], "flaky_retry": {…} }
 ```
-- `GameState` owns `to_dict() -> Dictionary` and `static from_dict(d: Dictionary) -> GameState`. No other class serialises game state.
-- **Versioning:** `save_version` is an int, bumped on any change to the `state` shape. `SaveService` holds an ordered list of `_migrate_1_to_2(d) -> Dictionary` steps and applies them in order on load. Never edit an old migration after it ships. A save with a higher version than the game knows is refused and the file is left alone. The player sees a message, not a crash.
-- Missing keys load with defaults from `balance.json`. Unknown IDs (a removed event, for example) are dropped with a warning, and the load continues.
-- **Atomic writes:** write `slot_0.json.tmp`, then rename it over `slot_0.json`. Keep the previous file as `slot_0.json.bak` and fall back to it if the main file fails to parse.
-- Store integers where possible: money in whole coins, time in minutes, stats as ints. Avoid floats in saves.
-- **Godot's `JSON.parse` returns every number as a `float`.** `from_dict` must cast each one back with `int(...)` (and stat or ID dictionaries need their values cast too). Floats are exact only up to 2^53, so **64-bit values such as `rng_state` are saved as decimal strings** (`str(rng.state)` / `String.to_int()`) or they will silently lose precision.
-- Randomness goes through one seeded `RandomNumberGenerator` owned by `GameState`. Its `state` is saved, so a reloaded game replays the same way, which makes bugs reproducible.
+- **Numbers:** Godot's `JSON.parse` returns every number as a `float`. `Sim.normalize()` turns whole-number floats back into `int`s and snaps float noise, so save → load → save is byte-identical. `seed` and `rng_state` are 64-bit, so they're stored as **decimal strings**. Read any number from `st` through `int()`/`float()`, never as-is.
+- **Versioning (rule for the next change):** `Sim.SAVE_VERSION` is `1`, and `load_save()` refuses any other version. **Any change to the shape of `st`** (a new key that old code wouldn't write, a renamed key, a new modal type, a changed meaning) **bumps `SAVE_VERSION`** and adds a step `static func _migrate_<n>_to_<n+1>(d: Dictionary) -> Dictionary` in `Sim`. `load_save()` applies the steps in order for any version ≤ current, and still refuses versions newer than the game. Each migration gets a test in `run_tests.gd` built from a real saved file of the old version. Don't use ad-hoc `st.x.get("new_key", default)` compatibility reads in game logic. They pile up and hide the real schema. (PR #7's `weekend.settled` fallback is the one existing case. Fold it into the first real migration.)
+- `load_save()` only checks that the top-level keys exist. If a new top-level key becomes required, add it to that check **and** to the migration.
+- IDs stored in saves (events, employers, shop items, skills) are never renamed. To remove one, ship a migration that drops it.
 
 ## 8. Naming and style
 
@@ -212,47 +152,56 @@ Follow the official GDScript style guide. On top of that:
 
 | Thing | Convention | Example |
 |---|---|---|
-| Files and folders | `snake_case` | `event_dialog.tscn`, `stat_bar.gd` |
-| `class_name` | `PascalCase`, only for classes used from other files | `class_name EventSystem` |
-| Nodes in scenes | `PascalCase` | `ChoiceList`, `EnergyBar` |
-| Functions and vars | `snake_case`. Private members start with `_` | `apply_effects()`, `_tick_accum` |
-| Constants and enums | `CONSTANT_CASE` and `PascalCase` enums | `const MAX_CHOICES := 3`, `enum TimeOfDay { MORNING, AFTERNOON }` |
-| Signals | past tense (§5) | `day_ended` |
-| Data IDs | `snake_case` strings / `StringName` | `&"energy"` |
+| Files and folders | `snake_case` | `modal_layer.gd`, `run_bot.gd` |
+| `class_name` | `PascalCase`, for scripts used from other files | `Sim`, `EventEngine`, `ModalLayer`, `UIKit` |
+| Functions and vars | `snake_case`. Private members start with `_` | `available_actions()`, `_day_start()` |
+| Constants and enums | `CONSTANT_CASE` | `SAVE_VERSION`, `BLOCK_NAMES` |
+| Signals | §5 | `changed`, `game_started` |
+| Data IDs | events `EV_FAMILY_NAME`. Everything else `snake_case` | `EV_BUG_FRIDAY`, `standing_desk` |
+| Balance keys | `snake_case`, grouped by system, read via `Data.b("group.key")` | `stress.warning_at` |
 
-- **Static typing everywhere:** typed vars (`:=` or `: Type`), typed parameters, return types, and typed arrays (`Array[EventDef]`). Turn on `debug/gdscript/warnings/untyped_declaration = warn` once OIN-3 lands.
-- Script member order: `class_name`, `extends`, `##` doc comment, signals, enums, constants, `@export`, public vars, private vars, `@onready`, `_init`/`_ready`/other built-ins, public methods, private methods. This matches the existing `tools/*.gd`.
-- Give every script in `core/` and `systems/` a `##` doc comment at the top saying what it owns.
-- Tabs for indentation, which is the Godot default and what the repo uses.
-- Player-facing strings live in `data/` or are wrapped in `tr()` in scenes. Don't build sentences out of concatenated fragments.
+- **Static typing on new code:** typed vars (`:=` or `: Type`), parameters and return types. `st` is a `Dictionary` by design, so cast values as you read them (`int(st.day)`).
+- Script member order: `class_name`, `extends`, `##` doc comment, signals, enums, constants, `@export`, vars, `@onready`, built-ins (`_init`, `_ready`, …), public methods, private methods.
+- Every script starts with a `##` comment saying what it owns. Long scripts use `# ====` section banners, as `sim.gd` does.
+- Tabs for indentation.
+- Player-facing strings live in `data/` (events, `strings/en.json`). Keep text within the Desk 9 glyph set (no `( ) & " # < > =`). The validator checks this for data files.
+- Comments that cite the design reference the GDD section or the task (`GDD 3.10`, `OIN-27 5a`). Keep doing that.
 
 ## 9. Testing, performance, PRs
 
-**Tests.** `tests/run_tests.gd` (`extends SceneTree`) finds `tests/test_*.gd`, runs every `test_*` method, and exits non-zero on a failure. That's a ~50-line runner with no addon dependency; a framework like GUT can replace it later. Prototype minimum: event condition matching, effect application and clamping, promotion rules, a save round-trip, and a save migration from every older version.
+**Checks (all in CI, `.github/workflows/ci.yml`; run them locally before pushing):**
+```
+godot --headless --script res://tools/validate_events.gd                 # schema, chances, text caps, glyphs
+godot --headless --script res://tools/run_tests.gd                       # unit and integration checks, save round-trip
+godot --headless --path . res://tools/tests/save_safety_test.tscn        # atomic save, .bak fallback
+godot --headless --path . res://tools/tests/<touch|resize>_test.tscn     # layout and touch on real UI
+godot --headless --script res://tools/run_bot.gd -- --seeds 10 --days 120 --roundtrip
+```
+A behaviour change needs a check in `run_tests.gd`. A UI layout or touch fix needs a scene test in `tools/tests/`. A balance change needs a bot table in the PR (`--seeds 100 --days 360`).
 
-**Performance budget (low-end phone).**
-- The simulation runs on a tick (a `Timer`, or an accumulator in `Game._process`), not every frame. UI updates on signals only.
-- Don't use `_process` in UI scripts unless something is animating. Disable processing when idle (`set_process(false)`).
-- Don't call `load()` at runtime in hot paths. `preload()` scenes you instance often, and pool repeated popups.
-- Keep textures in the art pack's sizes, with no runtime scaling of sprites. The 270×480 viewport is already the cheap path.
-- Pause the simulation tick on `NOTIFICATION_APPLICATION_PAUSED`, and save there, because mobile apps can be killed without notice.
+**Performance budget (low-end phone):**
+- No game logic in `_process`. `Sim` advances only on player input. The UI uses `_process` only for animation and the debug FPS overlay (which is debug-only).
+- Redraw on `sim_changed`, never by polling.
+- Don't `load()` textures or scenes inside `refresh()` paths. `OfficeView` builds once, then updates.
+- Debug-only features (debug menu, `--autoplay`, `--shots`, FPS overlay) are gated on `OS.is_debug_build()`.
+- Target 60 fps on the reference device, measured with the FPS overlay (README).
 
-**PRs.**
-- One feature per PR, on a `feat/…`, `fix/…` or `docs/…` branch. The title references the task (`(OIN-3)`).
-- The PR description says what changed, how to run or test it, and screenshots for UI changes (`tools/dev/screenshot.gd`).
-- Before you push: `--import` is clean, `validate_content.gd` passes, `run_tests.gd` passes, and `git status` shows no stray generated files.
-- The architect reviews every gameplay PR. Style nits are labelled **nit** and never block a merge.
+**PRs:**
+- One feature per PR, on a `feat/…`, `fix/…` or `docs/…` branch. The title references the task.
+- The description says what changed, how it was verified, and has screenshots for UI changes.
+- **Every PR gets an architect review before merge.** Style nits are labelled **nit** and never block a merge. GitHub won't let the shared account approve its own PRs, so the review is recorded as a comment that says Approved or Request changes.
+- Bump `config/version` and the export preset versions only in release PRs.
 
 ## 10. Ownership map (for parallel work)
 
-| Area | Files | Typical owner |
+| Area | Files | Notes |
 |---|---|---|
-| Core loop and save | `core/game.gd`, `core/save_service.gd`, `systems/game_state.gd`, `systems/time_*.gd`, `systems/work_*.gd` | Engineer 1 |
-| Events and content pipeline | `systems/event_*.gd`, `core/content.gd`, `data/**`, `tools/validate_content.gd` | can be split off |
-| Career and levels | `systems/career_*.gd`, `data/levels.json`, `ui/screens/career/` | can be split off |
-| UI screens and HUD | `ui/hud/`, `ui/screens/`, `ui/widgets/` | can be split off |
-| Office world | `scenes/office/` | can be split off |
-| Build and export | `export_presets.cfg`, CI, `README.md` build section | can be split off |
-| Shared, change with care | `core/events_bus.gd`, `project.godot`, `ARCHITECTURE.md` | small PRs, announce first |
+| Simulation core | `scripts/core/sim.gd` | **Hotspot**: 2,258 lines, every game rule. Two engineers editing it at once will conflict. See below. |
+| Events and content | `scripts/core/event_engine.gd`, `data/events/*.json`, `tools/validate_events.gd` | Separable today. |
+| Balance and economy | `data/balance.json`, `data/shop.json`, `data/employers.json`, `scripts/bot/`, `tools/run_bot.gd` | Data-only changes rarely conflict. Edit only your section of `balance.json`. |
+| Hub and sheets | `scripts/ui/hub.gd`, `scripts/ui/modal_layer.gd`, `scripts/ui/ui_kit.gd` | `modal_layer.gd` draws every sheet (775 lines). New sheets go in their own script. |
+| Office world | `scripts/ui/office_view.gd`, `scripts/ui/cat_sprite.gd` | Separable today. |
+| Build, export and CI | `export_presets.cfg`, `.github/workflows/`, README build section | Separable today. |
+| Shared, change with care | `project.godot`, `scripts/core/game.gd`, `scripts/core/data.gd`, `ARCHITECTURE.md` | Small PRs, announced first. |
 
-Shared files (the bus, `project.godot`) are the main collision risk. Keep edits to them small, and land them in their own PR first.
+**Planned split of `sim.gd`** (before a second engineer works on game rules): move cohesive areas into helper `RefCounted` classes that work on the same `st` and hold a weak back-reference to `Sim`, the pattern `EventEngine` already uses (QA OIN-24 B9). For example: `SprintModel` (tasks, planning, sprint review), `CareerModel` (perf review, promotion, PIP and let-go), `JobMarket` (postings, interviews, offers), `WeekCycle` (weekend, expenses). `Sim` keeps the state, the calendar, `advance()` and the public API, so neither the UI nor the save format changes. Do it as a pure move-only refactor PR, checked by `run_tests.gd` and a byte-identical bot `--roundtrip`.
