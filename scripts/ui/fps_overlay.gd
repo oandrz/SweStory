@@ -86,7 +86,7 @@ func _redraw() -> void:
 	_label.text = "\n".join(lines())
 	# Re-placed on every redraw so rotation or a safe-area change can't park it on the bars.
 	var vp := get_viewport().get_visible_rect().size
-	_panel.position = Vector2(floorf(vp.x / 2.0 - HUB_HALF_W) + 2.0, BELOW_HUD_Y + UIKit.safe_margins(vp).y)
+	_panel.position = Vector2(floorf(vp.x / 2.0 - HUB_HALF_W) + 2.0, BELOW_HUD_Y + UIKit.safe_margins().y)
 
 
 func lines() -> PackedStringArray:

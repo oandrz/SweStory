@@ -223,7 +223,7 @@ func _build() -> void:
 
 
 func _safe_margins() -> Vector4:
-	return UIKit.safe_margins(get_viewport_rect().size)
+	return UIKit.safe_margins()
 
 
 func _stat_tap(c: Control, stat: String) -> Control:

@@ -93,15 +93,15 @@ static func panel(variation := "") -> PanelContainer:
 	return p
 
 
-## x/y/z/w = left/top/right/bottom safe-area insets in viewport pixels (GDD 6.0).
-static func safe_margins(vp: Vector2) -> Vector4:
+## x/y/z/w = left/top/right/bottom safe-area insets in viewport pixels (GDD 6.0). The
+## maths is ScreenFit.safe_insets(), which tests call with a made-up cutout.
+static func safe_margins() -> Vector4:
 	var win := DisplayServer.window_get_size()
 	var safe := DisplayServer.get_display_safe_area()
 	if win.x <= 0 or safe.size.x <= 0 or OS.has_feature("pc"):
 		return Vector4.ZERO
-	var k := vp.y / float(win.y)
-	return Vector4(safe.position.x * k, safe.position.y * k,
-		maxf(0, win.x - safe.end.x) * k, maxf(0, win.y - safe.end.y) * k)
+	var root := (Engine.get_main_loop() as SceneTree).root
+	return ScreenFit.safe_insets(Rect2(safe), root.get_final_transform(), root.get_visible_rect().size)
 
 
 static func vbox(sep := 2) -> VBoxContainer:
