@@ -51,6 +51,6 @@ If `doctor` says something is missing, **don't download it, accept a licence or 
 
 ## Limits
 - **It's not a real phone.** Graphics are rendered in software, so never use it for frame rate or performance claims.
-- Each `boot` is a clean install with no save. To test loading an old save or an upgrade, keep the same emulator running and `install` the second APK over the first. Both must be built between the same `boot` and `stop`, because the debug signing key is also thrown away.
+- Each `boot` is a clean install with no save. To test loading an old save or an upgrade, keep the same emulator running and `install` the second APK over the first. Don't run `stop` between the two builds, because it also throws away the debug signing key.
 - The repo is public. Capture only the game. Don't paste `doctor` output into a PR, because it shows local paths.
 - iOS isn't covered.
