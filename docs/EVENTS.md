@@ -1,6 +1,6 @@
 # Event authoring guide
 
-Owner: Events and content (ARCHITECTURE.md §10). Written for OIN-19 / OIN-49 against `main` at v0.1.5.
+Owner: Events and content (ARCHITECTURE.md §10). Written for OIN-19 / OIN-49 against `main` at v0.1.5. Corrected after the architect review on PR #16.
 
 This guide explains how to add or change an event in `data/events/*.json` without reading any code. It describes what the engine (`scripts/core/event_engine.gd`) and the validator (`tools/validate_events.gd`) do today. Where they behave oddly, that is noted inline and listed under [Known gaps](#14-known-gaps). If something here disagrees with the code, the code wins. Please raise it on a PR so this doc gets fixed.
 
@@ -135,7 +135,7 @@ Source: `pick_outcome()` at `engine:258-275`. If/else at `engine:259-267`, the s
 2. **Chance list:** every outcome has a `chance`, and the chances must add up to 1.0. One is picked at random by those chances.
 3. **If/else list:** outcomes with `"if": {conditions}` are tried in order, and the first whose conditions pass wins. Otherwise the outcome with `"else": true` is used. An `if` needs an `else` in the same branch. The conditions are checked when the player taps the choice, not when the card opened.
 
-Don't mix chance and if/else outcomes in one branch. When any outcome has `if` or `else`, the engine ignores every `chance` in that branch.
+Don't mix chance and if/else outcomes in one branch. When any outcome has `if` or `else`, the engine only looks at the `if` and `else` outcomes. It ignores every `chance`, and an outcome with neither `if` nor `else` is never picked.
 
 ### 4.4 Outcome keys
 
@@ -153,7 +153,7 @@ Source: key list `engine:10`, checked at `validator:126`. Text cap `validator:12
 
 Source: the hint line `engine:182-216`. The card layout is in `scripts/ui/modal_layer.gd`.
 
-- **On the event card:** the portrait, title, category and body, then one button per choice. Under each label is a hint line built from the effects of **all** the choice's outcomes: `Rep`, `S` (stress), `E` (energy and `next_morning_energy`), `$`, `Debt`, `Clout`, and skill short names for XP, each with `+` or `-`, at most 4. When outcomes disagree (one gives rep +3, another rep -2), the hint shows the sign of the first one listed. Other effects don't appear in the hint.
+- **On the event card:** the portrait, title, category and body, then one button per choice. Under each label is a hint line built from the effects of **all** the choice's outcomes: `Rep`, `S` (stress), `E` (energy and `next_morning_energy`), `$`, `Debt`, `Clout`, and skill short names for XP, each with `+` or `-`, at most 4. When outcomes disagree (one gives rep +3, another rep -2), the hint shows the sign of the first one listed. XP always shows `+`, even when the amount is negative, and a stat change of exactly 0 shows `-`. Other effects don't appear in the hint.
 - **On the outcome card:** "You: <choice text>", the outcome `text`, and the actual change in energy, stress, money, rep, clout, debt and total XP.
 
 ## 5. When events appear
@@ -172,7 +172,7 @@ At the start of **every** work block:
 
 3. **The random roll** (§5.3).
 
-Cards queue in that order. Cards that `sim.gd` triggers (on-call pages, the counter-offer, the layoff) jump to the front of the queue.
+Cards queue in that order. On-call pages and the counter-offer jump to the front of the queue, and so does an event forced from the debug menu. Every other event joins the back, including the burnout warning and the quarterly layoff.
 
 ### 5.2 Eligibility
 
@@ -196,7 +196,7 @@ Source: `_random_roll()` at `engine:74-86` (the daily flag is reset at `sim:494`
 | `flag` | never: there's no case for it, so it falls through to `game` (gap G1) | `game` |
 
 - At most **one random event per day**. Scheduled, chained and code-triggered events don't count towards this and aren't stopped by it.
-- No random events on your first 2 days at an employer.
+- No random events on your first day at an employer.
 - Each block, the chance that a random event happens at all is `events.roll_p` (0.18).
 - If one happens, it's picked from every eligible event with `scheduled: false`, in proportion to its weight × the employer's `tag_weights` for each of its tags.
 - While unemployed, only events tagged `home` can be picked (today only `EV_JOB_RECRUITER`).
@@ -268,7 +268,7 @@ Source: task effects `engine:378-411`. `add_task` `engine:393, 471-486`, validat
 | `bug_chance_next` | number | Add to the bug chance of the next finished task (`-0.1` = 10 points less likely). |
 | `add_task` | object (below) | Add a task. |
 | `remove_active_task` | any (use `true`) | Remove the active task and take its points out of the sprint commitment. |
-| `swap_task_out` | any (use `true`) | Turn the first unstarted, non-hotfix task into "Benji's sharing ask" (a feature), so the commitment stays the same. The title is fixed in code. |
+| `swap_task_out` | any (use `true`) | Turn the first unstarted sprint task that isn't a hotfix or the staff project into "Benji's sharing ask" (a feature), so the commitment stays the same. The backlog isn't looked at. The title is fixed in code. |
 | `complete_hotfix` | any (use `true`) | Finish the first open hotfix. |
 | `bonus_blocks` | `{"count": int, "eff_mult": number}` | Work `count` extra blocks on the active task at `eff_mult` efficiency. |
 | `escaped_bugs` | number | Add escaped bugs to this quarter's review. |
@@ -305,7 +305,7 @@ Source: `engine:412-428`. `skip_days` kind by event ID `engine:413-418`. `force_
 | `forced_blocks` | `{"action": str, "count": int, "within_days": int, "then": effects}` | Book `count` blocks within the next `within_days` days for a fixed action (today only `"help"` is used), avoiding meetings. When all are done, `then` is applied and the toast "Onboarding buddy done!" shows. That text is fixed in code. |
 | `consume_weekend_block` | int | Take that many blocks from next weekend. |
 | `meeting_to_action` | any (use `true`) | If this block is a meeting, it becomes a work block. Otherwise one of today's meetings is cancelled. |
-| `meeting_also_code` | number | Meetings also make this fraction of normal coding progress. |
+| `meeting_also_code` | number | Until the end of the week, meetings also make this fraction of normal coding progress. |
 | `meetings_per_week_delta` | `{"value": int, "days": int}` | Change the meeting load by `value` for `days` days. `days: -1` = permanent. A negative value also cancels the next upcoming meeting. |
 | `modifier` | `{"id": str, "stat": str, "mult": number, "days": int}` | A timed multiplier for `days` days, default 1, including today. Only `"stat": "efficiency"` with `mult` has any effect today. |
 | `extra_oncall_week` | any (use `true`) | You're on call next week as well. |
@@ -344,7 +344,8 @@ Flags are named story markers in the save. Each records the day it was set, plus
 
 | Flag | Set by | Read by |
 |---|---|---|
-| `mentor` | the `mentor` hook | Code: bonus XP (`xp.mentor_bonus`), a mentor meeting each sprint, and sprint-review XP for your lowest skill. Also `EV_LRN_MENTOR` (`flags_none`). |
+| `mentor` | the `mentor` hook | Code: bonus XP (`xp.mentor_bonus`), a mentor meeting each sprint, and sprint-review XP for your lowest skill. Also `EV_LRN_MENTOR` (`flags_none`). Cleared on promotion to L3 or higher. |
+| `flight_risk` | Code: the `counter_accepted` state | Code: no more counter-offers while it's set. Cleared when you switch employer. **Don't reuse this name in content:** setting it turns off counter-offers. |
 | `heisenbug_open` | `EV_BUG_HEISENBUG` | Code: raises the on-call incident chance. Cleared by the next incident. |
 | `ignored_warning` | `EV_WB_BURNOUT_WARNING` | Code: an extra perf-review penalty if you burn out that quarter. Cleared at quarter end. |
 | `resume_ready` | `EV_TEAM_REORG_RUMOR` (expires in 60 days) | Code: a better interview score, shown on the job board. |
@@ -357,7 +358,7 @@ The validator doesn't check flag names. A misspelt flag in a condition makes the
 | State | Effect |
 |---|---|
 | `layoff` | You're laid off (severance and the unemployment flow). |
-| `counter_accepted` | Cancels the pending switch. You stay. |
+| `counter_accepted` | Cancels the pending switch. You stay. Sets the `flight_risk` flag. |
 | `switch_proceeds` | Accepts the pending offer and switches employer. |
 
 ## 9. Portraits
@@ -406,7 +407,7 @@ So there are no `( ) & " # < > = ; * _ @` or brackets, no curly quotes, no em or
 - Use `-` or a full stop where you'd use a dash.
 - The cap counts characters, not pixels, so all-caps text is wider. Check long lines in the game.
 
-**Icons.** `[i:name]` puts a small icon inline, for example `"[i:pager] Checkout error rate: 40%."`. Icons only render in the **event body** and **outcome text**. In titles and choice labels the tag shows up as literal text. Names that have art: `money`, `coin`, `energy`, `calendar`, `code`, `social`, `heart`, `star`, `pager`, `tooth`, `check`, `stress`. The validator also accepts `auto`, `menu`, `lock` and `box`, but those render as nothing.
+**Icons.** `[i:name]` puts a small icon inline, for example `"[i:pager] Checkout error rate: 40%."`. Icons only render in the **event body** and **outcome text**. In titles and choice labels the tag shows up as literal text. Names that have art: `money`, `energy`, `calendar`, `code`, `social`, `heart`, `star` and `check`. These use another icon's art for now: `coin` (money), `pager` (energy), `tooth` (calendar) and `stress` (heart). The validator also accepts `auto`, `menu`, `lock` and `box`, but those render as nothing.
 
 ## 11. Worked example: `EV_BUG_FRIDAY`
 
@@ -636,7 +637,7 @@ G18 | docs           | scripts/core/event_engine.gd:59-70 | a chain whose target
 G19 | bug            | scripts/core/event_engine.gd:206-211 | choice hints show the sign of the first outcome when outcomes disagree (EV_CR_47_COMMENTS "Propose a linter" shows Rep+ but is -2 half the time). The skill-hint duplicate check compares the skill ID against short-name keys, which is harmless but wrong | n | S
 G20 | engine feature | tools/validate_events.gd:36-44; scripts/core/event_engine.gd:354; ARCHITECTURE.md §6.3 | some values are stored twice and not guarded: EV_ONCALL_SWAP level_min 2 alongside its hook's oncall.unlock_level check. Only the burnout pair is checked. The fix is a condition that references a balance key | n | M
 G21 | engine feature | scripts/core/event_engine.gd:226-229; scripts/core/sim.gd:146 | queued event cards resolve by choice index, so reordering or removing the choices of a shipped event makes an old save apply a different choice. Needs choice IDs or a save migration rule, and migrations live in sim.gd | y | M
-G22 | validator gap  | tools/run_tests.gd:115 | the all-events test asserts count >= 41 * 2, so it won't notice if the event count drops | n | S
+G22 | validator gap  | tools/run_tests.gd:115; scripts/ui/debug_menu.gd:179; tools/run_bot.gd:103 | the event count 41 is hard-coded three times: the all-events test asserts count >= 41 * 2, so it won't notice if the count drops, the debug menu shows "events seen %d/41", and the bot run prints "distinct overall %d/41" | n | S
 G23 | content gap    | data/events/career.json | the EV_TEAM_* events (category team) are in career.json, which breaks the one-file-per-family rule. Moving them changes the roll order (§1), so the CTO and Game Designer should decide | n | S
 ```
 

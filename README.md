@@ -59,7 +59,7 @@ CI (`.github/workflows/ci.yml`) runs the validator, the test suite and a 10-seed
 
 ### Tuning content without code
 - **Balance:** edit `data/balance.json`. Keys follow the GDD sections and each block has a `_doc` note.
-- **Events:** add or edit entries in `data/events/<category>.json` using the schema in GDD 3.10, then run the validator. It rejects:
+- **Events:** add or edit entries in `data/events/<category>.json` using the schema in GDD 3.10, then run the validator. [docs/EVENTS.md](docs/EVENTS.md) is the authoring guide. It rejects:
   - unknown keys
   - chances that don't sum to 1.0
   - text over its cap (body 140, choice 28, outcome 100, task title 30)
