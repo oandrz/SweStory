@@ -27,7 +27,7 @@ Conventions for gameplay code (folder layout, autoloads, signals, content and sa
 godot --path .            # play
 godot --path . -e         # open in the editor
 ```
-The window opens at 540×960. The game renders at 270×480 with integer scaling.
+The window opens at 540×960. The game renders at 270×480 at 2x (see [Screen fit](#pixel-art-settings-set-in-projectgodot)).
 
 ## Tests and tools (headless)
 ```sh
@@ -36,7 +36,7 @@ godot --headless --script res://tools/run_tests.gd                      # save r
 godot --headless --path . res://tools/tests/save_safety_test.tscn       # atomic save, .bak fallback, failed Continue never overwrites
 godot --headless --path . res://tools/tests/debug_menu_touch_test.tscn  # debug menu fits a 270 px phone and scrolls by dragging on buttons
 godot --headless --path . res://tools/tests/sheet_touch_test.tscn       # swipes on sheet and modal buttons reach the scroll container
-godot --headless --path . res://tools/tests/resize_layout_test.tscn     # column and open sheet stay centred through rotation / fold / unfold resizes
+godot --headless --path . res://tools/tests/resize_layout_test.tscn     # screen fit at phone/fold/tablet sizes: picture covers, column >= 90% on phones, taps land, safe-area maths
 godot --headless --script res://tools/run_bot.gd -- --seeds 10 --days 120 --roundtrip   # bot years (balanced|grinder|lazy|random|steady via --style)
 godot --headless --script res://tools/dev/balance_diag.gd -- --seeds 100 --days 360 --style balanced   # balance diag: promotion reach, ratings
 godot --headless --script res://tools/run_bot.gd -- --seeds 100 --days 360 --treats   # bots also buy treats on stressed weekends
@@ -96,8 +96,14 @@ godot --headless --script res://tools/dev/pixel_diff.gd -- /tmp/shot.png docs/ar
 `pixel_diff.gd` prints how many pixels differ, overall and per HUD region (the world animates, so use the HUD numbers). `--tol=8` ignores small colour shifts, so you see layout mismatches only.
 
 ### Pixel-art settings (set in `project.godot`)
-- Viewport 270×480, stretch mode `viewport`, aspect `expand`, scale mode `integer`, portrait.
-- Wide and tall screens: `expand` grows the viewport on the long side. The hub stays a centred 266 px column, and the extra space shows the INK backdrop. With `integer` scaling, any remainder becomes black bars, so pixels always stay square. On Android 12L+ large screens (tablets, foldable inner displays), the system letterboxes the portrait-locked app into a portrait window. Rotation, folding/unfolding and split-screen resize the window **while the game runs**, so anything placed with explicit coordinates must re-place itself on `get_viewport().size_changed` (see `Hub._on_viewport_resized`, `ModalLayer._on_viewport_resized`). Prefer anchors for new UI.
+- **`Screen` overrides the stretch settings at run time.** `project.godot` still says aspect `expand` and scale mode `integer`, but those only apply before the first frame. `Screen` sets aspect `keep` and an integer or fractional scale per window size. Don't "fix" one to match the other: change `ScreenFit.compute()` instead.
+- Base viewport 270×480, stretch mode `viewport`, portrait. At run time the `Screen` autoload (`scripts/ui/screen_fit.gd`, OIN-88) picks the viewport size and scale for each window size, and does it again on every resize:
+  - **Whole-number scale** wherever it fills the screen: phones where the 266 px play column then takes at least 90% of the width (1080, 1344, 1440 px wide), plus tablets, foldables, landscape and desktop windows. The viewport is at least 268×480 and grows to fill the rest, so the INK backdrop reaches the edges. Pixels are exactly square, as before. Any leftover is under one art pixel (a few device pixels).
+  - **Fractional scale** on phones where a whole number would leave the column under 90% of the width (for example 1008 and 720 px wide). The viewport is 270 px wide. The root viewport is detached from the screen, and a separate window-sized viewport copies it to the screen with a sharp-bilinear shader instead of Godot's nearest-neighbour blit: every art pixel is an equal block, and only the one device pixel on a block edge that straddles two art pixels is blended. This costs more full-screen fills than Godot's single blit (the presenter's own render target, then its blit). The cost on a low-end phone hasn't been measured yet.
+  - `Screen.fitted` is emitted after every re-fit. Explicitly placed UI listens to it as well as to `size_changed`, because two window sizes can share a viewport size but not a scale (1080×2400 and 720×1600 are both 270×600), and then only the insets change.
+  - Godot's own stretch transform still maps input in both cases, so touches land on what is drawn. `ScreenFit.compute()` is pure. `tools/tests/resize_layout_test.tscn` checks cover, column share, taps and centring at every size.
+- Safe area: `UIKit.safe_margins()` returns the cutout and system-bar insets in viewport pixels, counting only the part that overlaps the picture (`ScreenFit.safe_insets()`), so nothing is inset twice.
+- Tablets and foldables: the hub stays a centred 266 px column and the extra space shows the INK backdrop. On Android 12L+ large screens (tablets, foldable inner displays), the system letterboxes the portrait-locked app into a portrait window. Rotation, folding/unfolding and split-screen resize the window **while the game runs**, so anything placed with explicit coordinates must re-place itself on `get_viewport().size_changed` (see `Hub._on_viewport_resized`, `ModalLayer._on_viewport_resized`). Prefer anchors for new UI.
 - Default canvas texture filter **Nearest**; `snap_2d_transforms_to_pixel` and `snap_2d_vertices_to_pixel` on.
 - Texture import defaults: Lossless, no mipmaps.
 

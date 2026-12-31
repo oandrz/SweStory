@@ -61,6 +61,9 @@ func _ready() -> void:
 	# Rotation, folding/unfolding and split-screen resize the viewport while a sheet is
 	# open. The panel and ribbon are placed explicitly, so re-place them (OIN-37).
 	get_viewport().size_changed.connect(_on_viewport_resized)
+	# A scale change with the same viewport size (OIN-88) changes the insets but sends no
+	# size_changed; Screen's fitted signal covers it.
+	UIKit.on_fitted(_on_viewport_resized)
 
 
 func _on_viewport_resized() -> void:

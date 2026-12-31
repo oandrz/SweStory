@@ -93,15 +93,25 @@ static func panel(variation := "") -> PanelContainer:
 	return p
 
 
-## x/y/z/w = left/top/right/bottom safe-area insets in viewport pixels (GDD 6.0).
-static func safe_margins(vp: Vector2) -> Vector4:
-	var win := DisplayServer.window_get_size()
-	var safe := DisplayServer.get_display_safe_area()
-	if win.x <= 0 or safe.size.x <= 0 or OS.has_feature("pc"):
+## x/y/z/w = left/top/right/bottom safe-area insets in viewport pixels (GDD 6.0). The
+## maths is ScreenFit.safe_insets(), which tests call with a made-up cutout.
+static func safe_margins() -> Vector4:
+	var root := (Engine.get_main_loop() as SceneTree).root
+	var fitter := root.get_node_or_null("Screen") as ScreenFit
+	var safe := Rect2(DisplayServer.get_display_safe_area())
+	if fitter != null and fitter.safe_area_override.has_area():
+		safe = fitter.safe_area_override
+	elif safe.size.x <= 0 or OS.has_feature("pc") or DisplayServer.window_get_size().x <= 0:
 		return Vector4.ZERO
-	var k := vp.y / float(win.y)
-	return Vector4(safe.position.x * k, safe.position.y * k,
-		maxf(0, win.x - safe.end.x) * k, maxf(0, win.y - safe.end.y) * k)
+	return ScreenFit.safe_insets(safe, root.get_final_transform(), root.get_visible_rect().size)
+
+
+## Calls `f` after every screen re-fit (ScreenFit.fitted), if the Screen autoload is running.
+## The connection goes away with the object that owns `f`.
+static func on_fitted(f: Callable) -> void:
+	var fitter := (Engine.get_main_loop() as SceneTree).root.get_node_or_null("Screen") as ScreenFit
+	if fitter != null:
+		fitter.fitted.connect(f)
 
 
 static func vbox(sep := 2) -> VBoxContainer:

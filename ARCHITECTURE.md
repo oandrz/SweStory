@@ -2,7 +2,7 @@
 
 Owner: Software Architect (OIN-18). Status: **v2** (2026-12-31). It describes the career prototype as built on `main` (v0.1.4, PRs #6–#11) and sets the rules for changing it. v1 was written before any gameplay code existed and proposed a layout (`core/`, `systems/`, an `Events` bus, `Content`/`Save` autoloads) that the prototype didn't adopt. v2 follows the code instead of asking for a rewrite. Where this doc and the code disagree, raise it on the PR. Fix the code or update this doc, but don't leave the two out of step.
 
-Target: Godot **4.7.x**, GDScript only, **GL Compatibility** renderer (desktop and mobile), portrait 270×480 viewport (`expand` + `integer`), low-end Android and iOS phones. The art and display rules in `README.md` (pixel snapping, Nearest filter, `centered=false` sprites, wide-screen resize rule) still apply. This doc doesn't repeat them.
+Target: Godot **4.7.x**, GDScript only, **GL Compatibility** renderer (desktop and mobile), portrait 270×480 base viewport, fitted to each screen by the `Screen` autoload (README, *Pixel-art settings*), low-end Android and iOS phones. The art and display rules in `README.md` (pixel snapping, Nearest filter, `centered=false` sprites, wide-screen resize rule) still apply. This doc doesn't repeat them.
 
 ---
 
@@ -59,6 +59,7 @@ New top-level folders need a line here. Scratch output such as balance patches a
 |---|---|---|
 | `Data` | `scripts/core/data.gd` | Loads every file under `res://data/` at startup. `Data.b("dotted.path")` reads balance, `Data.s("dotted.path")` reads strings, `Data.money()` formats money. Read-only after load. `load_errors` collects problems. |
 | `Game` | `scripts/core/game.gd` | Owns the running `Sim`, the save file (§7) and the player settings (`user://settings.json`). Re-emits `Sim` signals for the UI. Saves on `NOTIFICATION_APPLICATION_PAUSED` and `WM_CLOSE_REQUEST`. |
+| `Screen` | `scripts/ui/screen_fit.gd` | Fits the root window to the screen (OIN-88): viewport size and whole-number or sharp fractional scale per window size, re-fitted on every resize. An autoload because it owns the root window's stretch, must be in place before the first frame of any scene (title, hub, tests and tools that load `main.tscn` directly), and has to survive `Main` rebuilding its children. Its `_process` only compares the window size, plus one rendering-server call per frame while a fractional fit is on. No game logic. |
 
 Rules:
 - Don't add an autoload without a note on the PR saying why a node owned by `Hub` or `Main` won't do.

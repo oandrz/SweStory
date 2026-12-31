@@ -48,6 +48,7 @@ func _ready() -> void:
 	Game.sim_changed.connect(refresh)
 	Game.toast.connect(_queue_toast)
 	get_viewport().size_changed.connect(_on_viewport_resized)
+	UIKit.on_fitted(_on_viewport_resized)
 	refresh()
 	if OS.is_debug_build() and "--autoplay" in OS.get_cmdline_user_args():
 		var dbg := DebugMenu.new(self)
@@ -223,7 +224,7 @@ func _build() -> void:
 
 
 func _safe_margins() -> Vector4:
-	return UIKit.safe_margins(get_viewport_rect().size)
+	return UIKit.safe_margins()
 
 
 func _stat_tap(c: Control, stat: String) -> Control:
@@ -245,7 +246,8 @@ func _stat_tip(stat: String) -> String:
 
 ## Rotation, folding/unfolding and split-screen resize the window while the game runs
 ## (OIN-37). Anchored controls follow by themselves; explicitly placed ones are re-placed
-## here. ModalLayer re-places its own panel and ribbon.
+## here. ModalLayer re-places its own panel and ribbon. Also runs on Screen.fitted, which
+## covers a scale change that keeps the viewport size (the insets still change, OIN-88).
 func _on_viewport_resized() -> void:
 	_apply_safe_insets()
 	_layout_office()
