@@ -16,6 +16,9 @@ BOOT_TIMEOUT=${SWE_ANDROID_BOOT_TIMEOUT:-300}
 
 die() { echo "android.sh: $*" >&2; exit 1; }
 
+# A relative path would mean a different folder depending on where you run this from.
+case "$STATE" in /*) ;; *) die "SWE_ANDROID_STATE must be an absolute path, got '$STATE'" ;; esac
+
 usage() {
 	cat <<'EOF'
 usage: tools/dev/android.sh <command>
@@ -71,6 +74,17 @@ init_state() {
 	fi
 	mkdir -p "$STATE/home/.android"
 	touch "$STATE/.swestory-android"
+}
+
+# Free means nobody holds the emulator's two ports or its private adb server's port, and no
+# emulator is still starting on it. Check ports one by one: given several, lsof only
+# succeeds if all of them are in use.
+port_free() {
+	local q
+	for q in "$1" $(($1 + 1)) $(($1 + 10000)); do
+		if lsof -nP -iTCP:"$q" -sTCP:LISTEN >/dev/null 2>&1; then return 1; fi
+	done
+	! pgrep -f -- "-avd swestory_$1 " >/dev/null
 }
 
 port() { cat "$STATE/port" 2>/dev/null || true; }
@@ -133,7 +147,7 @@ cmd_boot() {
 	init_state
 	p=
 	for try in $(seq 5600 2 5680); do
-		if ! lsof -nP -iTCP:"$try" -iTCP:$((try + 1)) -sTCP:LISTEN >/dev/null 2>&1; then p=$try; break; fi
+		if port_free "$try"; then p=$try; break; fi
 	done
 	[ -n "$p" ] || die "no free emulator port between 5600 and 5680"
 	echo "$p" > "$STATE/port"
@@ -265,6 +279,6 @@ cmd_stop() {
 
 case "${1:-}" in
 	doctor|boot|build|install|launch|shot|record|stop) c=$1; shift; "cmd_$c" "$@" ;;
-	adb) shift; need_running; run_adb "$@" ;;
+	adb) c=$1; shift; need_running; run_adb "$@" ;;
 	*) usage; [ -z "${1:-}" ] || exit 2 ;;
 esac
