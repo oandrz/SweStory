@@ -1,0 +1,43 @@
+{
+	"_doc": "Which sound plays when, and its limits (OIN-113). Changing a sound needs no code change: edit this file and add the WAV under audio/. A sound with several files plays them in turn. priority: when two sounds land within priority_window_ms, only the higher number plays. min_gap_ms: the sound plays at most once in that time, and a skipped one is silent. actions: the sound for each day, evening and weekend action; an empty string means the action has no sound of its own.",
+	"music": {
+		"file": "res://audio/music/mus_office_day.wav",
+		"fade_in_seconds": 2.0,
+		"on_title": false
+	},
+	"priority_window_ms": 150,
+	"sounds": {
+		"tap": {"files": ["res://audio/sfx/sfx_ui_tap.wav"], "priority": 1},
+		"card": {"files": ["res://audio/sfx/sfx_card_open.wav"], "priority": 2},
+		"work": {"files": ["res://audio/sfx/sfx_work_1.wav", "res://audio/sfx/sfx_work_2.wav", "res://audio/sfx/sfx_work_3.wav"], "priority": 3, "min_gap_ms": 1000},
+		"people": {"files": ["res://audio/sfx/sfx_people.wav"], "priority": 3},
+		"break": {"files": ["res://audio/sfx/sfx_break.wav"], "priority": 3},
+		"go_home": {"files": ["res://audio/sfx/sfx_go_home.wav"], "priority": 3},
+		"task_done": {"files": ["res://audio/sfx/sfx_task_done.wav"], "priority": 4},
+		"payday": {"files": ["res://audio/sfx/sfx_payday.wav"], "priority": 5}
+	},
+	"actions": {
+		"code": "work",
+		"fix_bug": "work",
+		"refactor": "work",
+		"design_doc": "work",
+		"learn": "work",
+		"study": "work",
+		"overtime": "work",
+		"side_project": "work",
+		"blog_post": "work",
+		"resume": "work",
+		"meeting": "people",
+		"help": "people",
+		"review": "people",
+		"interview": "people",
+		"hang_out": "people",
+		"social": "people",
+		"walk": "break",
+		"coffee": "break",
+		"rest": "break",
+		"treat": "break",
+		"go_home": "go_home",
+		"job_search": ""
+	}
+}

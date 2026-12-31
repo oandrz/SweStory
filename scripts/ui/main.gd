@@ -40,6 +40,7 @@ func _clear() -> void:
 
 func _show_title() -> void:
 	_clear()
+	Sound.start_music(true)
 	title_screen = _centered_column()
 	var col: VBoxContainer = title_screen.get_child(0)
 	var logo := UIKit.label("SWEStory", "LabelBold")

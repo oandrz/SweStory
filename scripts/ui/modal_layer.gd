@@ -182,6 +182,7 @@ func sync() -> void:
 	_clear()
 	_draw_modal(m)
 	_show()
+	UIKit.sound("payday" if m.type == "sprint_review" and float(m.pay) > 0 else "card")
 
 
 # =====================================================================================
@@ -382,6 +383,7 @@ func _planning(m: Dictionary) -> void:
 		cb.text = "%d  %s: %s%s" % [int(c.points), Data.s("task_types." + String(c.type)), String(c.title).left(22), tag]
 		cb.button_pressed = picked.get(int(c.id), false)
 		var cid := int(c.id)
+		UIKit.tap_sound(cb)
 		cb.toggled.connect(func(on):
 			picked[cid] = on
 			update.call())
@@ -613,6 +615,7 @@ func open_sheet(kind: String, data := {}) -> void:
 	sheet = kind
 	sheet_data = data
 	_draw_sheet()
+	UIKit.sound("card")  # not in _draw_sheet(), which also redraws an open sheet
 
 
 func close_sheet() -> void:
@@ -708,6 +711,7 @@ func _skill_picker() -> void:
 		cb.text = "Use course - %d left" % charges
 		cb.button_pressed = use_course
 		cb.custom_minimum_size = Vector2(INNER_W, 32)
+		UIKit.tap_sound(cb)
 		cb.toggled.connect(func(on): sheet_data.course = on)
 		body.add_child(cb)
 	for s in Sim.SKILLS:
@@ -810,9 +814,39 @@ func _settings() -> void:
 		cb.custom_minimum_size = Vector2(INNER_W, 32)
 		cb.button_pressed = bool(Game.settings.get(key[0], false))
 		var k: String = key[0]
+		UIKit.tap_sound(cb)
 		cb.toggled.connect(func(on):
 			Game.settings[k] = on
 			Game.save_settings())
 		body.add_child(cb)
-	_line("Audio is not in the prototype yet.").add_theme_color_override("font_color", UIKit.MUTED)
+	_volume_row("music")
+	_volume_row("sfx")
 	_back_button()
+
+
+## A - / + stepper for a volume in Game.settings, in 10% steps. Applies and saves at once.
+func _volume_row(key: String) -> void:
+	var row := UIKit.hbox(4)
+	var name_label := UIKit.label(Data.s("settings." + key))
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(name_label)
+	var minus := UIKit.button("-", Vector2(36, 32))
+	var value := UIKit.label("")
+	value.custom_minimum_size.x = 36
+	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var plus := UIKit.button("+", Vector2(36, 32))
+	var step := func(dirn: int):
+		var tenths := clampi(roundi(float(Game.settings[key]) * 10.0) + dirn, 0, 10)
+		value.text = "%d%%" % (tenths * 10)
+		minus.disabled = tenths == 0
+		plus.disabled = tenths == 10
+		if dirn != 0:
+			Game.settings[key] = tenths / 10.0
+			Game.save_settings()
+			Sound.apply_volume()
+	minus.pressed.connect(step.bind(-1))
+	plus.pressed.connect(step.bind(1))
+	for c in [minus, value, plus]:
+		row.add_child(c)
+	body.add_child(row)
+	step.call(0)

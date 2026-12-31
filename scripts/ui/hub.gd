@@ -49,6 +49,7 @@ func _ready() -> void:
 	Game.toast.connect(_queue_toast)
 	get_viewport().size_changed.connect(_on_viewport_resized)
 	UIKit.on_fitted(_on_viewport_resized)
+	Sound.start_music()
 	refresh()
 	if OS.is_debug_build() and "--autoplay" in OS.get_cmdline_user_args():
 		var dbg := DebugMenu.new(self)
@@ -449,7 +450,17 @@ func do_action(a: Dictionary) -> void:
 
 func _act(id: String, params: Dictionary) -> void:
 	modals.close_sheet()
-	sim.act(id, params)
+	_sim_act(id, params)
+
+
+## Every tray, sheet and Auto action goes through here, so each one gets its sound.
+func _sim_act(id: String, params := {}) -> void:
+	var sound := id
+	var forced = sim.st.day_state.forced_evening  # read first: act() moves on to the next day
+	if id == "forced_evening" and forced != null:
+		sound = forced if forced is String else String(forced.action)
+	if sim.act(id, params):
+		UIKit.action_sound(sound)
 
 
 func act_with_params(id: String, params: Dictionary) -> void:
@@ -471,7 +482,7 @@ func _maybe_auto() -> void:
 	get_tree().create_timer(0.35).timeout.connect(func():
 		_auto_pending = false
 		if auto_on and sim.st.stage == "block_action" and sim.current_modal().is_empty() and sim.action_enabled(last):
-			sim.act(last)
+			_sim_act(last)
 			office.play_action(last, bool(Game.settings.get("reduce_motion", false))))
 
 

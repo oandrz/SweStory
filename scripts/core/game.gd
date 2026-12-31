@@ -7,6 +7,7 @@ extends Node
 signal sim_changed
 signal toast(text: String)
 signal game_started
+signal task_completed
 
 const SAVE_PATH := "user://save.json"
 const TMP_PATH := "user://save.json.tmp"
@@ -14,6 +15,7 @@ const BAK_PATH := "user://save.json.bak"
 const SETTINGS_PATH := "user://settings.json"
 
 var sim: Sim
+var settings_path := SETTINGS_PATH  # tests point this at a scratch file
 var saving_enabled := true  # off for dev autoplay so it never touches the player's save
 var settings := {"auto_dismiss_standup": false, "reduce_motion": false, "music": 0.8, "sfx": 0.8, "text_speed": 1}
 
@@ -103,22 +105,26 @@ func _install(s: Sim) -> void:
 	sim.changed.connect(func(): sim_changed.emit())
 	sim.toast.connect(func(t): toast.emit(t))
 	sim.autosave_requested.connect(save_game)
+	sim.task_completed.connect(func(): task_completed.emit())
 
 
 func save_settings() -> void:
-	var f := FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
+	var f := FileAccess.open(settings_path, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(settings))
 
 
 func _load_settings() -> void:
-	var f := FileAccess.open(SETTINGS_PATH, FileAccess.READ)
+	var f := FileAccess.open(settings_path, FileAccess.READ)
 	if f == null:
 		return
 	var d = JSON.parse_string(f.get_as_text())
 	if d is Dictionary:
+		var defaults := settings.duplicate()
 		for k in d:
 			settings[k] = d[k]
+		for k in ["music", "sfx"]:  # volumes: 0 is silent, 1 is full
+			settings[k] = clampf(float(settings[k]), 0.0, 1.0) if settings[k] is float or settings[k] is int else defaults[k]
 
 
 func _notification(what: int) -> void:

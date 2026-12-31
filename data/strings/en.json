@@ -79,6 +79,7 @@
   "skills": {"cod": "Coding", "dbg": "Debugging", "arc": "Architecture", "com": "Communication", "ldr": "Leadership"},
   "skills_short": {"cod": "Cod", "dbg": "Dbg", "arc": "Arc", "com": "Com", "ldr": "Ldr"},
   "task_types": {"feature": "Feature", "bug": "Bug", "debt": "Debt", "design": "Design", "chore": "Chore"},
+  "settings": {"music": "Music", "sfx": "Effects"},
   "tips": {
     "overtime": "You worked late %d nights in a row. Evenings at home bring stress down.",
     "no_rest": "Weekends of Rest bring stress down a lot. Walks help during the day.",

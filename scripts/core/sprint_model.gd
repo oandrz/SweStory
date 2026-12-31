@@ -139,6 +139,7 @@ func _complete_task(t: Dictionary) -> void:
 	if int(st.sprint.active_task) == int(t.id):
 		var ot := open_tasks()
 		st.sprint.active_task = int(ot[0].id) if not ot.is_empty() else -1
+	sim.task_completed.emit()
 
 
 func bug_chance(t: Dictionary) -> float:
