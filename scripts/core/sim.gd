@@ -2089,7 +2089,9 @@ func _refresh_postings() -> void:
 		if int(st.employment.unemployed_weeks) >= int(D.b("jobs.unemployed_lower_after_weeks")):
 			# OIN-25: the lower posting is at a fixed employer when one is set, else a random tier.
 			var lid := String(D.b("jobs").get("unemployed_lower_employer", ""))
-			if lid == "":
+			if lid == "" or not D.employers.has(lid):
+				if lid != "":
+					push_warning("jobs.unemployed_lower_employer: unknown employer '%s'" % lid)
 				lid = ids[rng.randi_range(0, 2)]
 			var low := _make_posting(lid, maxi(1, lvl - 1), -float(D.b("jobs.unemployed_lower_threshold")))
 			# OIN-27 2b: the lower posting's pass chance is never below the floor.

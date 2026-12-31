@@ -40,7 +40,7 @@
   },
   "perf": {
     "quality_scaled": "Quality %d x shipped %d%%",
-    "gate_fail": "Outstanding needs Delivery 100 and Collab or Growth 60."
+    "gate_fail": "Outstanding needs Delivery %d and Collab or Growth %d."
   },
   "jobs": {
     "mod_resume": "Resume +%d",

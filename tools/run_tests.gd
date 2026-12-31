@@ -387,6 +387,15 @@ func test_oin25_balance() -> void:
 		check(ps.size() == 4, "no lower posting after 2 weeks unemployed")
 		check(ps[-1].employer_id == "pebblebyte", "lower posting not at Pebblebyte")
 		check(sim.interview_chance(ps[-1]) >= 0.25, "Pebblebyte lower posting below 25%")
+	# An unknown employer id falls back to a random tier instead of crashing.
+	var jobs: Dictionary = data.balance.jobs
+	jobs.unemployed_lower_employer = "no_such_employer"
+	sim._refresh_postings()
+	var ps2: Array = sim.st.job_market.postings
+	check(ps2.size() == 4 and data.employers.has(ps2[-1].employer_id), "unknown lower employer not handled")
+	jobs.unemployed_lower_employer = "pebblebyte"
+	# The gate-fail string takes the gate numbers from balance.json.
+	check(data.s("perf.gate_fail").count("%d") == 2, "perf.gate_fail must format the 2 gate numbers")
 
 
 # OIN-25: the standup sheet also opens on sprint day 1, scheduled/chained event days and in a PIP.
@@ -398,9 +407,8 @@ func test_oin25_standup_must_show() -> void:
 	sim.st.job.oncall_this_week = false
 	sim.st.day = 3  # sprint day 4, mid-week
 	sim.st.job.pip = {"active": false}
-	var quiet := not sim.events.has_event_due_today()
-	if quiet:
-		check(not sim._standup_must_show(), "standup forced on a plain day")
+	check(not sim.events.has_event_due_today(), "test day 3 is not a plain day (event due)")
+	check(not sim._standup_must_show(), "standup forced on a plain day")
 	sim.st.job.pip = {"active": true, "goals": []}
 	check(sim._standup_must_show(), "standup not forced during a PIP")
 	sim.st.job.pip = {"active": false}

@@ -428,8 +428,11 @@ func _perf_review(m: Dictionary) -> void:
 	_line("Score %d" % int(b.score), "LabelBold")
 	var colors := {"ni": UIKit.CORAL, "meets": UIKit.MUTED, "exceeds": UIKit.TEAL, "outstanding": UIKit.GREEN}
 	_stamp(String(m.rating_name).to_upper(), colors.get(b.rating, UIKit.MUTED))
-	if String(b.get("gate_failed", "")) == "outstanding":
-		_line(Data.s("perf.gate_fail")).add_theme_color_override("font_color", UIKit.CORAL)
+	# Only when the gate set the rating; an Extended Leave cap to Meets has a different reason.
+	if String(b.get("gate_failed", "")) == "outstanding" and String(b.rating) == "exceeds":
+		var gate: Dictionary = _rating_gate("outstanding")
+		_line(Data.s("perf.gate_fail") % [int(gate.get("delivery", 0)), int(gate.get("collab_or_growth", 0))]) \
+			.add_theme_color_override("font_color", UIKit.CORAL)
 	var money := "Raise +%d%%" % int(round(float(m.raise) * 100))
 	if float(m.bonus) > 0:
 		money += "  Bonus %s" % Data.money(float(m.bonus))
@@ -444,6 +447,14 @@ func _perf_review(m: Dictionary) -> void:
 			l.add_theme_color_override("font_color", UIKit.GREEN if c.met else UIKit.CORAL)
 		_committee_row(float(m.committee))
 	_continue()
+
+
+## OIN-25: the gate of a perf rating from balance.json, or {} if it has none.
+func _rating_gate(id: String) -> Dictionary:
+	for r in Data.b("perf.ratings", []):
+		if String(r.id) == id:
+			return r.get("gate", {})
+	return {}
 
 
 ## OIN-27 1c: the promotion committee's odds, shown once every other requirement is met.

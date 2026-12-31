@@ -6,6 +6,7 @@ func _init() -> void:
 	var data = DataScript.new()
 	var days_out := []
 	var best_first := []
+	var lower := []
 	for i in 60:
 		var sim := Sim.new(data)
 		sim.new_game("Bot", {"skin":0,"hair":0,"shirt":0}, 2000+i)
@@ -15,6 +16,7 @@ func _init() -> void:
 		while not sim.current_modal().is_empty(): bot.step()
 		bot.apply_jobs = true
 		sim.st.career.job_hopper_until = sim.quarter_abs() + 4
+		var lvl_before := sim.level()
 		sim._let_go()
 		var d0 := int(sim.st.day)
 		var bp := 0.0
@@ -24,11 +26,9 @@ func _init() -> void:
 			if not bot.step(): break
 			steps += 1
 		days_out.append(int(sim.st.day) - d0)
-		var lvl := sim.level()
-		best_first.append(lvl)
+		best_first.append(sim.level())
+		lower.append(sim.level() < lvl_before)
 	days_out.sort()
 	print("days unemployed: med %d p90 %d max %d" % [days_out[30], days_out[54], days_out[-1]])
-	var l1 := 0
-	for l in best_first: if l < 2: l1 += 1
-	print("rehired at lower level: %d/60 (levels %s)" % [l1, str(best_first)])
+	print("rehired below the pre-Let-Go level: %d/60 (levels %s)" % [lower.count(true), str(best_first)])
 	quit(0)

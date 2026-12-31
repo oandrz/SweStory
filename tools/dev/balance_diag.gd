@@ -15,7 +15,6 @@ func _init() -> void:
 	var warn := 0
 	var burn := 0
 	var rc := {}
-	var walks := 0
 	for i in seeds:
 		var sim := Sim.new(data)
 		sim.new_game("Bot", {"skin":0,"hair":0,"shirt":0}, 1000+i)
@@ -43,7 +42,7 @@ func _init() -> void:
 			var qb := int(sim.st.quarter_counters.burnouts)
 			if qb > lastb: burn += qb - lastb
 			lastb = qb
-			if sim.level() > last: promo[sim.level()].append(float(sim.st.day)/30.0)
+			if sim.level() > last and promo.has(sim.level()): promo[sim.level()].append(float(sim.st.day)/30.0)
 			last = sim.level()
 		peakS.append(pk)
 		if sim.level() == 3 and args.has("--why"):
@@ -51,7 +50,6 @@ func _init() -> void:
 			for c in sim.promotion_checklist():
 				if not c.met: un.append(c.label)
 			print("  stuck L3: ", un, " hist ", sim.st.job.rating_history.slice(-3), " denied ", sim.st.job.get("promo_denied", 0), " emp ", sim.st.job.employer_id)
-		walks += int(sim.st.get("stats_walks", 0))
 	print("style=%s seeds=%d" % [style, seeds])
 	for L in agg:
 		var a: Dictionary = agg[L]; var n := float(a.n)
@@ -61,6 +59,6 @@ func _init() -> void:
 		if arr.is_empty(): print("L%d 0%%" % l); continue
 		print("L%d %d%% p10 Q%.1f med Q%.1f p90 Q%.1f" % [l, 100*arr.size()/seeds, arr[int(arr.size()*0.1)], arr[arr.size()/2], arr[int(arr.size()*0.9)]])
 	peakS.sort()
-	print("ratings ", rc, " walks/run-year %.1f" % (float(walks)/seeds/(days/120.0)))
+	print("ratings ", rc)
 	print("peak stress median %.0f p90 %.0f; burnouts %d; warning events %d" % [peakS[seeds/2], peakS[int(seeds*0.9)], burn, warn])
 	quit(0)
