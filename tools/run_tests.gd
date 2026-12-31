@@ -23,6 +23,11 @@ func _init() -> void:
 	test_formulas()
 	test_level_sprints_carry_over()
 	test_shop_effects_from_data()
+	test_oin27_promotion_committee()
+	test_oin27_job_board()
+	test_oin27_counter_offer_window()
+	test_oin27_pacing()
+	test_oin27_legacy_midweekend_save()
 	for f in failures:
 		printerr("FAIL: ", f)
 	print("%d checks passed, %d failed" % [passed, failures.size()])
@@ -286,3 +291,137 @@ func test_shop_effects_from_data() -> void:
 func _finalize() -> void:
 	if is_instance_valid(data):
 		data.free()
+
+
+# OIN-27 1c: committee odds = base + 0.15 x Outstanding in last 3 + 0.25 x extra quarters.
+func test_oin27_promotion_committee() -> void:
+	var p := fresh(101)
+	var sim: Sim = p[0]
+	var need_q := maxi(int(data.level_info(1).min_quarters) + int(sim.employer().get("promo_quarters_mod", 0)), 1)
+	sim.st.job.quarters_at_level = need_q
+	sim.st.job.rating_history = ["exceeds"]
+	check(absf(sim.promotion_committee_chance() - 0.75) < 0.001, "committee base L1 not 0.75")
+	check(absf(sim.promotion_committee_chance(1) - 1.0) < 0.001, "committee +1 quarter not 1.0")
+	sim.st.job.rating_history = ["outstanding"]
+	check(absf(sim.promotion_committee_chance() - 0.90) < 0.001, "committee outstanding bonus wrong")
+	# All requirements met + chance 0: no promotion, a miss dialog instead.
+	var ch: Dictionary = data.balance.promotion.chance
+	var saved_base: Dictionary = ch.base.duplicate()
+	ch.base["1"] = -10.0
+	ch.per_extra_quarter = 0.0
+	sim.st.job.quarters_at_level = 9
+	sim.st.job.rep = 90.0
+	for s in Sim.SKILLS:
+		sim.st.skills[s].lvl = 9
+	sim.st.modals = []
+	check(sim.promotion_committee_row() == 0.0, "committee row not shown when all met")
+	check(not sim._promotion_check() and sim.level() == 1, "promoted despite 0% committee")
+	check(not sim.st.modals.is_empty() and String(sim.st.modals[-1].get("text", "")).contains("Calibration"), "no committee miss dialog")
+	ch.base = saved_base
+	ch.per_extra_quarter = 0.25
+	check(sim._promotion_check() and sim.level() == 2, "not promoted at 100% committee")
+	# Missing block = guaranteed (one-line revert).
+	data.balance.promotion.erase("chance")
+	check(sim.promotion_committee_chance() == 1.0, "missing promotion.chance not guaranteed")
+	data.balance.promotion["chance"] = ch
+
+
+# OIN-27 2a, 2b, 3: hopper penalty only while employed, lower-posting floor, 2 postings.
+func test_oin27_job_board() -> void:
+	var p := fresh(111)
+	var sim: Sim = p[0]
+	var cur: String = sim.st.job.employer_id
+	for i in 20:
+		sim._refresh_postings()
+		var ps: Array = sim.st.job_market.postings
+		check(ps.size() == 2, "employed board does not show 2 postings")
+		for po in ps:
+			check(po.employer_id != cur, "employed board shows the current employer")
+	var post: Dictionary = sim.st.job_market.postings[0]
+	sim.st.career.job_hopper_until = sim.quarter_abs() + 4
+	var employed_base := sim.interview_base(post)
+	sim.st.career.job_hopper_until = -1
+	check(absf(sim.interview_base(post) - employed_base - 15.0) < 0.001, "hopper penalty not applied while employed")
+	sim.debug_unemployed()
+	sim.st.career.job_hopper_until = sim.quarter_abs() + 4
+	sim.st.career.laid_off_until = -1
+	check(absf(sim.interview_base(post) - employed_base - 15.0) < 0.001, "hopper penalty applied while unemployed")
+	for s in Sim.SKILLS:
+		sim.st.skills[s].lvl = 1
+	sim.st.employment.unemployed_weeks = 10
+	sim._refresh_postings()
+	var ps: Array = sim.st.job_market.postings
+	check(ps.size() == 4, "unemployed board missing the lower posting")
+	check(sim.interview_chance(ps[-1]) >= 0.25, "lower posting below the 25% floor")
+	check(sim.posting_modifiers(ps[-1]).size() >= 1, "lower posting shows no modifier")
+
+
+# OIN-27 4: Q-4 is allowed again; Q-1..Q-3 are blocked.
+func test_oin27_counter_offer_window() -> void:
+	var p := fresh(121)
+	var sim: Sim = p[0]
+	sim.st.job.rep = 80.0
+	sim.st.day = 30 * 6
+	sim.st.job.counter_offer_quarter = sim.quarter_abs() - 4
+	check(sim.can_counter_offer(), "counter-offer blocked at Q-4")
+	sim.st.job.counter_offer_quarter = sim.quarter_abs() - 3
+	check(not sim.can_counter_offer(), "counter-offer allowed at Q-3")
+
+
+# OIN-27 5: one Weekend screen with the week summary, ribbon-eligible days, standup flags.
+func test_oin27_pacing() -> void:
+	var p := fresh(131)
+	var sim: Sim = p[0]
+	var bot: BalancedBot = p[1]
+	var seen := {}
+	var notable_by_wd := {}
+	var guard := 0
+	while int(sim.st.day) < 40 and guard < 5000:
+		var m := sim.current_modal()
+		if not m.is_empty():
+			seen[m.type] = int(seen.get(m.type, 0)) + 1
+			if m.type == "end_of_day":
+				var wd := int(m.day) % 5
+				notable_by_wd[wd] = bool(notable_by_wd.get(wd, false)) or bool(m.notable)
+				if wd == 4:
+					check(bool(m.notable), "Friday End of Day is not notable")
+			if m.type == "standup":
+				check(m.has("must_show") and String(m.get("badges", "")) != "", "standup missing must_show/badges")
+		if not bot.step():
+			break
+		guard += 1
+	check(int(seen.get("weekend", 0)) >= 7, "no merged Weekend screen")
+	check(int(seen.get("week_summary", 0)) == 0 and int(seen.get("weekend_intro", 0)) == 0, "old weekend screens still shown")
+	check(not bool(notable_by_wd.get(1, true)) or not bool(notable_by_wd.get(2, true)), "every midweek End of Day is notable")
+	check(bool(data.b("pacing.standup_auto_dismiss_default")), "standup auto-dismiss default not on")
+
+
+# OIN-27 5c: a pre-change save made mid-weekend (no weekend.settled) settles exactly once at weekend end.
+func test_oin27_legacy_midweekend_save() -> void:
+	var p := fresh(141)
+	var sim: Sim = p[0]
+	var bot: BalancedBot = p[1]
+	var guard := 0
+	while sim.st.stage != "weekend_action" and guard < 2000:
+		bot.step()
+		guard += 1
+	check(sim.st.stage == "weekend_action", "never reached the weekend")
+	sim.st.modals = []
+	# New path: already settled at weekend start, so weekend end deducts nothing.
+	var m0 := sim.money()
+	sim._weekend_end()
+	check(absf(sim.money() - m0) < 0.001 and sim.st.modals.is_empty(), "settled weekend charged twice")
+	check(not bool(sim.st.weekend.settled), "settled not reset (new path)")
+	# Legacy path: a save without the key.
+	sim.st.stage = "weekend_action"
+	sim.st.weekend.erase("settled")
+	var loaded := Sim.new(data)
+	check(loaded.load_save(JSON.parse_string(Sim.save_json(sim.to_save()))), "legacy weekend save did not load")
+	loaded.st.modals = []
+	var exp := loaded.weekly_expenses()
+	var m1 := loaded.money()
+	loaded._weekend_end()
+	var summaries: Array = loaded.st.modals.filter(func(x): return x.type == "week_summary")
+	check(summaries.size() == 1, "legacy weekend did not show one week summary")
+	check(absf(loaded.money() - (m1 - exp)) < 1.0 or int(loaded.st.career.ng_plus_count) > 0, "legacy weekend not charged once")
+	check(not bool(loaded.st.weekend.settled), "settled not reset (legacy path)")
