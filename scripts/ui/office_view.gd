@@ -2,11 +2,28 @@
 ## 16 x 14 tiles (256 x 224 px). Meeting nook top-left, coffee corner top-right, teammate
 ## desks in the middle, player desk front-centre, Null wandering. Walking is cosmetic only.
 ## Also builds the Home scene used on weekends, when unemployed and while away.
+## On tall screens set_area() extends the floor to fill the office band, adds a small
+## decorative lounge below the office and moves the home's living corner down (OIN-108).
 class_name OfficeView
 extends Node2D
 
 const W := 256
 const H := 224
+const TILE := 16
+const ROWS := 14
+## Lounge (OIN-104 decision): shown when the band is at least this much taller than the office.
+const LOUNGE_MIN_EXTRA := 80
+## Lounge props: [texture, top-left from the lounge origin o = (0, 224 + shift x 16)].
+const LOUNGE_PROPS := [
+	["prop_sofa", Vector2(107, 4)], ["prop_round_table", Vector2(113, 34)],
+	["prop_beanbag", Vector2(86, 36)], ["prop_beanbag", Vector2(154, 36)],
+	["prop_plant_large", Vector2(84, -6)], ["prop_plant_large", Vector2(236, 40)],
+	["prop_bookshelf", Vector2(8, 26)],
+]
+const LOUNGE_CAT_STOP := Vector2(190, 50)
+## Lounge rug: tile columns 5-10, rows 15-17 of the whole grid (plus shift).
+const LOUNGE_RUG_COLS := Vector2i(5, 10)
+const LOUNGE_RUG_ROWS := Vector2i(15, 17)
 const CHAR_OFFSET := Vector2(-8, -24)
 const FRAMES := "res://art/resources/sprite_frames/"
 const EVENING_TINT := Color(0.78, 0.76, 0.98)  # ~25% blue-violet (GDD 6.0)
@@ -25,6 +42,7 @@ var office: Node2D
 var home: Node2D
 var objects: Node2D
 var floor_layer: TileMapLayer
+var home_floor: TileMapLayer
 var player_seated: AnimatedSprite2D
 var player_walker: AnimatedSprite2D
 var player_marker: Sprite2D
@@ -35,8 +53,14 @@ var cat: CatSprite
 var home_worker: AnimatedSprite2D
 var _tex_cache := {}
 var _walk_tween: Tween
+var _cat_tween: Tween
 var _cat_points := [Vector2(52, 206), Vector2(206, 196), Vector2(236, 104), Vector2(150, 86)]
 var _cat_index := 0
+var _lounge_nodes: Array = []  # [node, top-left from o], built once
+var _home_movers: Array = []  # [node, position with no shift]
+var _rows := ROWS
+var _lounge_shift := -1  # -1: no lounge
+var _home_shift := 0
 
 const SEAT := Vector2(9, -14)
 const PLAYER_DESK := Vector2(111, 168)
@@ -102,10 +126,33 @@ func _anim(parent: Node, frames: String, anim: String, tl: Vector2, offset: Vect
 	return a
 
 
+## Fills `rows` rows, plus one column each side (-1 and 16) to cover the band's side strips.
+## Clears first, so rows and rug cells from an earlier size turn back into nothing/wood.
 func _floor(layer: TileMapLayer, rows: int, picker: Callable) -> void:
+	layer.clear()
 	for r in rows:
-		for c in 16:
+		for c in range(-1, 17):
 			layer.set_cell(Vector2i(c, r), 0, Vector2i(picker.call(r, c), 0))
+
+
+func _office_tile(r: int, c: int) -> int:
+	if r == 0: return WALL_U
+	if r == 1: return WALL_L
+	if r == 2: return SHADOW
+	if r >= 3 and r <= 6 and c >= 11: return KITCHEN
+	if r >= 4 and r <= 7 and c >= 1 and c <= 4: return RUG
+	if _lounge_shift >= 0 and c >= LOUNGE_RUG_COLS.x and c <= LOUNGE_RUG_COLS.y \
+			and r >= LOUNGE_RUG_ROWS.x + _lounge_shift and r <= LOUNGE_RUG_ROWS.y + _lounge_shift:
+		return RUG
+	return WOOD_B if posmod(r * 7 + c * 3, 5) == 0 else WOOD_A
+
+
+func _home_tile(r: int, c: int) -> int:
+	if r == 0: return WALL_U
+	if r == 1: return WALL_L
+	if r == 2: return SHADOW
+	if r >= 8 + _home_shift and r <= 12 + _home_shift and c >= 2 and c <= 9: return RUG
+	return WOOD_B if posmod(r * 5 + c * 3, 7) == 0 else WOOD_A
 
 
 ## Desk station: one node at the desk's bottom-centre; children draw in order
@@ -131,13 +178,7 @@ func _build_office() -> void:
 	floor_layer = TileMapLayer.new()
 	floor_layer.tile_set = load("res://art/resources/tileset_office.tres")
 	office.add_child(floor_layer)
-	_floor(floor_layer, 14, func(r, c):
-		if r == 0: return WALL_U
-		if r == 1: return WALL_L
-		if r == 2: return SHADOW
-		if r >= 3 and r <= 6 and c >= 11: return KITCHEN
-		if r >= 4 and r <= 7 and c >= 1 and c <= 4: return RUG
-		return WOOD_B if (r * 7 + c * 3) % 5 == 0 else WOOD_A)
+	_floor(floor_layer, _rows, _office_tile)
 
 	var wall := Node2D.new()
 	office.add_child(wall)
@@ -194,6 +235,12 @@ func _build_office() -> void:
 	_sprite(objects, "prop_bookshelf", Vector2(216, 172))
 	_sprite(objects, "prop_beanbag", Vector2(40, 196))
 
+	# Lounge below the office on tall screens (OIN-108). Built once, hidden until set_area().
+	for p: Array in LOUNGE_PROPS:
+		var s := _sprite(objects, p[0], Vector2(0, H) + p[1])
+		s.visible = false
+		_lounge_nodes.append([s, p[1]])
+
 	player_walker = _anim(objects, "char_player", "idle_down", Vector2(120, 186), CHAR_OFFSET)
 	player_walker.visible = false
 
@@ -204,15 +251,10 @@ func _build_office() -> void:
 
 # ---------------------------------------------------------------------------- home
 func _build_home() -> void:
-	var fl := TileMapLayer.new()
-	fl.tile_set = load("res://art/resources/tileset_office.tres")
-	home.add_child(fl)
-	_floor(fl, 14, func(r, c):
-		if r == 0: return WALL_U
-		if r == 1: return WALL_L
-		if r == 2: return SHADOW
-		if r >= 8 and r <= 12 and c >= 2 and c <= 9: return RUG
-		return WOOD_B if (r * 5 + c * 3) % 7 == 0 else WOOD_A)
+	home_floor = TileMapLayer.new()
+	home_floor.tile_set = load("res://art/resources/tileset_office.tres")
+	home.add_child(home_floor)
+	_floor(home_floor, _rows, _home_tile)
 	var wall := Node2D.new()
 	home.add_child(wall)
 	windows.append(_sprite(wall, "prop_window_day", Vector2(30, 3)))
@@ -225,12 +267,75 @@ func _build_home() -> void:
 	_sprite(obj, "prop_plant_large", Vector2(186, 40))
 	var st := _station(obj, Vector2(150, 96), "player", [["prop_laptop_back_a", 10, -3], ["prop_mug_red", 26, 0], ["prop_desk_lamp", 1, -6]])
 	home_worker = st.worker
-	_sprite(obj, "prop_sofa", Vector2(50, 150))
-	_sprite(obj, "prop_beanbag", Vector2(110, 170))
-	_sprite(obj, "prop_plant_large", Vector2(10, 136))
+	# The living corner moves down with the rug on tall screens (OIN-108).
+	var movers: Array = [_sprite(obj, "prop_sofa", Vector2(50, 150)), _sprite(obj, "prop_beanbag", Vector2(110, 170)),
+		_sprite(obj, "prop_plant_large", Vector2(10, 136))]
 	var hcat := CatSprite.new(1)
-	hcat.position = Vector2(70, 166)
+	hcat.position = Vector2(70, 173)  # just in front of the sofa, which used to hide it
 	obj.add_child(hcat)
+	movers.append(hcat)
+	for n: CanvasItem in movers:
+		_home_movers.append([n, n.position])
+
+
+# ---------------------------------------------------------------------------- area
+## Sizes both scenes to an office band `height` px tall (the scene sits at its top).
+## Cheap when nothing changed, so the hub can call it on every refresh.
+func set_area(height: float) -> void:
+	var h := floori(height)
+	var extra := h - H
+	var rows := maxi(ROWS, ceili(float(h) / TILE))
+	var shift := floori((extra - LOUNGE_MIN_EXTRA) / 2.0 / TILE) if extra >= LOUNGE_MIN_EXTRA else -1
+	var home_shift := maxi(0, floori(extra / 2.0 / TILE))
+	if rows == _rows and shift == _lounge_shift and home_shift == _home_shift:
+		return
+	var lounge_changed := shift != _lounge_shift
+	_rows = rows
+	_lounge_shift = shift
+	_home_shift = home_shift
+	_floor(floor_layer, _rows, _office_tile)
+	_floor(home_floor, _rows, _home_tile)
+	var o := lounge_origin()
+	for e: Array in _lounge_nodes:
+		var s: Sprite2D = e[0]
+		s.visible = shift >= 0
+		s.position = o + e[1] - s.offset
+	for e: Array in _home_movers:
+		e[0].position = e[1] + Vector2(0, _home_shift * TILE)
+	if lounge_changed and _cat_index >= _cat_points.size():
+		# The cat was in (or walking to) a lounge stop that is gone or has moved.
+		_cat_index = 0
+		cat.position = _cat_points[0]
+		_wander_cat()
+
+
+func lounge_visible() -> bool:
+	return _lounge_shift >= 0
+
+
+## Top-left of the lounge: (0, 224 + shift x 16).
+func lounge_origin() -> Vector2:
+	return Vector2(0, H + maxi(_lounge_shift, 0) * TILE)
+
+
+## Bounding box of everything the lounge draws, in office pixels (for tests).
+func lounge_rect() -> Rect2:
+	var o := lounge_origin()
+	var r := Rect2(o + Vector2(LOUNGE_RUG_COLS.x * TILE, (LOUNGE_RUG_ROWS.x - ROWS) * TILE),
+		Vector2((LOUNGE_RUG_COLS.y - LOUNGE_RUG_COLS.x + 1) * TILE, (LOUNGE_RUG_ROWS.y - LOUNGE_RUG_ROWS.x + 1) * TILE))
+	for e: Array in _lounge_nodes:
+		var s: Sprite2D = e[0]
+		r = r.merge(Rect2(o + e[1], s.texture.get_size() if s.texture else Vector2.ZERO))
+	r = r.merge(Rect2(o + LOUNGE_CAT_STOP, cat.custom_minimum_size if cat else Vector2.ZERO))
+	return r
+
+
+func cat_stops() -> Array:
+	return _cat_points + [lounge_origin() + LOUNGE_CAT_STOP] if lounge_visible() else _cat_points
+
+
+func rows() -> int:
+	return _rows
 
 
 # ---------------------------------------------------------------------------- state
@@ -302,14 +407,24 @@ func _walk_leg(from: Vector2, to: Vector2) -> void:
 	_walk_tween.tween_callback(func(): player_walker.play("idle_down"))
 
 
+## Null walks stop to stop. Only one tween chain is ever alive: a new walk kills the old.
 func _wander_cat() -> void:
 	if cat == null:
 		return
-	_cat_index = (_cat_index + 1) % _cat_points.size()
-	var to: Vector2 = _cat_points[_cat_index]
+	if _cat_tween:
+		_cat_tween.kill()
+	var stops := cat_stops()
+	_cat_index = (_cat_index + 1) % stops.size()
+	var to: Vector2 = stops[_cat_index]
 	cat.flip = to.x < cat.position.x
 	cat.queue_redraw()
-	var t := create_tween()
-	t.tween_property(cat, "position", to, cat.position.distance_to(to) / 18.0)
-	t.tween_interval(3.0)
-	t.tween_callback(_wander_cat)
+	_cat_tween = create_tween()
+	_cat_tween.tween_property(cat, "position", to, cat.position.distance_to(to) / 18.0)
+	_cat_tween.tween_interval(3.0)
+	_cat_tween.tween_callback(_wander_cat)
+
+
+## Where Null is heading (for tests).
+func cat_target() -> Vector2:
+	var stops := cat_stops()
+	return stops[_cat_index % stops.size()]
