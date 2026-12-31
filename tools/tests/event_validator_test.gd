@@ -1,4 +1,4 @@
-## Tests for the event validator (OIN-77): each rule gets a deliberately broken event and must
+## Tests for the event validator (OIN-77, OIN-78): each rule gets a deliberately broken event and must
 ## print exactly the expected errors. The broken events are in fixtures/broken_events.json, and
 ## cases that need more than one changed event, or changed balance, are written out below.
 ##   godot --headless --script res://tools/tests/event_validator_test.gd
@@ -16,16 +16,23 @@ var passed := 0
 
 
 func _init() -> void:
+	var script_errors := EventValidator.ScriptErrorCounter.new()
+	OS.add_logger(script_errors)
 	data = DataScript.new()
 	fixture = JSON.parse_string(FileAccess.get_file_as_string(FIXTURE))
 	test_shipped_content()
 	test_fixture_cases()
-	test_every_condition_has_a_value_check()
+	test_every_key_has_a_value_check()
 	test_chains_reach_scheduled_events()
 	test_code_events_must_exist()
 	test_code_flags_need_content()
 	test_values_shared_with_balance()
 	test_code_lists_match_source()
+	test_event_file_shape()
+	test_icons_match_ui_kit()
+	test_events_without_a_cooldown()
+	OS.remove_logger(script_errors)
+	check(script_errors.count == 0, "G25 %d script errors above: a rule crashed instead of reporting" % script_errors.count)
 	for f in failures:
 		printerr("FAIL: ", f)
 	print("%d checks passed, %d failed" % [passed, failures.size()])
@@ -60,10 +67,15 @@ func add_event(changes := {}) -> Dictionary:
 
 func _set_path(root, path: String, value) -> void:
 	var parts := Array(path.split("."))
-	var last: String = parts.pop_back()
+	var last = parts.pop_back()
 	for p in parts:
 		root = root[int(p)] if root is Array else root[p]
-	root[last] = value
+	if root is Array:
+		last = int(last)
+	if value is String and value == "<remove>":
+		root.erase(last)
+	else:
+		root[last] = value
 
 
 func test_shipped_content() -> void:
@@ -76,11 +88,23 @@ func test_fixture_cases() -> void:
 		expect(c.name, c.errors)
 
 
-## The "good value" case covers every condition key, so a new key must be added there too.
-func test_every_condition_has_a_value_check() -> void:
-	var used: Array = fixture.cases[1].set.conditions.keys()
+## The "good value" cases cover every condition and effect key, so a new key must be added there too.
+func test_every_key_has_a_value_check() -> void:
+	var conditions: Dictionary = _case("every condition key with a good value").conditions
 	for k in EventEngine.CONDITION_KEYS:
-		check(used.has(k), "condition '%s' has no good value in %s" % [k, FIXTURE])
+		check(conditions.has(k), "condition '%s' has no good value in %s" % [k, FIXTURE])
+	var effects: Dictionary = _case("every effect key with a good value").get("choices.0.outcomes.0.effects", {})
+	for k in EventEngine.EFFECT_KEYS:
+		check(effects.has(k), "effect '%s' has no good value in %s" % [k, FIXTURE])
+
+
+## What the named fixture case changes.
+func _case(name: String) -> Dictionary:
+	for c in fixture.cases:
+		if c.name == name:
+			return c.set
+	check(false, "no case '%s' in %s" % [name, FIXTURE])
+	return {"conditions": {}}
 
 
 func test_chains_reach_scheduled_events() -> void:
@@ -127,6 +151,8 @@ func test_values_shared_with_balance() -> void:
 
 
 ## The lists in event_engine.gd are kept by hand, so compare them with what scripts/ really use.
+## The scan only sees literal names. If code passes a flag or an event ID in a variable, add it to
+## the list by hand, and teach this scan about it.
 func test_code_lists_match_source() -> void:
 	var ids := {}
 	var flags := {}
@@ -145,6 +171,50 @@ func test_code_lists_match_source() -> void:
 	_same("CODE_FLAGS", EventEngine.CODE_FLAGS.keys(), flags.keys())
 	for f in flags:
 		_same("CODE_FLAGS." + f, EventEngine.CODE_FLAGS.get(f, []), flags[f].keys())
+
+
+func test_event_file_shape() -> void:
+	for c in [
+		[{"_doc": "Notes.", "events": []}, []],
+		[[1], ["bugs.json: must be an object with events, got [1]"]],
+		[{"event": []}, ["bugs.json: unknown key 'event'", "bugs.json: missing 'events'"]],
+		[{"events": 5}, ["bugs.json: events must be a list, got 5"]],
+	]:
+		var v := EventValidator.new(data)
+		v._check_event_file(c[0], "bugs.json")
+		check(v.errors == c[1], "G25 file %s\n    want: %s\n    got:  %s" % [c[0], c[1], v.errors])
+
+
+## The validator can't load ui_kit.gd, so its icon list is a copy. Read the original from the source.
+func test_icons_match_ui_kit() -> void:
+	var text := FileAccess.get_file_as_string("res://scripts/ui/ui_kit.gd")
+	var block := RegEx.create_from_string("const ICON_FILES := \\{([^}]*)\\}").search(text)
+	check(block != null, "G9 no ICON_FILES in ui_kit.gd")
+	if block == null:
+		return
+	var drawn: Array = []
+	for m in RegEx.create_from_string("\"(\\w+)\": \"(res://[^\"]+)\"").search_all(block.get_string(1)):
+		drawn.append(m.get_string(1))
+		check(ResourceLoader.exists(m.get_string(2)), "G9 icon '%s' has no file %s" % [m.get_string(1), m.get_string(2)])
+	var listed := EventValidator.ICONS.duplicate()
+	listed.sort()
+	drawn.sort()
+	check(listed == drawn, "G9 EventValidator.ICONS is out of step with UIKit.ICON_FILES\n    listed: %s\n    drawn:  %s" % [listed, drawn])
+
+
+## The G13 exemptions are safe only while every outcome clears the flag that lets the event appear.
+func test_events_without_a_cooldown() -> void:
+	for id in EventValidator.NO_COOLDOWN_NEEDED:
+		var e: Dictionary = data.events.get(id, {})
+		check(not e.is_empty(), "G13 %s is exempt, but doesn't exist" % id)
+		var conditions: Dictionary = e.get("conditions", {})
+		var triggers: Array = conditions.get("flags_all", []) + conditions.get("days_since_flag_gte", {}).keys()
+		for c in e.get("choices", []):
+			var branches: Dictionary = c.get("result", {"outcomes": c.get("outcomes", [])})
+			for b in branches:
+				for o in branches[b]:
+					check(o.effects.get("clear_flags", []).any(func(f): return triggers.has(f)),
+						"G13 %s is exempt, but '%s' doesn't clear its trigger flag" % [id, o.text])
 
 
 func _same(what: String, listed: Array, used: Array) -> void:

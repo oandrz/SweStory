@@ -122,7 +122,7 @@ The schema is defined by the key lists at the top of `scripts/core/event_engine.
 ### 6.2 Adding a new condition or effect key
 1. Add it to the key list in `event_engine.gd`.
 2. Implement it in `_cond()` or `apply_effects()`.
-3. Teach the validator (`tools/event_validator.gd`) its value type. A condition key without one fails validation.
+3. Teach the validator (`tools/event_validator.gd`) its value type. A key without one fails validation.
 4. Add a `run_tests.gd` case, and a broken event in `tools/tests/fixtures/broken_events.json`.
 5. Mention it in the PR.
 
