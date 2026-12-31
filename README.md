@@ -116,6 +116,20 @@ godot --headless --script res://tools/dev/pixel_diff.gd -- /tmp/shot.png docs/ar
 - **Theme variations**: `LabelBold` (money/level values), `LabelChip` (bold text inside a `PanelChip`), `LabelLight` (on dark), `PanelDark`, `PanelSelected`, `PanelChip`, `ButtonTab` (icon-over-text tab button), `BarEnergy`, `BarProgress`, `BarSkill`, `BarSocial` (40×7 / 30×7 HUD bars), `BarTask` (20×5 worker task bar over a head). The HUD energy bar adds `art/ui/bars/bar_ticks_energy_seg10_40x7.png` as a child `TextureRect` over the fill, at native size (10 pips).
 - **Font**: Desk 9 BMFont at size **13 only** (the theme default). Glyphs are white and tinted via `font_color`.
 
+## Audio pipeline
+All music and sound effects are generated from code (Python 3 standard library only). To rebuild and check them:
+```sh
+python3 audio/tools/gen_music.py      # audio/music/mus_office_day.wav, about 10 s
+python3 audio/tools/gen_sfx.py        # audio/sfx/*.wav
+python3 audio/tools/check_audio.py    # format, loop join, peaks, overlap clipping, loudness
+godot --headless --import
+godot --headless --script res://tools/tests/audio_import_test.gd   # QOA compression, exact loop, size budget
+```
+- **Format:** 16-bit 32 kHz WAV, music in stereo and effects in mono, imported with QOA compression.
+- **Loop points:** a new music track needs `edit/loop_mode=2` and `edit/loop_end=<frame count>` in its `.import` file. "Detect from WAV" drops the last sample.
+- **Levels:** music is -20 LUFS with peaks at -8 dB or lower, and effects peak at -10.5 dB or lower. That way the music and any two effects can't clip together at full volume, so don't boost them above 0 dB in playback.
+- The checks can't tell whether anything sounds good. That takes a person listening, ideally on a phone speaker.
+
 ## Builds
 Export presets are in `export_presets.cfg`. Output goes to `build/`, which is git-ignored. **No keystores, passwords or team IDs are committed.**
 

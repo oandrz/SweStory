@@ -21,6 +21,9 @@ res://
   art/                 Art pack (source PNGs, fonts, manifest). Owned by the Pixel Art Director.
     resources/         GENERATED TileSet + SpriteFrames (tools/build_art_resources.gd). Don't hand-edit.
     tools/             Python art generators (.gdignore).
+  audio/               Music and sound effects. Owned by the Music Director.
+    music/, sfx/       GENERATED WAVs (audio/tools/*.py). Don't hand-edit. Loop points live in the .import files.
+    tools/             Python audio generators and checks (.gdignore).
   ui/theme/            GENERATED swestory_theme.tres. Don't hand-edit.
   scenes/
     main.tscn          The game's root scene: one Control with scripts/ui/main.gd.
