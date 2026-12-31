@@ -171,6 +171,9 @@ EOF
 	done
 	# Skip the "Viewing full screen" hint, which would cover the game's first screenshot.
 	run_adb shell settings put secure immersive_mode_confirmations confirmed
+	# The emulator's Bluetooth service crash-loops without a virtual radio, and its error
+	# dialog could cover the game.
+	run_adb shell svc bluetooth disable > /dev/null 2>&1 || true
 	echo "ready: emulator-$p, Android $(run_adb shell getprop ro.build.version.release | tr -d '\r') (API $(run_adb shell getprop ro.build.version.sdk | tr -d '\r')), $((SECONDS - start))s"
 }
 

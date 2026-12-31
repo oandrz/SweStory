@@ -23,7 +23,7 @@ In the PR template, give the platform as "Android emulator", with the size and A
 ```sh
 tools/dev/android.sh adb shell input tap 540 1235                # x y, in screenshot pixels (1080x2400)
 tools/dev/android.sh adb shell input swipe 540 1800 540 900 300  # x1 y1 x2 y2 ms
-tools/dev/android.sh record /tmp/flow.mp4 20                     # 20 s; run it in the background and tap meanwhile
+tools/dev/android.sh record build/flow.mp4 20                     # 20 s; run it in the background and tap meanwhile
 tools/dev/android.sh adb logcat -d | grep -i godot               # script errors and crashes
 ```
 Take a screenshot, read the button's position from it, then tap. Scale the position back up if your viewer shrank the image. On a fresh install, *New Game* is at about `540 1235` and then *Start my career* at about `540 1700`.
@@ -38,6 +38,7 @@ If `doctor` says something is missing, **don't download it, accept a licence or 
 ## Sharing the machine
 - Each checkout gets its own emulator, port (5600 and up), adb server and data. Nobody shares a device, so nobody can install over your build.
 - Two people in the *same* checkout would share one emulator. Use a separate worktree.
+- `/tmp` is shared by every agent. Save scratch captures under your checkout's git-ignored `build/` folder, not as `/tmp/shot.png`, or someone else's file may replace yours.
 - At most two of these emulators run at once, because each needs a few GB of memory. If `boot` refuses, wait and try again. Don't stop one you didn't start.
 - Don't run plain `adb kill-server`, `pkill qemu` or similar. Use `stop`, which only touches your own.
 - Don't use the AVDs in Android Studio. They belong to the machine's owner and may show personal data.
