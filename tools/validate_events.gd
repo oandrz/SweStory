@@ -10,8 +10,15 @@ var data
 
 
 func _init() -> void:
+	var script_errors := EventValidator.ScriptErrorCounter.new()
+	OS.add_logger(script_errors)
 	data = DataScript.new()
-	var errors: Array = EventValidator.new(data).validate()
+	var validator := EventValidator.new(data)
+	validator.validate()
+	var errors: Array = validator.errors
+	if script_errors.count > 0:
+		errors.append("%d script error(s) while checking, see SCRIPT ERROR above. Part of the content wasn't checked" % script_errors.count)
+	OS.remove_logger(script_errors)
 	for e in errors:
 		printerr("ERROR: ", e)
 	print("validated %d events, %d errors" % [data.event_order.size(), errors.size()])
