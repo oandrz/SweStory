@@ -6,6 +6,7 @@ extends Control
 
 const PANEL_W := 262
 const INNER_W := 248
+const RIBBON_TOP := 84  # below the HUD and the toast row (toast sits at 58)
 
 var hub: Hub
 var sim: Sim
@@ -96,7 +97,7 @@ func _show_ribbon(m: Dictionary) -> void:
 	var d := UIKit.delta_line(m.deltas)
 	ribbon.text = (Data.s("pacing.eod_ribbon") % (int(m.day) + 1) + "  " + d) if d != "" else Data.s("pacing.eod_quiet") % (int(m.day) + 1)
 	ribbon.size = Vector2(INNER_W, 24)
-	ribbon.position = Vector2(floorf((get_viewport_rect().size.x - INNER_W) / 2.0), 84 + hub._safe_margins().y)
+	ribbon.position = Vector2(floorf((get_viewport_rect().size.x - INNER_W) / 2.0), RIBBON_TOP + hub._safe_margins().y)
 	ribbon.visible = true
 	var secs := float(Data.b("pacing.eod_ribbon_seconds", 1.5))
 	get_tree().create_timer(secs).timeout.connect(func():
@@ -134,6 +135,8 @@ func sync() -> void:
 	if ribbon.visible and not is_same(_ribbon_for, m):
 		ribbon.visible = false
 		_ribbon_for = null
+	if _expanded_eod != null and not is_same(_expanded_eod, m):
+		_expanded_eod = null
 	if m.is_empty():
 		shown_modal = null
 		if sheet == "":
@@ -520,15 +523,15 @@ func _weekend(m: Dictionary) -> void:
 	var v := UIKit.vbox(1)
 	strip.add_child(v)
 	v.add_child(UIKit.label(Data.s("pacing.week_header"), "LabelBold"))
-	v.add_child(UIKit.rich("[i:coin] Weekly costs: -%s" % Data.money(float(m.expenses)), INNER_W - 8))
+	v.add_child(UIKit.rich(Data.s("pacing.weekly_costs") % Data.money(float(m.expenses)), INNER_W - 8))
 	if String(m.oncall_note) != "":
 		v.add_child(UIKit.label(m.oncall_note, "", INNER_W - 8))
 	body.add_child(strip)
-	_title("Weekend!", "null")
-	_text("Sat and Sun: %d free block%s. Rest, learn or work on a side project." % [int(m.blocks), "" if int(m.blocks) == 1 else "s"])
+	_title(Data.s("pacing.weekend_title"), "null")
+	_text(Data.s("pacing.weekend_blocks") % [int(m.blocks), "" if int(m.blocks) == 1 else "s"])
 	if sim.on_call():
-		_text("[i:pager] Still on call this weekend.")
-	_continue("Start the weekend")
+		_text(Data.s("pacing.weekend_on_call"))
+	_continue(Data.s("pacing.weekend_start"))
 
 
 func _week_summary(m: Dictionary) -> void:

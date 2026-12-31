@@ -27,6 +27,7 @@ func _init() -> void:
 	test_oin27_job_board()
 	test_oin27_counter_offer_window()
 	test_oin27_pacing()
+	test_oin27_legacy_midweekend_save()
 	for f in failures:
 		printerr("FAIL: ", f)
 	print("%d checks passed, %d failed" % [passed, failures.size()])
@@ -393,3 +394,34 @@ func test_oin27_pacing() -> void:
 	check(int(seen.get("week_summary", 0)) == 0 and int(seen.get("weekend_intro", 0)) == 0, "old weekend screens still shown")
 	check(not bool(notable_by_wd.get(1, true)) or not bool(notable_by_wd.get(2, true)), "every midweek End of Day is notable")
 	check(bool(data.b("pacing.standup_auto_dismiss_default")), "standup auto-dismiss default not on")
+
+
+# OIN-27 5c: a pre-change save made mid-weekend (no weekend.settled) settles exactly once at weekend end.
+func test_oin27_legacy_midweekend_save() -> void:
+	var p := fresh(141)
+	var sim: Sim = p[0]
+	var bot: BalancedBot = p[1]
+	var guard := 0
+	while sim.st.stage != "weekend_action" and guard < 2000:
+		bot.step()
+		guard += 1
+	check(sim.st.stage == "weekend_action", "never reached the weekend")
+	sim.st.modals = []
+	# New path: already settled at weekend start, so weekend end deducts nothing.
+	var m0 := sim.money()
+	sim._weekend_end()
+	check(absf(sim.money() - m0) < 0.001 and sim.st.modals.is_empty(), "settled weekend charged twice")
+	check(not bool(sim.st.weekend.settled), "settled not reset (new path)")
+	# Legacy path: a save without the key.
+	sim.st.stage = "weekend_action"
+	sim.st.weekend.erase("settled")
+	var loaded := Sim.new(data)
+	check(loaded.load_save(JSON.parse_string(Sim.save_json(sim.to_save()))), "legacy weekend save did not load")
+	loaded.st.modals = []
+	var exp := loaded.weekly_expenses()
+	var m1 := loaded.money()
+	loaded._weekend_end()
+	var summaries: Array = loaded.st.modals.filter(func(x): return x.type == "week_summary")
+	check(summaries.size() == 1, "legacy weekend did not show one week summary")
+	check(absf(loaded.money() - (m1 - exp)) < 1.0 or int(loaded.st.career.ng_plus_count) > 0, "legacy weekend not charged once")
+	check(not bool(loaded.st.weekend.settled), "settled not reset (legacy path)")

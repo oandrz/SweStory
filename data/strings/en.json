@@ -55,7 +55,12 @@
     "no_meetings": "No meetings",
     "eod_ribbon": "Day %d done",
     "eod_quiet": "Day %d done, a quiet day",
-    "week_header": "Week done"
+    "week_header": "Week done",
+    "weekly_costs": "[i:coin] Weekly costs: -%s",
+    "weekend_title": "Weekend!",
+    "weekend_blocks": "Sat and Sun: %d free block%s. Rest, learn or work on a side project.",
+    "weekend_on_call": "[i:pager] Still on call this weekend.",
+    "weekend_start": "Start the weekend"
   },
   "blocks": ["Morning", "Midday", "Afternoon", "Evening"],
   "weekdays": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
