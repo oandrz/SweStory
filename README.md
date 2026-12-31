@@ -140,6 +140,8 @@ The macOS build is ad-hoc signed and not notarized. On first launch, right-click
 
 The package is `com.swestory.prototype`, min SDK 24, arm64-v8a + armeabi-v7a, portrait.
 
+To run a build on an emulator and capture a screenshot for a PR, see [docs/ANDROID_EMULATOR.md](docs/ANDROID_EMULATOR.md).
+
 ### iOS (needs the project owner's Apple developer account)
 iOS builds have to be signed with an Apple Developer Program membership, which only the account owner has. Steps:
 1. On a Mac with **Xcode** installed, open Xcode once and sign in with the Apple ID: *Xcode → Settings → Accounts*.
