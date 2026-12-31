@@ -4,7 +4,7 @@ Owner: Events and content (ARCHITECTURE.md §10). Written for OIN-19 / OIN-49 ag
 
 This guide explains how to add or change an event in `data/events/*.json` without reading any code. It describes what the engine (`scripts/core/event_engine.gd`) and the validator (`tools/event_validator.gd`, run by `tools/validate_events.gd`) do today. Where they behave oddly, that is noted inline and listed under [Known gaps](#14-known-gaps). If something here disagrees with the code, the code wins. Please raise it on a PR so this doc gets fixed.
 
-**Sources.** Each table has a **Source** line with the `file:line` it was checked against. Line numbers were last refreshed in the OIN-79 PR, on top of `main` at `84d2cec`. A PR that changes one of those lines should update this guide too (ARCHITECTURE.md §6.2). Short forms: `engine` = `scripts/core/event_engine.gd`, `validator` = `tools/event_validator.gd` (the rules; `tools/validate_events.gd` only runs them and sets the exit code), `sim` = `scripts/core/sim.gd`, and `week_cycle`, `sprint_model`, `career_model`, `job_market`, `action_tray` = the model scripts of the same name in `scripts/core/`.
+**Sources.** Each table has a **Source** line with the `file:line` it was checked against. Line numbers were last refreshed in the OIN-79 PR, on top of `main` at `0f8bba4`. A PR that changes one of those lines should update this guide too (ARCHITECTURE.md §6.2). Short forms: `engine` = `scripts/core/event_engine.gd`, `validator` = `tools/event_validator.gd` (the rules; `tools/validate_events.gd` only runs them and sets the exit code), `sim` = `scripts/core/sim.gd`, and `week_cycle`, `sprint_model`, `career_model`, `job_market`, `action_tray` = the model scripts of the same name in `scripts/core/`.
 
 **Quick start**
 1. Copy an existing event in the right family file (`data/events/<family>.json`) and give it a new `id`.
@@ -313,7 +313,7 @@ Source: task effects `engine:467-500`. `add_task` `engine:482, 560-575`, validat
 |---|---|---|---|
 | `type` | string | **required** | `feature`, `bug`, `debt`, `design` or `chore` (a key in `data/tasks.json`). |
 | `points` | int, 1 or more | **required** | Size. |
-| `title_key` | string | random title for the type | Despite the name, this is the **literal title**, not a strings key. Cap 30 chars. |
+| `title_key` | string | random title for the type, not one already in the sprint or backlog unless all are | Despite the name, this is the **literal title**, not a strings key. Cap 30 chars. |
 | `committed` | bool | `false` | `true` and a sprint is running: added to the sprint, with its points added to the commitment. Otherwise it goes to the backlog for the next planning. |
 | `hotfix` | bool | `false` | Make it a hotfix. |
 | `delivery_mult` | number above 0 | `1.0` | Multiplier on how much its points count towards delivery. |
@@ -360,7 +360,7 @@ Source: flags `engine:452, 518-524`, with `set_flag` at `sim:377-378` and expiry
 ### 8.1 Hooks
 A hook is a named piece of logic in code, for when the data can't express a rule. To add one, ask the events engineer.
 
-Source: condition hooks `engine:28, 439-446`, effect hooks `engine:29, 636-643`. Flags the simulation reads by name: `mentor` `sim:343`, `sprint_model:244, 347`, `ignored_warning` `career_model:83`, `heisenbug_open` `week_cycle:142`, `resume_ready` `job_market:25, 45`. States `engine:549-553`.
+Source: condition hooks `engine:28, 439-446`, effect hooks `engine:29, 636-643`. Flags the simulation reads by name: `mentor` `sim:343`, `sprint_model:261, 365`, `ignored_warning` `career_model:83`, `heisenbug_open` `week_cycle:142`, `resume_ready` `job_market:25, 45`. States `engine:549-553`.
 
 | Kind | Name | What it does |
 |---|---|---|
@@ -665,7 +665,7 @@ G15 | content gap    | scripts/core/event_engine.gd:502-507,582,640; scripts/cor
 G16 | engine feature | scripts/core/event_engine.gd:525-531; scripts/core/sim.gd:385-389; sprint_model.gd:72 | modifier.add is stored but never read, and only the efficiency stat is read. Since OIN-78 the validator rejects both as not implemented. Making them work needs sim.gd to read them, and waits until a design spec needs it | y | M
 G17 | docs           | data/balance.json events.max_random_per_day; scripts/core/event_engine.gd:97,106 | max_random_per_day isn't read. The one-per-day cap is a bool in the engine, so tuning the key does nothing. Wire it into the engine, or have the Balance owner delete it | n | S
 G18 | docs           | scripts/core/event_engine.gd:80-91 | a chain whose target fails its conditions on the due morning is dropped, with no retry and no log line. Chains ignore cooldown and limit. Documented in §6. It only needs engine work if a spec asks for a retry | n | S
-G22 | validator gap  | tools/run_tests.gd:124; scripts/ui/debug_menu.gd:179; tools/run_bot.gd:103 | the event count 41 is hard-coded three times: the all-events test asserts count >= 41 * 2, so it won't notice if the count drops, the debug menu shows "events seen %d/41", and the bot run prints "distinct overall %d/41" | n | S
+G22 | validator gap  | tools/run_tests.gd:125; scripts/ui/debug_menu.gd:179; tools/run_bot.gd:103 | the event count 41 is hard-coded three times: the all-events test asserts count >= 41 * 2, so it won't notice if the count drops, the debug menu shows "events seen %d/41", and the bot run prints "distinct overall %d/41" | n | S
 G23 | content gap    | data/events/career.json | the EV_TEAM_* events (category team) are in career.json, which breaks the one-file-per-family rule. Moving them changes the roll order (§1), so the CTO and Game Designer should decide | n | S
 G24 | validator gap  | tools/event_validator.gd:245 | a choice with no text passes the validator, because a missing text is checked as an empty string. The card then errors when it opens. run_tests.gd catches it, so CI does fail, but with a confusing message | n | S
 G26 | validator gap  | tools/event_validator.gd:524 | clear_flags names aren't cross-checked. A typo leaves the flag set, so EV_DEBT_COMES_DUE and EV_TEAM_FAVOR_RETURNED, which rely on clearing their trigger, would keep firing | n | S
