@@ -199,7 +199,8 @@
         "effects": {
          "skip_days": {
           "n": 2,
-          "start": "tomorrow"
+          "start": "tomorrow",
+          "kind": "conference"
          },
          "xp": {
           "com": 40
@@ -232,7 +233,8 @@
        "effects": {
         "skip_days": {
          "n": 2,
-         "start": "tomorrow"
+         "start": "tomorrow",
+         "kind": "conference"
         },
         "xp": {
          "arc": 30

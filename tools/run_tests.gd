@@ -40,6 +40,7 @@ func _init() -> void:
 	test_oin79_shipped_hints()
 	test_oin79_hint_if_else()
 	test_oin79_hint_rules()
+	test_oin80_effect_texts_and_skip_kind()
 	test_oin90_task_titles()
 	test_frame_stats()
 	for f in failures:
@@ -104,6 +105,7 @@ func test_all_events_resolve() -> void:
 	p[1].play_until_day(25)
 	var snap := Sim.save_json(sim.to_save())
 	var count := 0
+	var played := {}  # what the outcome cards say was played
 	for id in data.event_order:
 		var e: Dictionary = data.events[id]
 		for i in e.choices.size():
@@ -117,12 +119,49 @@ func test_all_events_resolve() -> void:
 				var m := s.current_modal()
 				check(m.get("type") == "event" and m.get("id") == id, "%s did not open" % id)
 				check(s.resolve_modal({"choice": i}), "%s choice %d did not resolve" % [id, i])
-				check(s.current_modal().get("type") == "event_outcome", "%s choice %d has no outcome card" % [id, i])
+				var outcome := s.current_modal()
+				check(outcome.get("type") == "event_outcome", "%s choice %d has no outcome card" % [id, i])
+				played["%s: %s" % [outcome.get("id"), outcome.get("choice")]] = true
 				var b := BalancedBot.new(s, "balanced", count)
 				check(b.play_until_day(int(s.st.day) + 6) >= 0, "%s choice %d: game stuck afterwards" % [id, i])
 				check(is_finite(s.money()) and s.energy() >= 0 and s.stress() <= 100, "%s choice %d: bad stats" % [id, i])
 				count += 1
-	check(count >= 41 * 2, "forced fewer events than expected")
+	# Read the files directly, so an event the loader drops is noticed too (OIN-80, G22).
+	var shipped := {}
+	for f in DirAccess.get_files_at("res://data/events"):
+		for e in JSON.parse_string(FileAccess.get_file_as_string("res://data/events/" + f)).events:
+			for c in e.choices:
+				shipped["%s: %s" % [e.id, c.text]] = true
+	check(not shipped.is_empty(), "no events in data/events")
+	for c in shipped:
+		check(played.has(c), "not played: " + c)
+	check(played.size() == shipped.size(), "played %d choices, but data/events has %d" % [played.size(), shipped.size()])
+
+
+## OIN-80 (G15): the texts that event effects show come from strings/en.json, and the away screen's
+## kind comes from the event data.
+func test_oin80_effect_texts_and_skip_kind() -> void:
+	var sim: Sim = fresh(80)[0]
+	var toasts: Array = []
+	sim.toast.connect(func(text: String) -> void: toasts.append(text))
+	sim.events.apply_effects({"hook": "mentor"}, {})
+	var key := "%d:%d" % [int(sim.st.day), int(sim.st.block)]
+	sim.st.forced_blocks = [{"key": key, "action": "help", "group": 1}]
+	sim.st.forced_rewards = [{"group": 1, "effects": {}}]
+	sim.action_tray._consume_forced_block()
+	check(toasts == ["Odessa is now your mentor.", "Onboarding buddy done!"], "OIN-80 toasts: %s" % [toasts])
+	sim.st.sprint.tasks = [sim.make_task("chore", 2, "Something else")]
+	sim.events.apply_effects({"swap_task_out": true}, {})
+	check(sim.st.sprint.tasks[0].title == "Benji's sharing ask", "OIN-80 swapped task: %s" % [sim.st.sprint.tasks[0].title])
+	for row in [["EV_LRN_CONFERENCE", "conference"], ["EV_WB_SNIFFLES", "sick"], ["EV_WB_BURNOUT_WARNING", "pto"]]:
+		var kinds := {}
+		for c in data.events[row[0]].choices:
+			for o in c.get("outcomes", []) + c.get("result", {}).get("success", []) + c.get("result", {}).get("fail", []):
+				if o.get("effects", {}).has("skip_days"):
+					sim.st.employment.skip_kind = ""
+					sim.events.apply_effects({"skip_days": o.effects.skip_days.merged({"n": 2}, true)}, {})
+					kinds[sim.st.employment.skip_kind] = true
+		check(kinds.keys() == [row[1]], "OIN-80 %s away kinds: %s" % [row[0], kinds.keys()])
 
 
 # GDD 3.9 burnout: rest of day + 3 days skipped, then S = 30.

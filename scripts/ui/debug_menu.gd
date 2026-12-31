@@ -176,7 +176,7 @@ func _refresh() -> void:
 		"quarter: " + JSON.stringify(qc),
 		"flags: " + JSON.stringify(sim.st.flags.keys()) + " mods: " + str(sim.st.modifiers.size()),
 		"perf now: " + (("D%.0f Q%.0f C%.0f G%.0f rep%+.1f bonus%.0f -> %d %s" % [b.delivery, b.quality, b.collab, b.growth, b.rep_term, b.perf_bonus, b.score, b.rating]) if not b.is_empty() else "-"),
-		"on-call p=%.2f  events seen %d/41" % [sim.oncall_incident_chance(), sim.st.career.seen_events.size()],
+		"on-call p=%.2f  events seen %d/%d" % [sim.oncall_incident_chance(), sim.st.career.seen_events.size(), sim.D.events.size()],
 		"log: " + " | ".join(sim.log_lines.slice(maxi(0, sim.log_lines.size() - 6))),
 	]
 	out.text = "\n".join(lines)

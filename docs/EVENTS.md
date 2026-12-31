@@ -4,7 +4,7 @@ Owner: Events and content (ARCHITECTURE.md §10). Written for OIN-19 / OIN-49 ag
 
 This guide explains how to add or change an event in `data/events/*.json` without reading any code. It describes what the engine (`scripts/core/event_engine.gd`) and the validator (`tools/event_validator.gd`, run by `tools/validate_events.gd`) do today. Where they behave oddly, that is noted inline and listed under [Known gaps](#14-known-gaps). If something here disagrees with the code, the code wins. Please raise it on a PR so this doc gets fixed.
 
-**Sources.** Each table has a **Source** line with the `file:line` it was checked against. Line numbers were last refreshed in the OIN-79 PR, on top of `main` at `0f8bba4`. A PR that changes one of those lines should update this guide too (ARCHITECTURE.md §6.2). Short forms: `engine` = `scripts/core/event_engine.gd`, `validator` = `tools/event_validator.gd` (the rules; `tools/validate_events.gd` only runs them and sets the exit code), `sim` = `scripts/core/sim.gd`, and `week_cycle`, `sprint_model`, `career_model`, `job_market`, `action_tray` = the model scripts of the same name in `scripts/core/`.
+**Sources.** Each table has a **Source** line with the `file:line` it was checked against. Line numbers were last refreshed in the OIN-80 PR, on top of OIN-79 at `d83d923`. A PR that changes one of those lines should update this guide too (ARCHITECTURE.md §6.2). Short forms: `engine` = `scripts/core/event_engine.gd`, `validator` = `tools/event_validator.gd` (the rules; `tools/validate_events.gd` only runs them and sets the exit code), `sim` = `scripts/core/sim.gd`, and `week_cycle`, `sprint_model`, `career_model`, `job_market`, `action_tray` = the model scripts of the same name in `scripts/core/`.
 
 **Quick start**
 1. Copy an existing event in the right family file (`data/events/<family>.json`) and give it a new `id`.
@@ -16,9 +16,9 @@ This guide explains how to add or change an event in `data/events/*.json` withou
 
 ## 1. Files and IDs
 
-- Events live in `data/events/*.json`. Each file is `{"events": [ ... ]}` and holds one event family (`bugs.json`, `meetings.json`, …). A top-level `"_doc"` key is allowed in the file for notes. A `"_doc"` key **inside an event is a validation error** (unknown key), and so is any other top-level key (`validator:179-181`).
+- Events live in `data/events/*.json`. Each file is `{"events": [ ... ]}` and holds one event family (`bugs.json`, `meetings.json`, …). A top-level `"_doc"` key is allowed in the file for notes. A `"_doc"` key **inside an event is a validation error** (unknown key), and so is any other top-level key (`validator:179-184`).
 - The game loads the files in **alphabetical order of file name**, then the events in array order. That order is used for weighted random picks. Moving an event, or adding one in the middle, changes which event a given seed rolls. That's fine, but bot tables from before and after the change won't match exactly.
-- **IDs** are `EV_<FAMILY>_<NAME>` in capitals, for example `EV_BUG_FRIDAY`. Only capitals, digits and `_` are allowed (`validator:191-193`). They must be unique across all files (the loader reports duplicates and the validator fails).
+- **IDs** are `EV_<FAMILY>_<NAME>` in capitals, for example `EV_BUG_FRIDAY`. Only capitals, digits and `_` are allowed (`validator:198-200`). They must be unique across all files (the loader reports duplicates and the validator fails).
 - **Never rename or delete a shipped ID** without the architect's agreement. Saves store event IDs in cooldowns, limits, the seen-events list, queued chains and queued cards, and removing one still needs a save migration (ARCHITECTURE.md §7). See the last row of the table below for what players would lose.
 
 ### 1.1 Changing a shipped event
@@ -44,7 +44,7 @@ Two choices in one event can't have the same text, because the match would be am
 
 Every key the engine reads. Any other key fails validation.
 
-Source: key list `engine:7-8`. Unknown and required keys `validator:187-190`. `tags` and `scheduled` in the random pool `engine:116-124`. `weight` and `weight_formula` `engine:139-148`, `validator:219-222`. `cooldown_days` `engine:179-180, 201-202`, `validator:223-227`. `limit` `engine:181-185, 189-195, 203-210`, `validator:225-236`, periods `engine:25`. `category` list `engine:34-35`, `validator:194-195`. `tags` check `validator:274-283`. `weight_formula` check `validator:287-319`, its variables `engine:37`. `portrait` `engine:26`, `validator:199-200`. `choices` count `validator:208-209`. Duplicate IDs and load order `scripts/core/data.gd:32-38, 41-51`.
+Source: key list `engine:7-8`. Unknown and required keys `validator:194-197`. `tags` and `scheduled` in the random pool `engine:116-124`. `weight` and `weight_formula` `engine:139-148`, `validator:226-229`. `cooldown_days` `engine:179-180, 201-202`, `validator:230-234`. `limit` `engine:181-185, 189-195, 203-210`, `validator:232-243`, periods `engine:25`. `category` list `engine:35-36`, `validator:201-202`. `tags` check `validator:281-290`. `weight_formula` check `validator:294-326`, its variables `engine:38`. `portrait` `engine:26`, `validator:206-207`. `choices` count `validator:215-216`. Duplicate IDs and load order `scripts/core/data.gd:32-38, 41-51`.
 
 | Key | Type | Default if omitted | Meaning |
 |---|---|---|---|
@@ -56,13 +56,15 @@ Source: key list `engine:7-8`. Unknown and required keys `validator:187-190`. `t
 | `portrait` | string | **required** | Who is talking. One of the IDs in §9. If you want the "?" portrait, write `"?"`. |
 | `weight` | number | `0` | Relative chance of being picked by the random roll (§5.3). Must be > 0 for a random event unless `weight_formula` is set. |
 | `weight_formula` | string or `null` | `null` | Replaces `weight` when set. A maths expression over `clout`, `rep`, `debt` and `level`, for example `"3 + clout / 10"`. The validator runs it for low, middle and high values of each at every level. It must parse, always give a number, and be above 0 for at least one of them. |
-| `cooldown_days` | int | `0` | After the event is shown on day *d*, it can't be shown again until day *d* + `cooldown_days`. `0` = no cooldown. A random event needs `cooldown_days` or a `limit`, so it can't show every day. The exceptions are listed in `NO_COOLDOWN_NEEDED` in the validator (`validator:23`): `EV_TEAM_FAVOR_RETURNED` and `EV_DEBT_COMES_DUE`, which need a flag to appear and clear it in every outcome. The validator checks that they clear it (`validator:361-363`). |
+| `cooldown_days` | int | `0` | After the event is shown on day *d*, it can't be shown again until day *d* + `cooldown_days`. `0` = no cooldown. A random event needs `cooldown_days` or a `limit`, so it can't show every day. The exceptions are listed in `NO_COOLDOWN_NEEDED` in the validator (`validator:23`): `EV_TEAM_FAVOR_RETURNED` and `EV_DEBT_COMES_DUE`, which need a flag to appear and clear it in every outcome. The validator checks that they clear it (`validator:368-370`). |
 | `limit` | object or `null` | `null` | `{"per": <period>, "count": <int>}`: show at most `count` times per period. Periods: `sprint`, `quarter`, `year`, `employer` (resets when you join a new employer, or rejoin), `game`. The GDD also lists `flag`, but it isn't built yet and the validator rejects it. |
 | `scheduled` | bool | `false` | `true` = never picked by the random roll. It only appears when something triggers it: the calendar, `sim.gd`, or a chain (§6). |
 | `conditions` | object | `{}` | All must be true for the event to be eligible (§3). |
 | `choices` | array | **required** | 1 to 3 choices (§4). |
 
 Every existing event writes out every key, even when it's the default. Please keep doing that: it makes files easy to compare.
+
+Write numbers without quotes, here and in conditions, choices and effects. The validator rejects `"weight": "1"`, although the engine would accept it.
 
 ## 3. Conditions
 
@@ -72,7 +74,7 @@ Every existing event writes out every key, even when it's the default. Please ke
 
 The validator checks every value against the tables below: calendar and level numbers must be whole and in range, other numbers must be numbers, and names must exist.
 
-Source: key list `engine:11-17`, values checked at `validator:379-483`. Implemented in `_cond()` at `engine:375-436`, one `match` arm per key in the order of the key list. Calendar sources: weekday is `sim:268` (0-based internally, so the engine adds 1 at `engine:383-384`), sprint day `sim:269`, quarter day `sim:270`. "Needs a sprint" is `engine:378`. `block` is `engine:385` with `Sim.BLOCK_NAMES` at `sim:23`. The evening never matches because the evening is its own stage (`sim:612-615`). Hooks `engine:28, 439-446`. At runtime an unknown key returns false with a warning (`engine:435-436`).
+Source: key list `engine:11-17`, values checked at `validator:386-490`. Implemented in `_cond()` at `engine:375-436`, one `match` arm per key in the order of the key list. Calendar sources: weekday is `sim:268` (0-based internally, so the engine adds 1 at `engine:383-384`), sprint day `sim:269`, quarter day `sim:270`. "Needs a sprint" is `engine:378`. `block` is `engine:385` with `Sim.BLOCK_NAMES` at `sim:23`. The evening never matches because the evening is its own stage (`sim:612-615`). Hooks `engine:28, 439-446`. At runtime an unknown key returns false with a warning (`engine:435-436`).
 
 ### Calendar
 
@@ -127,7 +129,7 @@ Source: key list `engine:11-17`, values checked at `validator:379-483`. Implemen
 
 ### 4.1 Choice keys
 
-Source: key list `engine:9`, checked at `validator:244`. `check`/`result`/`outcomes` rules `validator:251-271`. Resolution in `resolve_choice()` at `engine:291-318`: a check rolls and uses `result.success`/`result.fail`, and otherwise `outcomes` is used (`engine:296-300`). Which choice a button applies is in §1.1. `uses_block` only applies when the card opened during a block action (`engine:304-305`).
+Source: key list `engine:9`, checked at `validator:251`. `check`/`result`/`outcomes` rules `validator:258-278`. Resolution in `resolve_choice()` at `engine:291-318`: a check rolls and uses `result.success`/`result.fail`, and otherwise `outcomes` is used (`engine:296-300`). Which choice a button applies is in §1.1. `uses_block` only applies when the card opened during a block action (`engine:304-305`).
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
@@ -149,7 +151,7 @@ Chance of success = `check_base + check_per_level × (skill level − difficulty
 
 A branch is a choice's `outcomes`, or one of `result.success` / `result.fail`. The engine picks one outcome:
 
-Source: `pick_outcome()` at `engine:347-364`. If/else at `engine:348-356`, the single outcome at `engine:357-358`, and the chance walk at `engine:359-364` (when chances don't add up to 1.0, the last outcome takes the rest). Validator rules `validator:322-376`.
+Source: `pick_outcome()` at `engine:347-364`. If/else at `engine:348-356`, the single outcome at `engine:357-358`, and the chance walk at `engine:359-364` (when chances don't add up to 1.0, the last outcome takes the rest). Validator rules `validator:329-383`.
 
 1. **One outcome with no `chance`:** always that one.
 2. **Chance list:** every outcome has a `chance`, and the chances must add up to 1.0. One is picked at random by those chances.
@@ -159,7 +161,7 @@ Don't mix the three. When any outcome has `if` or `else`, the engine only looks 
 
 ### 4.4 Outcome keys
 
-Source: key list `engine:10`, checked at `validator:342`. Text cap `validator:343`. The outcome card and its deltas `engine:308-315`.
+Source: key list `engine:10`, checked at `validator:349`. Text cap `validator:350`. The outcome card and its deltas `engine:308-315`.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
@@ -224,7 +226,7 @@ Source: `_random_roll()` at `engine:95-107` (the daily flag is reset at `sim:512
 | `employer` | each time you join, rejoins included | `e<employer_id><joined_day>` |
 | `game` | never | `game` |
 
-- At most **one random event per day**. Scheduled, chained and code-triggered events don't count towards this and aren't stopped by it.
+- At most **one random event per day**. The cap is fixed in the engine and isn't tunable: `balance.json` has no key for it. To make random events rarer or more common, change `events.roll_p`. Scheduled, chained and code-triggered events don't count towards the cap and aren't stopped by it.
 - No random events on your first day at an employer.
 - Each block, the chance that a random event happens at all is `events.roll_p` (0.18).
 - If one happens, it's picked from every eligible event with `scheduled: false`, in proportion to its weight × the employer's `tag_weights` for each of its tags.
@@ -234,7 +236,7 @@ Source: `_random_roll()` at `engine:95-107` (the daily flag is reset at `sim:512
 
 These are `scheduled: true` and are pushed by `sim.gd`:
 
-Source: `SCHEDULED_DAY_EVENTS` at `engine:32, 76-78` through `try_scheduled()` at `engine:168-173`, which checks eligibility. Burnout warning `sim:624`. Layoff `career_model:42` (`try_scheduled`) and `sim:901`. On-call `week_cycle:156` and `sim:925`. Counter-offer `job_market:204`. `push_event()` skips eligibility, and so does `debug_force_event()` at `sim:875-878`.
+Source: `SCHEDULED_DAY_EVENTS` at `engine:33, 76-78` through `try_scheduled()` at `engine:168-173`, which checks eligibility. Burnout warning `sim:624`. Layoff `career_model:42` (`try_scheduled`) and `sim:901`. On-call `week_cycle:156` and `sim:925`. Counter-offer `job_market:204`. `push_event()` skips eligibility, and so does `debug_force_event()` at `sim:875-878`.
 
 | Event | Trigger | Checks eligibility? |
 |---|---|---|
@@ -246,11 +248,11 @@ Source: `SCHEDULED_DAY_EVENTS` at `engine:32, 76-78` through `try_scheduled()` a
 
 `EV_LRN_EARLY_EXPERT` and `EV_ONCALL_POSTMORTEM` are scheduled events that only appear through chains.
 
-A new scheduled event needs a trigger: a chain from another event, or a code change (talk to the events engineer). A scheduled event that nothing can start never appears, so the validator rejects it (`validator:92-105`). The events that code fires are listed in `EventEngine.CODE_FIRED_EVENTS` (`engine:40-41`). A new trigger in code goes in that list too.
+A new scheduled event needs a trigger: a chain from another event, or a code change (talk to the events engineer). A scheduled event that nothing can start never appears, so the validator rejects it (`validator:92-105`). The events that code fires are listed in `EventEngine.CODE_FIRED_EVENTS` (`engine:41-42`). A new trigger in code goes in that list too.
 
 ## 6. Chains
 
-Source: queued by the `chain` effect at `engine:554`, then popped and fired at `engine:80-91`. Only `check_conditions()` is checked, not `eligible()`. The validator checks the target exists at `validator:620-627`.
+Source: queued by the `chain` effect at `engine:550`, then popped and fired at `engine:80-91`. Only `check_conditions()` is checked, not `eligible()`. The validator checks the target exists at `validator:628-635`.
 
 A chain makes another event appear later:
 ```json
@@ -267,11 +269,11 @@ A chain makes another event appear later:
 
 `effects` is an object. Each key applies in turn. Numbers are added unless the table says otherwise. The validator checks every value and every key inside an object against the tables below (OIN-78).
 
-Source: key list `engine:18-24`, checked at `validator:487-627`. Implemented in `apply_effects()` at `engine:450-557`, one `match` arm per key. An unknown key only logs a warning at runtime (`engine:556-557`). Nested effects run from `action_tray:270-272` (`forced_blocks.then`), `sprint_model:134-135` (`on_complete`) and `career_model:18-20` (`on_quarter_end_unfinished`). In all three the context has no `follow` list, which is why `open_screen` does nothing there (`engine:547`).
+Source: key list `engine:18-24`, checked at `validator:494-635`. Implemented in `apply_effects()` at `engine:450-553`, one `match` arm per key. An unknown key only logs a warning at runtime (`engine:552-553`). Nested effects run from `action_tray:270-272` (`forced_blocks.then`), `sprint_model:134-135` (`on_complete`) and `career_model:18-20` (`on_quarter_end_unfinished`). In all three the context has no `follow` list, which is why `open_screen` does nothing there (`engine:543`).
 
 ### 7.1 Stats
 
-Source: `engine:456-466`. `xp` is checked at `validator:528-534`.
+Source: `engine:456-466`. `xp` is checked at `validator:535-541`.
 
 | Key | Value | Effect |
 |---|---|---|
@@ -287,7 +289,7 @@ Source: `engine:456-466`. `xp` is checked at `validator:528-534`.
 
 ### 7.2 Tasks and work
 
-Source: task effects `engine:467-500`. `add_task` `engine:482, 560-575`, validated at `validator:535-537, 555-570`. `swap_task_out` `engine:578-584`. Quarter counters `engine:532-538`.
+Source: task effects `engine:467-500`. `add_task` `engine:482, 556-571`, validated at `validator:542-544, 562-578`. `swap_task_out` `engine:574-580`. Quarter counters `engine:528-534`.
 
 | Key | Value | Effect |
 |---|---|---|
@@ -297,7 +299,7 @@ Source: task effects `engine:467-500`. `add_task` `engine:482, 560-575`, validat
 | `bug_chance_next` | number | Add to the bug chance of the next finished task (`-0.1` = 10 points less likely). |
 | `add_task` | object (below) | Add a task. |
 | `remove_active_task` | `true` | Remove the active task and take its points out of the sprint commitment. |
-| `swap_task_out` | `true` | Turn the first unstarted sprint task that isn't a hotfix or the staff project into "Benji's sharing ask" (a feature), so the commitment stays the same. The backlog isn't looked at. The title is fixed in code. |
+| `swap_task_out` | `true` | Turn the first unstarted sprint task that isn't a hotfix or the staff project into "Benji's sharing ask" (a feature), so the commitment stays the same. The backlog isn't looked at. The title is `events.sharing_ask_title` in `strings/en.json`; keep it within 30 characters, like other task titles. |
 | `complete_hotfix` | `true` | Finish the first open hotfix. |
 | `bonus_blocks` | `{"count": int, "eff_mult": number}` | Work `count` extra blocks on the active task at `eff_mult` efficiency. |
 | `escaped_bugs` | number | Add escaped bugs to this quarter's review. |
@@ -324,14 +326,14 @@ Nested effects (`on_complete`, `on_quarter_end_unfinished`, `forced_blocks.then`
 
 ### 7.3 Time and schedule
 
-Source: `engine:501-517`. `skip_days` kind by event ID `engine:502-507`. `force_evening` actions `engine:31`, validated at `validator:599-617`. `forced_blocks` `engine:587-608` and its completion `action_tray:264-274`. Meetings `engine:611-634`. `modifier` `engine:525-531`. Only `modifier_mult("efficiency")` reads modifiers (`sim:385-389`, `sprint_model:72`). Modifier expiry `sim:701-704`. `extra_oncall_week` `engine:539-541`.
+Source: `engine:501-513`. `skip_days` `engine:502-503`, its kinds `engine:31`, titles `_away()` in `scripts/ui/modal_layer.gd`, start and length `career_model:261-269`. `force_evening` actions `engine:32`, validated at `validator:607-625`. `forced_blocks` `engine:583-604` and its completion `action_tray:264-274`. Meetings `engine:607-630`. `modifier` `engine:521-527`. Only `modifier_mult("efficiency")` reads modifiers (`sim:385-389`, `sprint_model:72`). Modifier expiry `sim:701-704`. `extra_oncall_week` `engine:535-537`.
 
 | Key | Value | Effect |
 |---|---|---|
 | `skip_blocks` | `1` | Use up the current block. It can't skip more than that one. |
-| `skip_days` | `{"n": int, "start": "today" or "tomorrow"}` | Skip *n* days, starting with the rest of today or tomorrow (default tomorrow). The away screen says "At the conference" for `EV_LRN_CONFERENCE`, "Sick day" for `EV_WB_SNIFFLES` and "Day off" for every other event. That's decided by event ID in code. |
+| `skip_days` | `{"n": int, "start": "today" or "tomorrow", "kind": str}` | Skip *n* days, starting with the rest of today or tomorrow (default tomorrow). `kind` sets the title of the away screen: `"pto"` (default) "Day off", `"conference"` "At the conference", `"sick"` "Sick day". The away screen only shows on full days off. With `"start": "today"` the rest of today counts as the first day and has no away screen, so `n: 1` never shows one (gap G28). |
 | `force_evening` | string, or object | Tonight's evening action is fixed. String: `"overtime"`, `"study"`, `"hang_out"`, `"resume"` or `"go_home"`. Object: `{"action": ..., "free": bool, "skill": "<skill>", "xp": number}`. `free: true` makes `hang_out` cost nothing. `skill` and `xp` set what `study` trains and how much XP it gives. The other actions ignore these keys, so the validator rejects them there. |
-| `forced_blocks` | `{"action": str, "count": int, "within_days": int, "then": effects}` | Book `count` blocks within the next `within_days` days for a fixed action, avoiding meetings. Only `"help"` is allowed: the other actions never count as done, so `then` would never be applied. When all are done, `then` is applied and the toast "Onboarding buddy done!" shows. That text is fixed in code. |
+| `forced_blocks` | `{"action": str, "count": int, "within_days": int, "then": effects}` | Book `count` blocks within the next `within_days` days for a fixed action, avoiding meetings. Only `"help"` is allowed: the other actions never count as done, so `then` would never be applied. When all are done, `then` is applied and the toast "Onboarding buddy done!" shows (`events.buddy_toast` in `strings/en.json`). |
 | `consume_weekend_block` | int 1-2 | Take that many blocks from next weekend. |
 | `meeting_to_action` | `true` | If this block is a meeting, it becomes a work block. Otherwise one of today's meetings is cancelled. |
 | `meeting_also_code` | number above 0 | Until the end of the week, meetings also make this fraction of normal coding progress. |
@@ -341,7 +343,7 @@ Source: `engine:501-517`. `skip_days` kind by event ID `engine:502-507`. `force_
 
 ### 7.4 Career and story
 
-Source: flags `engine:452, 518-524`, with `set_flag` at `sim:377-378` and expiry at `sim:697-699`. `salary_mult` and `threshold_mod` `engine:542-545`. `open_screen` `engine:546-548`. `state` `engine:30, 549-553`, validated at `validator:526`. `chain` `engine:554`. `hook` `engine:29, 555, 636-643`, validated at `validator:527`.
+Source: flags `engine:452, 514-520`, with `set_flag` at `sim:377-378` and expiry at `sim:697-699`. `salary_mult` and `threshold_mod` `engine:538-541`. `open_screen` `engine:542-544`. `state` `engine:30, 545-549`, validated at `validator:533`. `chain` `engine:550`. `hook` `engine:29, 551, 632-639`, validated at `validator:534`.
 
 | Key | Value | Effect |
 |---|---|---|
@@ -360,12 +362,12 @@ Source: flags `engine:452, 518-524`, with `set_flag` at `sim:377-378` and expiry
 ### 8.1 Hooks
 A hook is a named piece of logic in code, for when the data can't express a rule. To add one, ask the events engineer.
 
-Source: condition hooks `engine:28, 439-446`, effect hooks `engine:29, 636-643`. Flags the simulation reads by name: `mentor` `sim:343`, `sprint_model:261, 365`, `ignored_warning` `career_model:83`, `heisenbug_open` `week_cycle:142`, `resume_ready` `job_market:25, 45`. States `engine:549-553`.
+Source: condition hooks `engine:28, 439-446`, effect hooks `engine:29, 632-639`. Flags the simulation reads by name: `mentor` `sim:343`, `sprint_model:261, 365`, `ignored_warning` `career_model:83`, `heisenbug_open` `week_cycle:142`, `resume_ready` `job_market:25, 45`. States `engine:545-549`.
 
 | Kind | Name | What it does |
 |---|---|---|
 | condition | `theo_oncall_next_week` | You're at least `oncall.unlock_level`, not on call this week, and not on call next week. |
-| effect | `mentor` | Sets the `mentor` flag and shows "Odessa is now your mentor." |
+| effect | `mentor` | Sets the `mentor` flag and shows "Odessa is now your mentor." (`events.mentor_toast` in `strings/en.json`). |
 | effect | `flaky_retry` | For `flaky_retry.days` days, up to `flaky_retry.blocks` work blocks can lose progress (`balance.json` `flaky_retry`). |
 
 ### 8.2 Flags
@@ -392,7 +394,7 @@ The validator checks that every flag that's read is set somewhere, and the other
 
 ## 9. Portraits
 
-Source: `engine:26`, validated at `validator:199-200`. Art mapping `scripts/ui/ui_kit.gd:28`.
+Source: `engine:26`, validated at `validator:206-207`. Art mapping `scripts/ui/ui_kit.gd:28`.
 
 | ID | Who | Shown today as |
 |---|---|---|
@@ -413,7 +415,7 @@ These are placeholders until the 48×48 portrait set lands (README "Known gaps")
 
 ## 10. Text: caps, glyphs and icons
 
-Source: glyphs `validator:17`, icons `validator:20`, the check itself `validator:157-173`, which caps apply where `validator:63, 197-198, 245, 343, 565, 639`. Icon art `scripts/ui/ui_kit.gd:17`.
+Source: glyphs `validator:17`, icons `validator:20`, the check itself `validator:157-173`, which caps apply where `validator:63, 204-205, 252, 350, 572, 647`. Icon art `scripts/ui/ui_kit.gd:17`.
 
 **Caps** (`balance.json` `text_caps`, counted in characters after icon tags are removed):
 
@@ -598,42 +600,43 @@ The "missed" table comes from throwaway probe events and from reading the code (
 | Authoring mistake | Error printed | Source |
 |---|---|---|
 | Unknown key in an event, choice, `check`, `result`, outcome, condition, effect or an object inside an effect, for example `level_minimum` or `reputation` | `conditions: unknown key 'level_minimum'` | `validator:138-141, 145-153`, used throughout |
-| Missing `id`, `category`, `title`, `text`, `portrait` (G8) or `choices` | `missing 'portrait'` | `validator:188-190` |
+| Missing `id`, `category`, `title`, `text`, `portrait` (G8) or `choices` | `missing 'portrait'` | `validator:195-197` |
 | Duplicate event ID, in any file | `duplicate event id EV_BUG_LOG_SPAM` | `data.gd:35-36`, reported at `validator:45` |
 | Text over its cap, a glyph the font doesn't have, emoji, an `[i:]` icon with no art (G9) | `title: glyph '(' is missing from the Desk 9 font` | `validator:157-173` |
 | An icon tag in an event title, choice label or task title (G9) | `title: icon tag 'pager' would show as plain text...` | `validator:163-164` |
-| Unknown portrait | `unknown portrait "..."` | `validator:199-200` |
-| `limit` with a bad shape, an unknown `per`, or a missing or zero `count` | `limit: missing 'count'` | `validator:232-236` |
-| Random event with no weight and no formula | `random event with zero weight` | `validator:221-222` |
-| **A missing cooldown**: a random event with neither `cooldown_days` nor `limit`, unless it's in `NO_COOLDOWN_NEEDED` (G13) | `random event with no cooldown_days and no limit, so it could show every day` | `validator:223-227` |
-| `weight`, `cooldown_days`, `scheduled` or `uses_block` of the wrong type | `cooldown_days must be a whole number, 0 or more, got "10"` | `validator:217-224, 250` |
-| 0 or more than 3 choices | `needs 1-3 choices` | `validator:208-209` |
-| Two choices in one event with the same text | `choice2: same text as another choice: 'Address every one'` | `validator:246-249` |
-| **Bad skill name in a `check`**, or a missing or bad `difficulty` | `choice0.check: skill must be one of cod, dbg, arc, com, ldr, got "debug"` | `validator:259-263` |
-| `check` without both result branches, or no `check` and no `outcomes` | `check needs result.success and result.fail`, `missing outcomes` | `validator:254-257, 266-271` |
-| A choice with both `check` and `outcomes`, or `result` without `check` (G5) | `has both check and outcomes, so the outcomes are never used` | `validator:252-253, 264-265` |
-| Empty branch | `no outcomes` | `validator:326-328` |
-| **Outcome chances that don't add up to 1.0**, or a chance that isn't above 0 and up to 1 | `choice0.fail: chances sum to 0.900, not 1.0` | `validator:344-350, 366-367` |
-| Several outcomes with neither chances nor if/else | `several outcomes but no chance or if/else` | `validator:371-372` |
-| Chance and if/else outcomes mixed in one branch, or one outcome with none of them (G6) | `mixes chance and if/else outcomes, so the chances are ignored`, `has no chance, if or else, so it's never picked` | `validator:364-370` |
-| `if` without `else`, more than one `else`, or `else: false` | `choice1: if without else` | `validator:354-356, 373-376` |
-| **Effect values of the wrong type or out of range**, and missing or bad values inside object effects: `"rep": "five"`, `add_task` with an unknown type, `skip_days` without `n`, `open_screen: "shop"` (G4) | `effects: rep must be a number, got "five"` | `validator:487-627` |
-| Effect options the engine ignores: `expires_days` without `set_flags`, `open_screen` in effects that run later, `free` on `force_evening` without `hang_out`, `skill` or `xp` without `study` (G4) | `force_evening: xp only works with study` | `validator:495-498, 607-617` |
-| On/off effects that aren't `true`, `skip_blocks` that isn't `1` (G14) | `task_rushed must be true, got false. Remove the key to turn it off` | `validator:459-461, 517-522` |
-| `modifier.add`, or a `modifier.stat` other than `efficiency` (G16) | `stat "focus" is not implemented, only efficiency is...` | `validator:584-590` |
-| **Dangling `chain` target** | `chain to unknown event 'EV_NOPE'` | `validator:623-625` |
-| A condition value that's out of range or the wrong type: `weekday: 6`, `block: "evening"`, `tier: "enterprise"`, `active_task_type: "featur"`, `stress_gte: "40"`, a bad skill in `skill_gte` (G2) | `conditions: weekday must be a whole number from 1 to 5, got 6` | `validator:379-483` |
+| Unknown portrait | `unknown portrait "..."` | `validator:206-207` |
+| `limit` with a bad shape, an unknown `per`, or a missing or zero `count` | `limit: missing 'count'` | `validator:239-243` |
+| Random event with no weight and no formula | `random event with zero weight` | `validator:228-229` |
+| **A missing cooldown**: a random event with neither `cooldown_days` nor `limit`, unless it's in `NO_COOLDOWN_NEEDED` (G13) | `random event with no cooldown_days and no limit, so it could show every day` | `validator:230-234` |
+| `weight`, `cooldown_days`, `scheduled` or `uses_block` of the wrong type | `cooldown_days must be a whole number, 0 or more, got "10"` | `validator:224-231, 257` |
+| 0 or more than 3 choices | `needs 1-3 choices` | `validator:215-216` |
+| Two choices in one event with the same text | `choice2: same text as another choice: 'Address every one'` | `validator:253-256` |
+| **Bad skill name in a `check`**, or a missing or bad `difficulty` | `choice0.check: skill must be one of cod, dbg, arc, com, ldr, got "debug"` | `validator:266-270` |
+| `check` without both result branches, or no `check` and no `outcomes` | `check needs result.success and result.fail`, `missing outcomes` | `validator:261-264, 273-278` |
+| A choice with both `check` and `outcomes`, or `result` without `check` (G5) | `has both check and outcomes, so the outcomes are never used` | `validator:259-260, 271-272` |
+| Empty branch | `no outcomes` | `validator:333-335` |
+| **Outcome chances that don't add up to 1.0**, or a chance that isn't above 0 and up to 1 | `choice0.fail: chances sum to 0.900, not 1.0` | `validator:351-357, 373-374` |
+| Several outcomes with neither chances nor if/else | `several outcomes but no chance or if/else` | `validator:378-379` |
+| Chance and if/else outcomes mixed in one branch, or one outcome with none of them (G6) | `mixes chance and if/else outcomes, so the chances are ignored`, `has no chance, if or else, so it's never picked` | `validator:371-377` |
+| `if` without `else`, more than one `else`, or `else: false` | `choice1: if without else` | `validator:361-363, 380-383` |
+| **Effect values of the wrong type or out of range**, and missing or bad values inside object effects: `"rep": "five"`, `add_task` with an unknown type, `skip_days` without `n`, `open_screen: "shop"` (G4) | `effects: rep must be a number, got "five"` | `validator:494-635` |
+| Effect options the engine ignores: `expires_days` without `set_flags`, `open_screen` in effects that run later, `free` on `force_evening` without `hang_out`, `skill` or `xp` without `study` (G4) | `force_evening: xp only works with study` | `validator:502-505, 615-625` |
+| On/off effects that aren't `true`, `skip_blocks` that isn't `1` (G14) | `task_rushed must be true, got false. Remove the key to turn it off` | `validator:466-468, 524-529` |
+| `modifier.add`, or a `modifier.stat` other than `efficiency` (G16) | `stat "focus" is not implemented, only efficiency is...` | `validator:592-598` |
+| **Dangling `chain` target** | `chain to unknown event 'EV_NOPE'` | `validator:631-633` |
+| A condition value that's out of range or the wrong type: `weekday: 6`, `block: "evening"`, `tier: "enterprise"`, `active_task_type: "featur"`, `stress_gte: "40"`, a bad skill in `skill_gte` (G2) | `conditions: weekday must be a whole number from 1 to 5, got 6` | `validator:386-490` |
 | **A flag that's read but never set**, or set but never read, in content or code (G3) | `reads flag 'mentr', but nothing sets it`, `sets flag 'leftover', but nothing reads it` | `validator:71-82` |
-| A `weight_formula` that doesn't parse, uses an unknown name, doesn't always give a number, or is never above 0 (G7) | `weight_formula 'clout +' doesn't parse: Expected expression.` | `validator:287-319` |
-| Unknown `category` or tag (G10) | `unknown tag "chaoss" (known: home, chaos, process)` | `validator:194-196, 274-283` |
-| An ID that isn't `EV_` plus capitals, digits and `_` (G10) | `id must look like EV_FAMILY_NAME (capitals, digits and _)` | `validator:191-193` |
+| A `weight_formula` that doesn't parse, uses an unknown name, doesn't always give a number, or is never above 0 (G7) | `weight_formula 'clout +' doesn't parse: Expected expression.` | `validator:294-326` |
+| Unknown `category` or tag (G10) | `unknown tag "chaoss" (known: home, chaos, process)` | `validator:201-203, 281-290` |
+| An ID that isn't `EV_` plus capitals, digits and `_` (G10) | `id must look like EV_FAMILY_NAME (capitals, digits and _)` | `validator:198-200` |
 | Removing an event that code uses by ID (G11) | `EV_ONCALL_MINOR: used by code, but missing from data/events` | `validator:85-88` |
 | **A `scheduled` event that nothing can start**: no code fires it, and no event that can appear chains to it (G11) | `scheduled, but no code fires it and no event that can appear chains to it` | `validator:92-105` |
-| `limit.per: "flag"` (G1) | `limit.per 'flag' is not implemented yet (GDD 3.10)...` | `validator:230-231` |
-| Unknown condition hook, effect hook, `state` or `force_evening` action | `unknown condition hook 'nope'`, `state must be one of ...` | `validator:410-412, 526-527, 599-606` |
+| `limit.per: "flag"` (G1) | `limit.per 'flag' is not implemented yet (GDD 3.10)...` | `validator:237-238` |
+| Unknown condition hook, effect hook, `state` or `force_evening` action | `unknown condition hook 'nope'`, `state must be one of ...` | `validator:417-419, 533-534, 607-614` |
 | `EV_WB_BURNOUT_WARNING.stress_gte` that doesn't match `stress.warning_at`, or `EV_ONCALL_SWAP.level_min` that doesn't match `oncall.unlock_level` (G20) | `conditions.level_min (2) must equal balance.json oncall.unlock_level (3)` | `validator:59-60, 108-115` |
-| JSON of the wrong shape: a number where a choice should be, `"chain": "EV_X"`, a file without an `events` list (G25) | `chain: must be an object with event_id, got "EV_X"` | `validator:145-153, 179-181, 204-207, 240-243, 322-341, 487-490` |
-| Broken content that no rule expects, such as an event that isn't an object (G25) | `1 script error(s) while checking, see SCRIPT ERROR above...` | `tools/validate_events.gd:19-20` |
+| JSON of the wrong shape: a number where a choice should be, `"chain": "EV_X"`, a file without an `events` list (G25) | `chain: must be an object with event_id, got "EV_X"` | `validator:145-153, 179-184, 211-214, 247-250, 329-348, 494-497` |
+| An entry in `events` that isn't an object, or has no `id` (OIN-80). The loader stops there, so expect a SCRIPT ERROR and follow-on errors too. Fix this one first | `bugs.json: events[0] must be an object with an id, got 5` | `validator:185-188` |
+| Broken content that no rule expects (G25) | `1 script error(s) while checking, see SCRIPT ERROR above...` | `tools/validate_events.gd:19-20` |
 
 **Missed today** (the validator reports 0 errors for all of these)
 
@@ -648,32 +651,30 @@ The "missed" table comes from throwaway probe events and from reading the code (
 ### 12.3 Playing your event
 In a debug build, triple-tap the calendar to open the debug menu, pick the event in the event list and force it. Forcing skips conditions, cooldowns and limits, so you also need to check that the conditions work in normal play.
 
-`run_tests.gd` forces every event in `data/events/` and plays every choice twice with different seeds, so a new event is covered automatically. It catches crashes, cards that don't resolve, and impossible stats. It doesn't check that the event ever fires in normal play. The bot run lists events that were `never seen`.
+`run_tests.gd` forces every event in `data/events/` and plays every choice twice with different seeds, so a new event is covered automatically. It then compares what was played with the event files, and fails if any event or choice was missed. It catches crashes, cards that don't resolve, and impossible stats. It doesn't check that the event ever fires in normal play. The bot run lists events that were `never seen`.
 
 ## 13. Adding a new condition, effect, hook, portrait or state
 These need code, so they aren't designer changes. Follow ARCHITECTURE.md §6.2: add the key to the key list in `event_engine.gd`, implement it, teach the validator its value type (it fails on a key without one), add a `run_tests.gd` case, update this guide, and mention it in the PR.
 
 ## 14. Known gaps
 
-Found while writing this guide (OIN-49, with the CTO additions from OIN-51; G24 is from OIN-75 and G25 to G27 from OIN-77). The CTO triages from this list, and a gap is removed when it's fixed. Format: `ID | type | file:line | why it matters | touches sim.gd? | size`.
+Found while writing this guide (OIN-49, with the CTO additions from OIN-51; G24 is from OIN-75, G25 to G27 from OIN-77 and G28 from OIN-80). The CTO triages from this list, and a gap is removed when it's fixed. Format: `ID | type | file:line | why it matters | touches sim.gd? | size`.
 
 G24 was confirmed with a throwaway probe event (§12.2). The rest come from reading the code.
 
 ```
 G12 | validator gap  | scripts/core/data.gd:35-38; tools/event_validator.gd:51-52 | duplicate IDs are reported, but event_order holds the ID twice and events[] keeps the second copy, so the validator checks the second copy twice and the first never. data.gd is "Shared, change with care" | n | S
-G15 | content gap    | scripts/core/event_engine.gd:502-507,582,640; scripts/core/action_tray.gd:273 | player-facing content lives in code: the skip_days away label is chosen by event ID, plus the "Benji's sharing ask" title, the mentor toast and the "Onboarding buddy done!" toast. None of it is in strings/en.json or glyph-checked. The first three are engine-only, but the toast is in action_tray.gd (sim.gd before OIN-53) | y | S
-G16 | engine feature | scripts/core/event_engine.gd:525-531; scripts/core/sim.gd:385-389; sprint_model.gd:72 | modifier.add is stored but never read, and only the efficiency stat is read. Since OIN-78 the validator rejects both as not implemented. Making them work needs sim.gd to read them, and waits until a design spec needs it | y | M
-G17 | docs           | data/balance.json events.max_random_per_day; scripts/core/event_engine.gd:97,106 | max_random_per_day isn't read. The one-per-day cap is a bool in the engine, so tuning the key does nothing. Wire it into the engine, or have the Balance owner delete it | n | S
+G16 | engine feature | scripts/core/event_engine.gd:521-527; scripts/core/sim.gd:385-389; sprint_model.gd:72 | modifier.add is stored but never read, and only the efficiency stat is read. Since OIN-78 the validator rejects both as not implemented. Making them work needs sim.gd to read them, and waits until a design spec needs it | y | M
 G18 | docs           | scripts/core/event_engine.gd:80-91 | a chain whose target fails its conditions on the due morning is dropped, with no retry and no log line. Chains ignore cooldown and limit. Documented in §6. It only needs engine work if a spec asks for a retry | n | S
-G22 | validator gap  | tools/run_tests.gd:125; scripts/ui/debug_menu.gd:179; tools/run_bot.gd:103 | the event count 41 is hard-coded three times: the all-events test asserts count >= 41 * 2, so it won't notice if the count drops, the debug menu shows "events seen %d/41", and the bot run prints "distinct overall %d/41" | n | S
 G23 | content gap    | data/events/career.json | the EV_TEAM_* events (category team) are in career.json, which breaks the one-file-per-family rule. Moving them changes the roll order (§1), so the CTO and Game Designer should decide | n | S
-G24 | validator gap  | tools/event_validator.gd:245 | a choice with no text passes the validator, because a missing text is checked as an empty string. The card then errors when it opens. run_tests.gd catches it, so CI does fail, but with a confusing message | n | S
-G26 | validator gap  | tools/event_validator.gd:524 | clear_flags names aren't cross-checked. A typo leaves the flag set, so EV_DEBT_COMES_DUE and EV_TEAM_FAVOR_RETURNED, which rely on clearing their trigger, would keep firing | n | S
-G27 | validator gap  | tools/event_validator.gd:390-435 | contradictory conditions (level_min above level_max, weekday outside weekday_in) and thresholds a stat can't reach (stress_gte 150) still make a dead event | n | S
+G24 | validator gap  | tools/event_validator.gd:252 | a choice with no text passes the validator, because a missing text is checked as an empty string. The card then errors when it opens. run_tests.gd catches it, so CI does fail, but with a confusing message | n | S
+G26 | validator gap  | tools/event_validator.gd:531 | clear_flags names aren't cross-checked. A typo leaves the flag set, so EV_DEBT_COMES_DUE and EV_TEAM_FAVOR_RETURNED, which rely on clearing their trigger, would keep firing | n | S
+G27 | validator gap  | tools/event_validator.gd:397-442 | contradictory conditions (level_min above level_max, weekday outside weekday_in) and thresholds a stat can't reach (stress_gte 150) still make a dead event | n | S
+G28 | content gap    | data/events/wellbeing.json EV_WB_SNIFFLES; scripts/core/career_model.gd:261-269 | the "Sick day" away screen never shows. EV_WB_SNIFFLES is the only event with kind "sick", and it skips 1 day starting today, which only uses up the rest of today. Fine if the outcome card is enough, otherwise it needs n: 2 or start: "tomorrow", which is a design call | n | S
 ```
 
-G21 (queued cards resolved by choice position) was fixed in OIN-75. See §1.1. G1, G2, G3, G7, G10, G11 and G20 were fixed in OIN-77, and G4, G5, G6, G8, G9, G13, G14, G25 and the validator half of G16 in OIN-78. See §12.2. G19 (hints that hid mixed outcomes) was fixed in OIN-79. See §4.5.
+G21 (queued cards resolved by choice position) was fixed in OIN-75. See §1.1. G1, G2, G3, G7, G10, G11 and G20 were fixed in OIN-77, and G4, G5, G6, G8, G9, G13, G14, G25 and the validator half of G16 in OIN-78. See §12.2. G19 (hints that hid mixed outcomes) was fixed in OIN-79. See §4.5. G15 (player-facing text in code), G17 (the unused `max_random_per_day` key) and G22 (the hard-coded event count) were fixed in OIN-80. See §7.3, §5.3 and §12.3.
 
-**Needs `sim.gd`:** G15 (the toast only) and G16. Sequence them after the move-only `sim.gd` split (ARCHITECTURE.md §10, OIN-53). After it, G15's toast is in `action_tray.gd` and G16's efficiency read in `sprint_model.gd`. Everything else lives in `event_engine.gd`, `validate_events.gd`, `run_tests.gd`, data or docs, plus `data.gd` for G12, which is a shared file and gets a small, announced PR.
+**Needs `sim.gd` or a model script:** G16 only. Its efficiency read is in `sprint_model.gd`. Everything else lives in `event_engine.gd`, `event_validator.gd`, `run_tests.gd`, data or docs, plus `data.gd` for G12, which is a shared file and gets a small, announced PR.
 
 **Not a gap:** in the 10-seed, 120-day bot run, `EV_JOB_COUNTER_OFFER` and `EV_CR_NEW_HIRE_PR` (L3+) are never seen. That's expected from their gates. No text, glyph or chance errors were found in the 41 shipped events.

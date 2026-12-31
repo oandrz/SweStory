@@ -83,7 +83,7 @@ func _check_flags() -> void:
 
 
 func _check_code_events() -> void:
-	for id in EventEngine.CODE_FIRED_EVENTS + EventEngine.CODE_NAMED_EVENTS:
+	for id in EventEngine.CODE_FIRED_EVENTS:
 		if not data.events.has(id):
 			_err(id, "used by code, but missing from data/events")
 
@@ -177,8 +177,15 @@ func _text(t, cap: int, where: String, icons := true) -> void:
 
 ## data.gd loads no events from a file of another shape, and doesn't say so.
 func _check_event_file(content, w: String) -> void:
-	if _object(content, ["events"], ["_doc"], w) and content.has("events") and not (content.events is Array):
+	if not _object(content, ["events"], ["_doc"], w) or not content.has("events"):
+		return
+	if not (content.events is Array):
 		_err(w, "events must be a list, got %s" % _show(content.events))
+		return
+	for i in content.events.size():
+		var e = content.events[i]
+		if not (e is Dictionary and e.has("id")):
+			_err(w, "events[%d] must be an object with an id, got %s" % [i, _show(e).left(80)])
 
 
 func _check_event(e: Dictionary) -> void:
@@ -538,7 +545,7 @@ func _effect_value(k: String, v, w: String) -> void:
 		"bonus_blocks":
 			_object_values(v, ["count", "eff_mult"], [], kw)
 		"skip_days":
-			_object_values(v, ["n"], ["start"], kw)
+			_object_values(v, ["n"], ["start", "kind"], kw)
 		"meetings_per_week_delta":
 			if _object(v, ["value"], ["days"], kw):
 				_meetings_delta(v, kw)
@@ -566,6 +573,7 @@ func _object_values(d, required: Array, optional: Array, w: String) -> void:
 			"committed", "hotfix": _bool(k, v, w)
 			"delivery_mult", "eff_mult": _above_zero(k, v, w)
 			"start": _one_of(k, v, ["today", "tomorrow"], w)
+			"kind": _one_of(k, v, EventEngine.SKIP_KINDS, w)
 			"action": _one_of(k, v, FORCED_BLOCK_ACTIONS, w)
 			"on_complete", "on_quarter_end_unfinished", "then": _effects(v, w + "." + k, true)
 			_: _err(w, "'%s' has no value check, add one to tools/event_validator.gd" % k)
