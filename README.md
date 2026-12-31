@@ -51,7 +51,7 @@ CI (`.github/workflows/ci.yml`) runs the validator, the test suite and a 10-seed
 | Path | What |
 |---|---|
 | `data/` | **All designer-tunable content.** `balance.json` (every constant from GDD 1-5), `events/*.json` (41 events), `employers.json`, `shop.json`, `tasks.json` (task titles), `strings/en.json` (UI text), `cosmetics.json` (empty schema, GDD 8.4). |
-| `scripts/core/` | `sim.gd`: the rules engine (pure logic, no nodes, no file IO). `event_engine.gd`: conditions, selection and effects. `data.gd` (autoload `Data`) and `game.gd` (autoload `Game`: save file and settings). |
+| `scripts/core/` | `sim.gd`: the rules engine (pure logic, no nodes, no file IO): state, calendar, day pipeline and public API, with the rules split into `week_cycle.gd`, `sprint_model.gd`, `career_model.gd`, `job_market.gd` and `action_tray.gd` (ARCHITECTURE.md §10). `event_engine.gd`: conditions, selection and effects. `data.gd` (autoload `Data`) and `game.gd` (autoload `Game`: save file and settings). |
 | `scripts/ui/` | Office Hub, office scene, modal layer, debug menu, title and avatar creator. The UI is built in code with the art pack theme. |
 | `scripts/bot/` | Auto-play bot used by tests, balance runs and the debug menu. |
 | `tools/` | Headless validator, tests, bot runner and the art resource builders. |
@@ -60,7 +60,7 @@ CI (`.github/workflows/ci.yml`) runs the validator, the test suite and a 10-seed
 
 ### Tuning content without code
 - **Balance:** edit `data/balance.json`. Keys follow the GDD sections and each block has a `_doc` note.
-- **Events:** add or edit entries in `data/events/<category>.json` using the schema in GDD 3.10, then run the validator. It rejects:
+- **Events:** add or edit entries in `data/events/<category>.json` using the schema in GDD 3.10, then run the validator. [docs/EVENTS.md](docs/EVENTS.md) is the authoring guide. It rejects:
   - unknown keys
   - chances that don't sum to 1.0
   - text over its cap (body 140, choice 28, outcome 100, task title 30)

@@ -17,7 +17,7 @@ func _init() -> void:
 		bot.apply_jobs = true
 		sim.st.career.job_hopper_until = sim.quarter_abs() + 4
 		var lvl_before := sim.level()
-		sim._let_go()
+		sim.career_model._let_go()
 		var d0 := int(sim.st.day)
 		var bp := 0.0
 		var steps := 0
