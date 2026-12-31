@@ -133,22 +133,28 @@ func _check_taps(probes: Array, sz: Vector2i) -> void:
 
 ## 1080x2400 and 720x1600 share a 270x600 viewport, so Godot sends no size_changed when
 ## switching between them, but the scale (4x to 2.67x) and so the insets change. The hub
-## must re-place itself anyway (Screen's fitted signal). Uses a made-up safe area with a
-## 120 px cutout band, because the real one is empty on desktop.
+## must re-place itself anyway (Screen's fitted signal), and so must the open sheet
+## (ModalLayer). Uses a made-up safe area with a 120 px cutout band and a 96 px navigation
+## bar, because the real one is empty on desktop.
 func _check_insets_follow_scale(hub: Hub) -> void:
 	var root := get_tree().root
 	var fitter := root.get_node_or_null("Screen")
 	check(fitter != null and "safe_area_override" in fitter, "no Screen.safe_area_override to inject a cutout with")
 	if fitter == null or not "safe_area_override" in fitter:
 		return
-	for step in [[Vector2i(1080, 2400), 30], [Vector2i(720, 1600), 45], [Vector2i(1080, 2400), 30]]:
+	# [window, top inset, bottom inset] in art pixels: 120 px and 96 px at 4x, then at 2.67x.
+	for step in [[Vector2i(1080, 2400), 30, 24], [Vector2i(720, 1600), 45, 36], [Vector2i(1080, 2400), 30, 24]]:
 		var sz: Vector2i = step[0]
-		fitter.safe_area_override = Rect2(0, 120, sz.x, sz.y - 120)
+		fitter.safe_area_override = Rect2(0, 120, sz.x, sz.y - 120 - 96)
 		root.size = sz
 		for i in 3:
 			await get_tree().process_frame
 		var want := 4 + int(step[1])  # Hub: 4 px gap below the top inset
 		check(is_equal_approx(hub.column.offset_top, want), "%dx%d with a 120 px cutout: column top at %d, want %d (insets not refreshed after a scale change)" % [sz.x, sz.y, hub.column.offset_top, want])
+		# ModalLayer: the sheet sits 8 px above the bottom inset (floored to a whole pixel).
+		var sheet_bottom := hub.get_viewport_rect().size.y - 8 - int(step[2])
+		var p: Rect2 = hub.modals.panel.get_global_rect()
+		check(p.end.y <= sheet_bottom and p.end.y > sheet_bottom - 1, "%dx%d with a 96 px navigation bar: sheet bottom at %.1f, want %d (ModalLayer insets not refreshed after a scale change)" % [sz.x, sz.y, p.end.y, sheet_bottom])
 	fitter.safe_area_override = Rect2()
 	root.size = Vector2i(1080, 1920)
 	for i in 3:
