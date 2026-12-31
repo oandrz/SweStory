@@ -65,6 +65,10 @@ find_templates() {
 }
 
 init_state() {
+	# `stop` deletes this folder, so never adopt one that already holds something else.
+	if [ ! -f "$STATE/.swestory-android" ] && [ -n "$(ls -A "$STATE" 2>/dev/null)" ]; then
+		die "$STATE already exists and isn't an emulator state folder. Set SWE_ANDROID_STATE to a new path."
+	fi
 	mkdir -p "$STATE/home/.android"
 	touch "$STATE/.swestory-android"
 }
