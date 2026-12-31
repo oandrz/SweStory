@@ -534,9 +534,14 @@ func _day_start() -> void:
 	st.stage = "block_start"
 
 
-## OIN-27 5a: the standup sheet still opens on an interview day or the first day of an on-call week.
+## OIN-27 5a / OIN-25: the standup sheet still opens on an interview day, the first day of an
+## on-call week, sprint day 1, a day with a scheduled or chained event, and during a PIP.
 func _standup_must_show() -> bool:
 	if on_call() and weekday() == 0:
+		return true
+	if sprint_day() == 1 or bool(st.job.pip.get("active", false)):
+		return true
+	if events.has_event_due_today():
 		return true
 	for iv in st.job_market.interviews:
 		if int(String(iv.key).get_slice(":", 0)) == int(st.day):
@@ -1660,6 +1665,10 @@ func perf_review_breakdown() -> Dictionary:
 	var dlv := minf(float(p.delivery_cap), 100.0 * float(qc.delivered_points) / maxf(exp, 0.01))
 	var q := clampf(float(p.quality.base) - float(p.quality.per_escape) * float(qc.escaped_bugs)
 		- float(p.quality.per_incident) * int(qc.incidents_caused) + float(p.quality.per_debt_task) * int(qc.debt_tasks_done), 0, 100)
+	# OIN-25: Quality only counts for the work that shipped (Quality x clamp(Delivery / 100)).
+	var q_scale := clampf(dlv / 100.0, 0.0, 1.0) if p.get("quality_delivery_scale", false) else 1.0
+	var q_raw := q
+	q *= q_scale
 	var c := clampf(float(p.collab.per_review) * int(qc.reviews) + float(p.collab.per_help) * int(qc.helps)
 		+ float(p.collab.per_collab) * int(qc.collab_event_points), 0, 100)
 	var g := clampf(float(p.growth.per_learn) * int(qc.learn_blocks) + float(p.growth.per_levelup) * int(qc.skill_levelups), 0, 100)
@@ -1670,13 +1679,29 @@ func perf_review_breakdown() -> Dictionary:
 		- float(p.burnout_penalty) * burn - (float(p.ignored_warning_penalty) if has_flag("ignored_warning") and burn > 0 else 0.0)
 	var score := int(floor(clampf(raw, 0, 100) + 0.5))
 	var rating := "ni"
+	var gate_failed := ""
 	for r in p.ratings:
-		if score >= int(r.min):
-			rating = String(r.id)
+		if score < int(r.min):
+			continue
+		# OIN-25: a rating's gate must also pass, else the player keeps the rating below it.
+		if not _rating_gate_ok(r.get("gate", {}), dlv, c, g):
+			gate_failed = String(r.id)
+			continue
+		rating = String(r.id)
 	if qc.extended_leave and RATING_ORDER.find(rating) > RATING_ORDER.find("meets"):
 		rating = "meets"
 	return {"delivery": dlv, "quality": q, "collab": c, "growth": g, "rep_term": rep_term, "perf_bonus": float(qc.perf_bonus),
-		"burnouts": burn, "score": score, "rating": rating, "weights": w}
+		"burnouts": burn, "score": score, "rating": rating, "weights": w,
+		"quality_raw": q_raw, "quality_scale": q_scale, "gate_failed": gate_failed}
+
+
+## OIN-25: a rating gate {delivery, collab_or_growth}. An empty gate always passes.
+static func _rating_gate_ok(gate: Dictionary, dlv: float, c: float, g: float) -> bool:
+	if gate.has("delivery") and dlv < float(gate.delivery):
+		return false
+	if gate.has("collab_or_growth") and maxf(c, g) < float(gate.collab_or_growth):
+		return false
+	return true
 
 
 func rating_info(id: String) -> Dictionary:
@@ -2062,7 +2087,11 @@ func _refresh_postings() -> void:
 		for id in ids:
 			postings.append(_make_posting(id, lvl))
 		if int(st.employment.unemployed_weeks) >= int(D.b("jobs.unemployed_lower_after_weeks")):
-			var low := _make_posting(ids[rng.randi_range(0, 2)], maxi(1, lvl - 1), -float(D.b("jobs.unemployed_lower_threshold")))
+			# OIN-25: the lower posting is at a fixed employer when one is set, else a random tier.
+			var lid := String(D.b("jobs").get("unemployed_lower_employer", ""))
+			if lid == "":
+				lid = ids[rng.randi_range(0, 2)]
+			var low := _make_posting(lid, maxi(1, lvl - 1), -float(D.b("jobs.unemployed_lower_threshold")))
 			# OIN-27 2b: the lower posting's pass chance is never below the floor.
 			var floor_c := float(D.b("jobs").get("lower_posting_min_chance", 0.0))
 			var guard := 0

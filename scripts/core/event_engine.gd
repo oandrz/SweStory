@@ -127,6 +127,23 @@ func event_weight(e: Dictionary) -> float:
 	return float(e.get("weight", 0))
 
 
+## OIN-25: true when a scheduled or chained event will fire at today's first block.
+## Side-effect free, so the standup can ask before on_block_start() runs.
+func has_event_due_today() -> bool:
+	var st := sim.st
+	if sim.employed():
+		for id in SCHEDULED_DAY_EVENTS:
+			var e: Dictionary = D().events.get(id, {})
+			if not e.is_empty() and eligible(e):
+				return true
+	for c in st.event_state.chains:
+		if int(c.due_day) <= int(st.day):
+			var e: Dictionary = D().events.get(c.event_id, {})
+			if not e.is_empty() and check_conditions(e.get("conditions", {})):
+				return true
+	return false
+
+
 func try_scheduled(id: String) -> bool:
 	var e: Dictionary = D().events.get(id, {})
 	if e.is_empty() or not eligible(e):
