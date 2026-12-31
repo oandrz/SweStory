@@ -37,6 +37,7 @@ godot --headless --path . res://tools/tests/save_safety_test.tscn       # atomic
 godot --headless --path . res://tools/tests/debug_menu_touch_test.tscn  # debug menu fits a 270 px phone and scrolls by dragging on buttons
 godot --headless --path . res://tools/tests/sheet_touch_test.tscn       # swipes on sheet and modal buttons reach the scroll container
 godot --headless --path . res://tools/tests/resize_layout_test.tscn     # screen fit at phone/fold/tablet sizes: picture covers, column >= 90% on phones, taps land, safe-area maths
+godot --path . res://tools/tests/sharp_present_test.tscn                # sharp scaling on 720/1008 px phones, read back from the GPU: needs a window, not --headless
 godot --headless --script res://tools/run_bot.gd -- --seeds 10 --days 120 --roundtrip   # bot years (balanced|grinder|lazy|random|steady via --style)
 godot --headless --script res://tools/dev/balance_diag.gd -- --seeds 100 --days 360 --style balanced   # balance diag: promotion reach, ratings
 godot --headless --script res://tools/run_bot.gd -- --seeds 100 --days 360 --treats   # bots also buy treats on stressed weekends
@@ -45,7 +46,9 @@ godot --path . --resolution 270x480 -- --shots /tmp/shots               # screen
 ```
 After adding new `class_name` scripts, run `godot --headless --editor --quit` once to refresh the class cache.
 
-CI (`.github/workflows/ci.yml`) runs the validator, the test suite and a 10-seed bot year on every push.
+CI (`.github/workflows/ci.yml`) runs the validator, the test suite and a 10-seed bot year on every push. It runs the sharp-present test in a virtual X display (`xvfb-run`) with Mesa's software OpenGL, because a headless run draws nothing.
+
+`sharp_present_test.tscn` covers the root with a random pattern and checks the sharp presenter's output pixel by pixel against the shader's maths. To see it catch a broken shader, add `-- --broken=syntax`, `--broken=nearest` or `--broken=dim`; each must fail. For before/after comparisons of a rendering change, `tools/dev/sharp_capture.gd` saves what the presenter draws for the title screen and the hub (windowed, game time frozen), and `pixel_diff.gd` compares two captures.
 
 ## Project layout
 | Path | What |
@@ -99,7 +102,7 @@ godot --headless --script res://tools/dev/pixel_diff.gd -- /tmp/shot.png docs/ar
 - **`Screen` overrides the stretch settings at run time.** `project.godot` still says aspect `expand` and scale mode `integer`, but those only apply before the first frame. `Screen` sets aspect `keep` and an integer or fractional scale per window size. Don't "fix" one to match the other: change `ScreenFit.compute()` instead.
 - Base viewport 270×480, stretch mode `viewport`, portrait. At run time the `Screen` autoload (`scripts/ui/screen_fit.gd`, OIN-88) picks the viewport size and scale for each window size, and does it again on every resize:
   - **Whole-number scale** wherever it fills the screen: phones where the 266 px play column then takes at least 90% of the width (1080, 1344, 1440 px wide), plus tablets, foldables, landscape and desktop windows. The viewport is at least 268×480 and grows to fill the rest, so the INK backdrop reaches the edges. Pixels are exactly square, as before. Any leftover is under one art pixel (a few device pixels).
-  - **Fractional scale** on phones where a whole number would leave the column under 90% of the width (for example 1008 and 720 px wide). The viewport is 270 px wide. The root viewport is detached from the screen, and a separate window-sized viewport copies it to the screen with a sharp-bilinear shader instead of Godot's nearest-neighbour blit: every art pixel is an equal block, and only the one device pixel on a block edge that straddles two art pixels is blended. This costs more full-screen fills than Godot's single blit (the presenter's own render target, then its blit). The cost on a low-end phone hasn't been measured yet.
+  - **Fractional scale** on phones where a whole number would leave the column under 90% of the width (for example 1008 and 720 px wide). The viewport is 270 px wide. The root viewport is detached from the screen, and a separate window-sized viewport copies it to the screen with a sharp-bilinear shader instead of Godot's nearest-neighbour blit: every art pixel is an equal block, and only the one device pixel on a block edge that straddles two art pixels is blended. This costs more than Godot's single blit: the presenter's own render target is cleared and drawn, then copied to the screen. The presenter draws with blending off and has no full-window rectangle under the picture (OIN-103). Drawing straight to the screen would save the copy, but on Android's GLES3 it turns the picture upside down, so it isn't used. The cost on a low-end phone hasn't been measured yet.
   - `Screen.fitted` is emitted after every re-fit. Explicitly placed UI listens to it as well as to `size_changed`, because two window sizes can share a viewport size but not a scale (1080×2400 and 720×1600 are both 270×600), and then only the insets change.
   - Godot's own stretch transform still maps input in both cases, so touches land on what is drawn. `ScreenFit.compute()` is pure. `tools/tests/resize_layout_test.tscn` checks cover, column share, taps and centring at every size.
 - Safe area: `UIKit.safe_margins()` returns the cutout and system-bar insets in viewport pixels, counting only the part that overlaps the picture (`ScreenFit.safe_insets()`), so nothing is inset twice.
