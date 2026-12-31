@@ -191,8 +191,19 @@ A behaviour change needs a check in `run_tests.gd`. A UI layout or touch fix nee
 
 **PRs:**
 - One feature per PR, on a `feat/…`, `fix/…` or `docs/…` branch. The title references the task.
-- The description says what changed, how it was verified, and has screenshots for UI changes.
-- **Every PR gets an architect review before merge.** Style nits are labelled **nit** and never block a merge. GitHub won't let the shared account approve its own PRs, so the review is recorded as a comment that says Approved or Request changes.
+- Fill in the PR template (`.github/pull_request_template.md`). It covers what changed, proof, existing flows checked, commands and results, and what wasn't tested.
+- **Every PR has visual proof of testing in its description.** The PR template has a section for each part:
+  1. The description itself contains a screen recording or screenshot showing that the change was tested and that the existing flow still works. A task link or text on its own doesn't count.
+  2. It says what was run, on which commit (short SHA) and platform (editor, desktop, Android emulator or device, headless), the result, and which existing flows were checked. Anything not tested is stated plainly.
+  3. The proof is in place before merge. If the code changes after the capture, re-test and refresh the proof and the commit SHA.
+- What counts as proof depends on the kind of PR:
+  - UI or gameplay: a capture of the changed screen or flow, plus the existing flow around it (for example a full day: plan, standup, events, end of day, Review).
+  - Logic, data, balance or refactor: a capture of the real game running through the affected existing flow, plus the check results (a screenshot of the local run or the green CI run).
+  - Docs-only or CI-only: a screenshot of the rendered page or of the passing check run.
+- How to attach proof: commit small images to `docs/screenshots/` named `oin<task>_<what>.png`, or drag the image or video into the GitHub description box. Link committed images by commit SHA (`https://github.com/oandrz/SweStory/blob/<sha>/docs/screenshots/<file>?raw=1`), not by branch name, so the links still work after the branch is deleted. Keep each image under about 500 KB. Crop or downscale it, or use a short GIF or MP4 for recordings.
+- The repo is public, so captures must not show secrets, tokens, signing keys, personal data, or private paths. Crop them out, or capture from a clean window.
+- **Every PR gets an architect review before merge.** Style nits are labelled **nit** and never block a merge. GitHub won't let the shared account approve its own PRs, so the review is recorded as a comment that says Approved or Request changes. The architect's own PRs are reviewed by the CTO.
+- **Review gate for proof:** the reviewer opens every capture and checks that it matches the diff and the latest commit. A review can't say Approved while the proof is missing, doesn't show the change, or is stale (the code changed after the capture). In any of those cases the review is Request changes, whatever the code looks like.
 - Bump `config/version` and the export preset versions only in release PRs.
 
 ## 10. Ownership map (for parallel work)
