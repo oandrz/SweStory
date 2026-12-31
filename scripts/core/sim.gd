@@ -22,6 +22,8 @@ const SAVE_VERSION := 2  # ARCHITECTURE.md §7: any change to the shape of st bu
 const SKILLS := ["cod", "dbg", "arc", "com", "ldr"]
 const BLOCK_NAMES := ["morning", "midday", "afternoon", "evening"]
 const RATING_ORDER := ["ni", "meets", "exceeds", "outstanding"]
+const WEEK_DAYS := 5  # the calendar has work days only (GDD 1.3)
+const SPRINT_DAYS := 10
 
 var D  # Data (res://scripts/core/data.gd instance)
 var st: Dictionary = {}
@@ -262,8 +264,8 @@ static func save_json(d: Dictionary) -> String:
 # =====================================================================================
 # Calendar helpers (GDD 1.1)
 # =====================================================================================
-func weekday() -> int: return int(st.day) % 5  # 0 = Mon
-func sprint_day() -> int: return int(st.day) % 10 + 1
+func weekday() -> int: return int(st.day) % WEEK_DAYS  # 0 = Mon
+func sprint_day() -> int: return int(st.day) % SPRINT_DAYS + 1
 func quarter_day() -> int: return int(st.day) % 30 + 1
 func week_abs() -> int: return int(st.day) / 5
 func sprint_abs() -> int: return int(st.day) / 10
@@ -792,6 +794,8 @@ func hotfix_open() -> bool: return sprint_model.hotfix_open()
 func expected_points() -> float: return sprint_model.expected_points()
 func ramp_factor() -> float: return sprint_model.ramp_factor()
 func capacity() -> float: return sprint_model.capacity()
+func quality_scaled_text(breakdown: Dictionary) -> String: return career_model.quality_scaled_text(breakdown)
+func pip_standup_line() -> String: return career_model.pip_standup_line()
 func planning_valid(m: Dictionary, chosen_count: int, total: float) -> bool: return sprint_model.planning_valid(m, chosen_count, total)
 func take_home_per_sprint() -> float: return sprint_model.take_home_per_sprint()
 

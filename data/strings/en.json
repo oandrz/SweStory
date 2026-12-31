@@ -39,7 +39,7 @@
     "committee_title": "Not this quarter"
   },
   "perf": {
-    "quality_scaled": "Quality %d x shipped %d%%",
+    "quality_scaled": "Quality %d x %d%% shipped: %d",
     "gate_fail": "Outstanding needs Delivery %d and Collab or Growth %d."
   },
   "jobs": {
@@ -50,6 +50,9 @@
     "mod_lower": "Lower level +%d",
     "mod_none": "No modifiers",
     "zero_hint": "Raise skills or Clout"
+  },
+  "standup": {
+    "pip_line": "PIP week %d of %d: %d pts, max %d escaped bug"
   },
   "pacing": {
     "standup_toast": "Standup: %s",

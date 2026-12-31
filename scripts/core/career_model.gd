@@ -284,6 +284,28 @@ func _pip_review() -> void:
 		_let_go()
 
 
+## OIN-67: the Review screen's "Quality 82 x 97% shipped = 80" line, or "" when the shipped
+## scale rounds to 100% (the plain Quality bar says it all).
+func quality_scaled_text(b: Dictionary) -> String:
+	var pct := int(round(float(b.get("quality_scale", 1.0)) * 100))
+	if pct >= 100:
+		return ""
+	return D.s("perf.quality_scaled") % [int(round(float(b.quality_raw))), pct, int(round(float(b.quality)))]
+
+
+## OIN-67: the line at the top of the standup during a PIP sprint, or "" outside one. A PIP is
+## one sprint (GDD 3.9); the target is the pass check in _pip_review, rounded up to whole points.
+func pip_standup_line() -> String:
+	if not bool(st.job.pip.get("active", false)) or not bool(st.sprint.get("active", false)) \
+			or not bool(st.sprint.get("pip_sprint", false)):
+		return ""
+	var p: Dictionary = D.b("pip")
+	var week := (sim.sprint_day() - 1) / Sim.WEEK_DAYS + 1
+	var weeks := Sim.SPRINT_DAYS / Sim.WEEK_DAYS
+	var pts := int(ceil(float(st.sprint.capacity) * float(p.deliver_ratio) - 0.001))
+	return D.s("standup.pip_line") % [week, weeks, pts, int(p.max_escapes)]
+
+
 func _let_go() -> void:
 	var weeks := float(D.b("severance.let_go_weeks"))
 	var sev := float(st.job.salary) / 52.0 * float(D.b("pay.take_home")) * weeks
