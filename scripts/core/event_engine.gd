@@ -22,7 +22,7 @@ const EFFECT_KEYS := ["energy", "stress", "money", "rep", "clout", "debt", "xp",
 	"meeting_also_code", "meetings_per_week_delta", "set_flags", "clear_flags", "expires_days", "modifier",
 	"perf_bonus", "collab", "reviews", "incidents_caused", "escaped_bugs", "escaped_bugs_team",
 	"extra_oncall_week", "salary_mult", "threshold_mod", "open_screen", "state", "chain", "hook"]
-const LIMIT_PERIODS := ["sprint", "quarter", "year", "employer", "game", "flag"]
+const LIMIT_PERIODS := ["sprint", "quarter", "year", "employer", "game"]  # the GDD also lists "flag", not built yet (OIN-77)
 const PORTRAITS := ["player", "marisol", "benji", "odessa", "rin", "theo", "callum", "null", "pager", "recruiter", "newhire", "?"]
 const SKILL_KEYS := ["cod", "dbg", "arc", "com", "ldr"]
 const CONDITION_HOOKS := ["theo_oncall_next_week"]
@@ -30,6 +30,23 @@ const EFFECT_HOOKS := ["mentor", "flaky_retry"]
 const STATES := ["layoff", "counter_accepted", "switch_proceeds"]
 const FORCED_EVENINGS := ["overtime", "study", "hang_out", "resume", "go_home"]
 const SCHEDULED_DAY_EVENTS := ["EV_MTG_ALL_HANDS", "EV_PERF_SELF_REVIEW", "EV_DL_DEMO_DAY"]
+## Card categories. The card shows the name, capitalised.
+const CATEGORIES := ["bug", "career", "team", "review", "deadline", "learning", "meeting", "oncall",
+	"debt", "wellbeing"]
+## What a weight_formula can use, in the order event_weight() passes the values.
+const WEIGHT_FORMULA_VARS := ["clout", "rep", "debt", "level"]
+## Events and flags that scripts/ use by name, for the validator. Keep them in step with the code:
+## tools/tests/event_validator_test.gd compares them with the source (OIN-77).
+const CODE_FIRED_EVENTS := SCHEDULED_DAY_EVENTS + ["EV_WB_BURNOUT_WARNING", "EV_TEAM_LAYOFF",
+	"EV_JOB_COUNTER_OFFER", "EV_ONCALL_PAGE_3AM", "EV_ONCALL_MINOR"]
+const CODE_NAMED_EVENTS := ["EV_LRN_CONFERENCE", "EV_WB_SNIFFLES"]  # named by code, but not fired by it
+const CODE_FLAGS := {
+	"mentor": ["set", "read"],
+	"flight_risk": ["set", "read"],
+	"heisenbug_open": ["read"],
+	"ignored_warning": ["read"],
+	"resume_ready": ["read"],
+}
 
 ## Weak back-reference: Sim owns this engine, so a strong one would be a RefCounted cycle and
 ## every Sim would leak (QA OIN-24 B9).
@@ -119,7 +136,7 @@ func event_weight(e: Dictionary) -> float:
 	var f = e.get("weight_formula")
 	if f is String and f != "":
 		var ex := Expression.new()
-		if ex.parse(f, ["clout", "rep", "debt", "level"]) == OK:
+		if ex.parse(f, WEIGHT_FORMULA_VARS) == OK:
 			var v = ex.execute([sim.clout(), sim.rep(), sim.debt(), sim.level()])
 			if not ex.has_execute_failed() and (v is float or v is int):
 				return float(v)

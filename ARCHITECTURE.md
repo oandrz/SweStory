@@ -122,14 +122,14 @@ The schema is defined by the key lists at the top of `scripts/core/event_engine.
 ### 6.2 Adding a new condition or effect key
 1. Add it to the key list in `event_engine.gd`.
 2. Implement it in `_cond()` or `apply_effects()`.
-3. Teach `validate_events.gd` its value type, if that isn't already generic.
-4. Add a `run_tests.gd` case.
+3. Teach the validator (`tools/event_validator.gd`) its value type. A condition key without one fails validation.
+4. Add a `run_tests.gd` case, and a broken event in `tools/tests/fixtures/broken_events.json`.
 5. Mention it in the PR.
 
 An event that uses an unimplemented key fails validation. It never silently does nothing.
 
 ### 6.3 Duplicated values
-If a number has to appear both in `balance.json` and in an event condition (today: `stress.warning_at` and `EV_WB_BURNOUT_WARNING.conditions.stress_gte`), the validator must check that the two agree. Prefer adding a way for a condition to reference a balance key, so the value is stored once (tech-debt list).
+If a number has to appear both in `balance.json` and in an event condition (today: `stress.warning_at` and `EV_WB_BURNOUT_WARNING.conditions.stress_gte`, `oncall.unlock_level` and `EV_ONCALL_SWAP.conditions.level_min`), the validator must check that the two agree. Prefer adding a way for a condition to reference a balance key, so the value is stored once (tech-debt list).
 
 ## 7. Save data
 
@@ -175,6 +175,7 @@ Follow the official GDScript style guide. On top of that:
 **Checks (all in CI, `.github/workflows/ci.yml`; run them locally before pushing):**
 ```
 godot --headless --script res://tools/validate_events.gd                 # schema, chances, text caps, glyphs
+godot --headless --script res://tools/tests/event_validator_test.gd      # each validator rule against a broken event
 godot --headless --script res://tools/run_tests.gd                       # unit and integration checks, save round-trip
 godot --headless --path . res://tools/tests/save_safety_test.tscn        # atomic save, .bak fallback
 godot --headless --path . res://tools/tests/<touch|resize>_test.tscn     # layout and touch on real UI
@@ -216,7 +217,7 @@ A behaviour change needs a check in `run_tests.gd`. A UI layout or touch fix nee
 | Career | `scripts/core/career_model.gd` (`CareerModel`) | Quarter end, performance review, promotion and committee, burnout and skipped days, PIP, let-go and layoff, Fresh Start and New Game+, starting a job. |
 | Job market | `scripts/core/job_market.gd` (`JobMarket`) | Postings, interview odds and modifiers, the Job Board, interviews, offers, counter-offers and the employer switch. |
 | Action tray | `scripts/core/action_tray.gd` (`ActionTray`) | Which day/evening/weekend actions are offered (`available_actions`) and what each does (`act`). |
-| Events and content | `scripts/core/event_engine.gd`, `data/events/*.json`, `tools/validate_events.gd` | Separable today. |
+| Events and content | `scripts/core/event_engine.gd`, `data/events/*.json`, `tools/validate_events.gd`, `tools/event_validator.gd` | Separable today. |
 | Balance and economy | `data/balance.json`, `data/shop.json`, `data/employers.json`, `scripts/bot/`, `tools/run_bot.gd` | Data-only changes rarely conflict. Edit only your section of `balance.json`. |
 | Hub and sheets | `scripts/ui/hub.gd`, `scripts/ui/modal_layer.gd`, `scripts/ui/ui_kit.gd` | `modal_layer.gd` draws every sheet (775 lines). New sheets go in their own script. |
 | Office world | `scripts/ui/office_view.gd`, `scripts/ui/cat_sprite.gd` | Separable today. |
