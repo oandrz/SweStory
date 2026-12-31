@@ -242,8 +242,7 @@ func check_chance(chk: Dictionary) -> float:
 # ---------------------------------------------------------------------------- resolution
 func resolve_choice(m: Dictionary, idx: int) -> bool:
 	var e: Dictionary = D().events[m.id]
-	idx = clampi(idx, 0, e.choices.size() - 1)
-	var c: Dictionary = e.choices[idx]
+	var c: Dictionary = e.choices[_tapped_choice_index(m, e, idx)]
 	var success = null
 	var items: Array
 	if c.has("check"):
@@ -269,6 +268,31 @@ func resolve_choice(m: Dictionary, idx: int) -> bool:
 	for f in follow:
 		sim.st.modals.insert(1, f)
 	return true
+
+
+## Which of the event's current choices the player tapped. The card's buttons come from the
+## `choices` saved with it, so match on the saved text: the data may have been reordered since
+## (OIN-75, G21). A reworded or removed choice isn't found and falls back to the tapped index.
+func _tapped_choice_index(m: Dictionary, e: Dictionary, idx: int) -> int:
+	var shown: Array = m.choices
+	idx = clampi(idx, 0, shown.size() - 1)
+	var text := String(shown[idx].text)
+	for i in e.choices.size():
+		if String(e.choices[i].text) == text:
+			return i
+	push_warning("%s: saved choice '%s' is no longer in the event, using its index" % [m.id, text])
+	return clampi(idx, 0, e.choices.size() - 1)
+
+
+## Called when a save is loaded: drops queued event and outcome cards whose event no longer
+## exists, because neither the engine nor the UI can show them (OIN-75). An outcome card's
+## effects were applied before it was queued, so only its text is lost.
+func drop_deleted_event_cards() -> void:
+	sim.st.modals = sim.st.modals.filter(func(m: Dictionary) -> bool:
+		if not ["event", "event_outcome"].has(m.type) or D().events.has(m.id):
+			return true
+		push_warning("dropped a saved %s card: event %s no longer exists" % [m.type, m.id])
+		return false)
 
 
 ## Within a branch: if/else items first, otherwise a weighted chance pick (GDD 3.10).
