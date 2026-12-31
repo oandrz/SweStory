@@ -4,7 +4,7 @@ Owner: Events and content (ARCHITECTURE.md §10). Written for OIN-19 / OIN-49 ag
 
 This guide explains how to add or change an event in `data/events/*.json` without reading any code. It describes what the engine (`scripts/core/event_engine.gd`) and the validator (`tools/event_validator.gd`, run by `tools/validate_events.gd`) do today. Where they behave oddly, that is noted inline and listed under [Known gaps](#14-known-gaps). If something here disagrees with the code, the code wins. Please raise it on a PR so this doc gets fixed.
 
-**Sources.** Each table has a **Source** line with the `file:line` it was checked against. Line numbers were last refreshed in the OIN-80 PR, on top of OIN-79. A PR that changes one of those lines should update this guide too (ARCHITECTURE.md §6.2). Short forms: `engine` = `scripts/core/event_engine.gd`, `validator` = `tools/event_validator.gd` (the rules; `tools/validate_events.gd` only runs them and sets the exit code), `sim` = `scripts/core/sim.gd`, and `week_cycle`, `sprint_model`, `career_model`, `job_market`, `action_tray` = the model scripts of the same name in `scripts/core/`.
+**Sources.** Each table has a **Source** line with the `file:line` it was checked against. Line numbers were last refreshed in the OIN-80 PR, on top of OIN-79 at `d83d923`. A PR that changes one of those lines should update this guide too (ARCHITECTURE.md §6.2). Short forms: `engine` = `scripts/core/event_engine.gd`, `validator` = `tools/event_validator.gd` (the rules; `tools/validate_events.gd` only runs them and sets the exit code), `sim` = `scripts/core/sim.gd`, and `week_cycle`, `sprint_model`, `career_model`, `job_market`, `action_tray` = the model scripts of the same name in `scripts/core/`.
 
 **Quick start**
 1. Copy an existing event in the right family file (`data/events/<family>.json`) and give it a new `id`.
@@ -315,7 +315,7 @@ Source: task effects `engine:467-500`. `add_task` `engine:482, 556-571`, validat
 |---|---|---|---|
 | `type` | string | **required** | `feature`, `bug`, `debt`, `design` or `chore` (a key in `data/tasks.json`). |
 | `points` | int, 1 or more | **required** | Size. |
-| `title_key` | string | random title for the type | Despite the name, this is the **literal title**, not a strings key. Cap 30 chars. |
+| `title_key` | string | random title for the type, not one already in the sprint or backlog unless all are | Despite the name, this is the **literal title**, not a strings key. Cap 30 chars. |
 | `committed` | bool | `false` | `true` and a sprint is running: added to the sprint, with its points added to the commitment. Otherwise it goes to the backlog for the next planning. |
 | `hotfix` | bool | `false` | Make it a hotfix. |
 | `delivery_mult` | number above 0 | `1.0` | Multiplier on how much its points count towards delivery. |
@@ -362,7 +362,7 @@ Source: flags `engine:452, 514-520`, with `set_flag` at `sim:377-378` and expiry
 ### 8.1 Hooks
 A hook is a named piece of logic in code, for when the data can't express a rule. To add one, ask the events engineer.
 
-Source: condition hooks `engine:28, 439-446`, effect hooks `engine:29, 632-639`. Flags the simulation reads by name: `mentor` `sim:343`, `sprint_model:244, 347`, `ignored_warning` `career_model:83`, `heisenbug_open` `week_cycle:142`, `resume_ready` `job_market:25, 45`. States `engine:545-549`.
+Source: condition hooks `engine:28, 439-446`, effect hooks `engine:29, 632-639`. Flags the simulation reads by name: `mentor` `sim:343`, `sprint_model:261, 365`, `ignored_warning` `career_model:83`, `heisenbug_open` `week_cycle:142`, `resume_ready` `job_market:25, 45`. States `engine:545-549`.
 
 | Kind | Name | What it does |
 |---|---|---|

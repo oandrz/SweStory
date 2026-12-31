@@ -41,6 +41,7 @@ func _init() -> void:
 	test_oin79_hint_if_else()
 	test_oin79_hint_rules()
 	test_oin80_effect_texts_and_skip_kind()
+	test_oin90_task_titles()
 	test_frame_stats()
 	for f in failures:
 		printerr("FAIL: ", f)
@@ -895,6 +896,79 @@ func test_oin79_hint_rules() -> void:
 	]:
 		var hint: String = sim.events.choice_view({"text": "x", "outcomes": row[1]}).hint
 		check(hint == row[2], "OIN-79 %s: hint is '%s', not '%s'" % [row[0], hint, row[2]])
+
+
+# OIN-90: no task title is listed twice while its type still has unused titles, and avoiding the
+# repeat takes no extra rng draw (which would shift every seeded run and the balance tables).
+func test_oin90_task_titles() -> void:
+	var first_plans := 0
+	for seed_value in range(1, 101):
+		var sim: Sim = fresh(seed_value)[0]
+		while sim.current_modal().is_empty() and sim.st.stage != "block_action":
+			sim.advance()
+		if String(sim.current_modal().get("type", "")) == "planning":
+			first_plans += 1
+			var twice := _repeated_title(sim)
+			check(twice == "", "OIN-90 first planning, seed %d: '%s' listed twice" % [seed_value, twice])
+	check(first_plans == 100, "OIN-90 first planning seen in %d of 100 new games" % first_plans)
+
+	# A year of play per seed: carry-over, QA-caught bugs and event tasks share the sheet too.
+	var plans := 0
+	var with_kept := 0
+	for seed_value in [1, 2, 3, 4, 5]:
+		var pair: Array = fresh(seed_value)
+		var sim: Sim = pair[0]
+		var last_day := -1
+		var twice := ""
+		while int(sim.st.day) < 120 and twice == "":
+			var m := sim.current_modal()
+			if String(m.get("type", "")) == "planning" and int(sim.st.day) != last_day:
+				last_day = int(sim.st.day)
+				plans += 1
+				if not sim.st.sprint.tasks.is_empty() or m.cards.any(func(c): return c.get("caught", false) or c.get("keep", false)):
+					with_kept += 1
+			twice = _repeated_title(sim)
+			if not pair[1].step():
+				break
+		check(twice == "", "OIN-90 seed %d day %d: '%s' listed twice" % [seed_value, int(sim.st.day), twice])
+	check(plans >= 40 and with_kept > 0, "OIN-90 year covered %d plannings, %d with kept tasks" % [plans, with_kept])
+
+	# Same seed, one free pick and one clash: different title, same rng state afterwards.
+	var a: Sim = fresh(90)[0]
+	var b: Sim = fresh(90)[0]
+	var free := a.make_task("feature", 1)
+	b.st.sprint.backlog.append(b.make_task("feature", 1, String(free.title)))
+	var moved := b.make_task("feature", 1)
+	check(String(moved.title) != String(free.title), "OIN-90 clash repeated '%s'" % free.title)
+	check(a.rng.state == b.rng.state, "OIN-90 a clash used extra rng draws")
+
+	# Every title once, then repeats are allowed.
+	var c: Sim = fresh(91)[0]
+	var pool: Array = data.tasks.chore
+	var seen := {}
+	for i in pool.size():
+		var t := c.make_task("chore", 1)
+		seen[String(t.title)] = true
+		c.st.sprint.backlog.append(t)
+	check(seen.size() == pool.size(), "OIN-90 used %d of %d chore titles before repeating" % [seen.size(), pool.size()])
+	check(pool.has(c.make_task("chore", 1).title), "OIN-90 no title once the pool ran out")
+
+
+## A pool title that is on two of the tasks the player can see now (planning cards, sprint, backlog)
+## while its type still had a title to spare, or "".
+func _repeated_title(sim: Sim) -> String:
+	var tasks: Array = sim.st.sprint.tasks + sim.st.sprint.backlog
+	var m := sim.current_modal()
+	if String(m.get("type", "")) == "planning":
+		tasks += m.cards
+	var titles := tasks.map(func(t): return String(t.title))
+	for type in data.tasks:
+		var pool: Array = data.tasks[type]
+		if not pool.all(func(title): return titles.has(title)):
+			for title in pool:
+				if titles.count(title) > 1:
+					return title
+	return ""
 
 
 # OIN-35: FPS overlay numbers (worst frame / lowest 1 s fps over 5 s, slow-frame count).
