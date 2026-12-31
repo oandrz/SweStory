@@ -26,6 +26,7 @@ var log_lines: Array = []  # debug event/roll log, not saved
 var week_cycle: WeekCycle
 var sprint_model: SprintModel
 var career_model: CareerModel
+var job_market_model: JobMarket
 var _day_snapshot: Dictionary = {}
 
 
@@ -35,6 +36,7 @@ func _init(data) -> void:
 	week_cycle = WeekCycle.new(self)
 	sprint_model = SprintModel.new(self)
 	career_model = CareerModel.new(self)
+	job_market_model = JobMarket.new(self)
 
 
 # =====================================================================================
@@ -422,10 +424,10 @@ func resolve_modal(answer: Dictionary = {}) -> bool:
 			if ok:
 				st.modals.pop_front()
 		"job_board":
-			ok = _resolve_job_board(m, answer)
+			ok = job_market_model._resolve_job_board(m, answer)
 		"offer":
 			st.modals.pop_front()
-			_resolve_offer(String(answer.get("decision", "later")))
+			job_market_model._resolve_offer(String(answer.get("decision", "later")))
 		"fresh_start":
 			st.modals.pop_front()
 			career_model._begin_new_game_plus()
@@ -504,7 +506,7 @@ func _day_start() -> void:
 		var ps = st.job_market.pending_switch
 		if ps != null and int(ps.start_day) <= int(st.day):
 			st.job_market.pending_switch = null
-			_do_switch(ps.offer)
+			job_market_model._do_switch(ps.offer)
 	if weekday() == 0:
 		week_cycle._week_start()
 	if employed() and sprint_day() == 1:
@@ -565,7 +567,7 @@ func standup_badges() -> String:
 
 func _quarter_start() -> void:
 	if employed():
-		_refresh_postings()
+		job_market_model._refresh_postings()
 
 
 func _block_start() -> void:
@@ -919,9 +921,9 @@ func _do_day_action(id: String, params: Dictionary) -> void:
 		"meeting":
 			_meeting()
 		"interview":
-			_interview_block()
+			job_market_model._interview_block()
 		"job_search":
-			_open_job_board("day")
+			job_market_model._open_job_board("day")
 
 
 func _apply_cost(conf: Dictionary) -> void:
@@ -1036,7 +1038,7 @@ func _do_evening_action(id: String, params: Dictionary) -> void:
 			_grant_xp(c.xp)
 			decay = float(c.decay)
 		"job_search":
-			_open_job_board("evening")
+			job_market_model._open_job_board("evening")
 			return
 	_finish_evening(decay)
 
@@ -1070,7 +1072,7 @@ func _do_weekend_action(id: String, params: Dictionary) -> void:
 			add_clout(float(w.blog_post.clout))
 			st.weekend.blog_done = true
 		"job_search":
-			_open_job_board("weekend")
+			job_market_model._open_job_board("weekend")
 			return
 		"treat":
 			var tid: String = params.get("treat", "")
@@ -1125,251 +1127,6 @@ func item_effect_xp(skill_id: String) -> float:
 
 
 # =====================================================================================
-# Jobs (GDD 3.7)
-# =====================================================================================
-
-
-func interview_chance(posting: Dictionary) -> float:
-	var base := interview_base(posting)
-	var thr := interview_threshold(posting)
-	var noise := int(D.b("jobs.noise"))
-	var hits := 0
-	for n in range(-noise, noise + 1):
-		if base + n >= thr:
-			hits += 1
-	return float(hits) / float(2 * noise + 1)
-
-
-func interview_base(posting: Dictionary) -> float:
-	var j: Dictionary = D.b("jobs")
-	var avg := 0.0
-	for s in posting.skills:
-		avg += skill(s)
-	avg /= maxf(posting.skills.size(), 1)
-	var score := float(j.interview_base) + float(j.per_skill) * avg + float(j.per_clout) * clout()
-	if has_flag("resume_ready"):
-		score += float(j.resume_ready)
-	if int(st.career.get("laid_off_until", -1)) > quarter_abs():
-		score += float(j.laid_off)
-	if _hopper_penalty_applies():
-		score += float(j.job_hopper)
-	return score + float(posting.get("threshold_mod", 0))
-
-
-## OIN-27 2a: the job-hopper interview penalty applies only while employed (by default).
-func _hopper_penalty_applies() -> bool:
-	if int(st.career.get("job_hopper_until", -1)) <= quarter_abs():
-		return false
-	return employed() or bool(D.b("jobs").get("job_hopper_applies_unemployed", true))
-
-
-## OIN-27 2c: the posting's active interview modifiers, for the Job Board card.
-func posting_modifiers(posting: Dictionary) -> Array:
-	var j: Dictionary = D.b("jobs")
-	var out: Array = []
-	if has_flag("resume_ready"):
-		out.append(D.s("jobs.mod_resume") % int(j.resume_ready))
-	if int(st.career.get("laid_off_until", -1)) > quarter_abs():
-		out.append(D.s("jobs.mod_laid_off") % int(j.laid_off))
-	if _hopper_penalty_applies():
-		out.append(D.s("jobs.mod_hopper") % int(j.job_hopper))
-	var tm := int(round(float(posting.get("threshold_mod", 0))))
-	if tm != 0:
-		out.append(D.s("jobs.mod_recruiter" if posting.get("recruiter", false) else "jobs.mod_lower") % tm)
-	return out
-
-
-func interview_threshold(posting: Dictionary) -> float:
-	var emp: Dictionary = D.employers[posting.employer_id]
-	return float(emp.interview_threshold) + float(D.b("jobs.per_level")) * (int(posting.level) - 1)
-
-
-func _make_posting(employer_id: String, lvl: int, threshold_mod := 0.0, recruiter := false) -> Dictionary:
-	var emp: Dictionary = D.employers[employer_id]
-	var base := float(D.level_info(lvl).base_salary) * float(emp.salary_mult)
-	return {"id": next_id(), "employer_id": employer_id, "tier": emp.tier, "level": lvl, "skills": emp.posting_skills,
-		"threshold_mod": threshold_mod, "applied": false, "recruiter": recruiter,
-		"salary_lo": base, "salary_hi": base * (1.0 + float(D.b("jobs.offer_spread")))}
-
-
-func _refresh_postings() -> void:
-	var postings: Array = []
-	var ids := ["pebblebyte", "harborline", "omnistack"]
-	if employed():
-		var cur: String = st.job.employer_id
-		var lvl := level()
-		var lplus := lplus1_eligible()
-		var slots := 0
-		if lplus and lvl < int(D.b("max_level")):
-			slots = 2 if clout() >= float(D.b("jobs.lplus1_clout")) else 1
-		# OIN-27 3: one posting per other tier; the current employer never appears.
-		var others: Array = ids.filter(func(id): return id != cur)
-		var up: Array = []
-		while up.size() < mini(slots, others.size()):
-			var id: String = others[rng.randi_range(0, others.size() - 1)]
-			if not up.has(id):
-				up.append(id)
-		for id in others:
-			postings.append(_make_posting(id, lvl + (1 if up.has(id) else 0)))
-	else:
-		var lvl := int(st.career.last_level)
-		for id in ids:
-			postings.append(_make_posting(id, lvl))
-		if int(st.employment.unemployed_weeks) >= int(D.b("jobs.unemployed_lower_after_weeks")):
-			var low := _make_posting(ids[rng.randi_range(0, 2)], maxi(1, lvl - 1), -float(D.b("jobs.unemployed_lower_threshold")))
-			# OIN-27 2b: the lower posting's pass chance is never below the floor.
-			var floor_c := float(D.b("jobs").get("lower_posting_min_chance", 0.0))
-			var guard := 0
-			while interview_chance(low) < floor_c and guard < 200:
-				low.threshold_mod = float(low.threshold_mod) + 1.0
-				guard += 1
-			postings.append(low)
-	st.job_market.postings = postings
-
-
-## L+1 postings: every promotion requirement met except quarters, and quarters >= min - 1.
-func lplus1_eligible() -> bool:
-	if int(st.career.get("job_hopper_until", -1)) > quarter_abs():
-		return false
-	var cl := promotion_checklist()
-	if cl.is_empty():
-		return false
-	var need_q := maxi(int(D.level_info(level()).min_quarters) + int(employer().get("promo_quarters_mod", 0)), 1)
-	for c in cl:
-		if c.key == "quarters":
-			if int(st.job.quarters_at_level) < need_q - 1:
-				return false
-		elif not c.met:
-			return false
-	return true
-
-
-func add_recruiter_posting(threshold_mod: float) -> void:
-	var ids := ["pebblebyte", "harborline", "omnistack"]
-	var id: String = ids[rng.randi_range(0, 2)]
-	if employed() and id == st.job.employer_id:
-		id = ids[(ids.find(id) + 1) % 3]
-	st.job_market.postings.append(_make_posting(id, level(), threshold_mod, true))
-
-
-func _open_job_board(context: String) -> void:
-	st.day_state.job_board_pending = true
-	push_modal({"type": "job_board", "context": context})
-
-
-func _resolve_job_board(m: Dictionary, answer: Dictionary) -> bool:
-	st.modals.pop_front()
-	st.day_state.job_board_pending = false
-	var pid := int(answer.get("apply", -1))
-	var posting := {}
-	for p in st.job_market.postings:
-		if int(p.id) == pid and not p.applied:
-			posting = p
-	var applied := not posting.is_empty()
-	if applied:
-		posting.applied = true
-		var within := int(D.b("jobs.interview_within_days"))
-		var d := int(st.day) + rng.randi_range(1, within)
-		var b := rng.randi_range(0, 2)
-		st.job_market.interviews.append({"key": "%d:%d" % [d, b], "posting": posting})
-		_toast("Interview booked. It shows as a 'Dentist appointment'.")
-	match String(m.get("context", "")):
-		"day":
-			if applied:
-				st.day_state.block_used = true
-		"evening":
-			if applied:
-				_finish_evening(float(D.b("evening.job_search.decay")))
-		"weekend":
-			if applied:
-				st.weekend.block = int(st.weekend.block) + 1
-	return true
-
-
-func _interview_block() -> void:
-	var key := "%d:%d" % [int(st.day), int(st.block)]
-	for iv in st.job_market.interviews.duplicate():
-		if iv.key != key:
-			continue
-		st.job_market.interviews.erase(iv)
-		var p: Dictionary = iv.posting
-		var noise := int(D.b("jobs.noise"))
-		var score := interview_base(p) + rng.randi_range(-noise, noise)
-		var passed := score >= interview_threshold(p)
-		var emp_name: String = D.employers[p.employer_id].name
-		push_modal({"type": "interview_result", "passed": passed, "employer": emp_name, "level": int(p.level)})
-		if passed:
-			var emp: Dictionary = D.employers[p.employer_id]
-			var salary := float(D.level_info(int(p.level)).base_salary) * float(emp.salary_mult) * (1.0 + rng.randf_range(0, float(D.b("jobs.offer_spread"))))
-			st.job_market.offer = {"employer_id": p.employer_id, "level": int(p.level), "salary": salary,
-				"expires_day": int(st.day) + int(D.b("jobs.offer_days"))}
-			push_modal({"type": "offer"})
-
-
-## GDD 3.7: no counter-offer from this employer in the last 4 quarters (Q-4 is allowed again, OIN-27 4).
-func can_counter_offer() -> bool:
-	return employed() and rep() >= float(D.b("jobs.counter_rep_min")) and not has_flag("flight_risk") \
-		and int(st.job.get("counter_offer_quarter", -99)) <= quarter_abs() - int(D.b("jobs.counter_quarters"))
-
-
-func _resolve_offer(decision: String) -> void:
-	var offer = st.job_market.offer
-	if offer == null:
-		return
-	match decision:
-		"accept":
-			if can_counter_offer() and rng.randf() < float(D.b("jobs.counter_chance")):
-				st.job.counter_offer_quarter = quarter_abs()
-				events.push_event("EV_JOB_COUNTER_OFFER", true)
-			else:
-				accept_switch()
-		"decline":
-			st.job_market.offer = null
-
-
-func accept_switch() -> void:
-	var offer = st.job_market.offer
-	if offer == null:
-		return
-	st.job_market.offer = null
-	var start := int(st.day) + 1
-	while start % 10 != 0:
-		start += 1
-	if employed() and sprint_day() >= 9:
-		start += 10
-	st.job_market.pending_switch = {"offer": offer, "start_day": start}
-	var emp_name: String = D.employers[offer.employer_id].name
-	push_modal({"type": "info", "title": "Offer accepted", "portrait": "recruiter",
-		"text": "You start at %s on day 1 of the next sprint." % emp_name})
-
-
-func cancel_offer_counter() -> void:
-	st.job_market.offer = null
-	set_flag("flight_risk")
-
-
-func _do_switch(offer: Dictionary) -> void:
-	var was_employed := employed()
-	if was_employed and quarter_abs() - int(st.job.joined_quarter) < int(D.b("jobs.job_hopper_if_left_within_quarters")):
-		st.career.job_hopper_until = quarter_abs() + int(D.b("jobs.job_hopper_quarters"))
-	var old_level := level()
-	var keep_q := int(st.job.get("quarters_at_level", 0))
-	career_model._start_job(String(offer.employer_id), int(offer.level), float(offer.salary), false)
-	st.job.quarters_at_level = keep_q if int(offer.level) == old_level else 0
-	st.career.last_level = int(offer.level)
-	clear_flag("flight_risk")
-	st.quarter_counters = _empty_quarter_counters()
-	st.sprint = _empty_sprint()
-	st.employment.unemployed_weeks = 0
-	st.employment.overdraft_weeks = 0
-	st.job.oncall_this_week = false
-	_refresh_postings()
-	var emp: Dictionary = D.employers[offer.employer_id]
-	push_modal({"type": "info", "title": "First day at %s" % emp.name, "portrait": "newhire",
-		"text": "Welcome, %s! Salary: %s a year." % [D.level_info(int(offer.level)).title, D.money(float(offer.salary))]})
-
-
-# =====================================================================================
 # Public API of the helper models (ARCHITECTURE.md §10). Thin forwarders: the bodies live in
 # the model scripts under scripts/core/, so UI, bot and tools code keeps calling Sim.
 # =====================================================================================
@@ -1415,6 +1172,19 @@ func promotion_committee_row() -> float: return career_model.promotion_committee
 func _promote() -> void: career_model._promote()
 func skip_days(n: int, start_today: bool, kind: String) -> void: career_model.skip_days(n, start_today, kind)
 func layoff() -> void: career_model.layoff()
+
+
+# ---- JobMarket forwarders (bodies in scripts/core/job_market.gd) ----
+func interview_chance(posting: Dictionary) -> float: return job_market_model.interview_chance(posting)
+func interview_base(posting: Dictionary) -> float: return job_market_model.interview_base(posting)
+func posting_modifiers(posting: Dictionary) -> Array: return job_market_model.posting_modifiers(posting)
+func interview_threshold(posting: Dictionary) -> float: return job_market_model.interview_threshold(posting)
+func _refresh_postings() -> void: job_market_model._refresh_postings()
+func lplus1_eligible() -> bool: return job_market_model.lplus1_eligible()
+func add_recruiter_posting(threshold_mod: float) -> void: job_market_model.add_recruiter_posting(threshold_mod)
+func can_counter_offer() -> bool: return job_market_model.can_counter_offer()
+func accept_switch() -> void: job_market_model.accept_switch()
+func cancel_offer_counter() -> void: job_market_model.cancel_offer_counter()
 
 
 # @@FORWARDERS_END@@
