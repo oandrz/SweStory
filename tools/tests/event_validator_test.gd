@@ -202,19 +202,14 @@ func test_icons_match_ui_kit() -> void:
 	check(listed == drawn, "G9 EventValidator.ICONS is out of step with UIKit.ICON_FILES\n    listed: %s\n    drawn:  %s" % [listed, drawn])
 
 
-## The G13 exemptions are safe only while every outcome clears the flag that lets the event appear.
 func test_events_without_a_cooldown() -> void:
 	for id in EventValidator.NO_COOLDOWN_NEEDED:
-		var e: Dictionary = data.events.get(id, {})
-		check(not e.is_empty(), "G13 %s is exempt, but doesn't exist" % id)
-		var conditions: Dictionary = e.get("conditions", {})
-		var triggers: Array = conditions.get("flags_all", []) + conditions.get("days_since_flag_gte", {}).keys()
-		for c in e.get("choices", []):
-			var branches: Dictionary = c.get("result", {"outcomes": c.get("outcomes", [])})
-			for b in branches:
-				for o in branches[b]:
-					check(o.effects.get("clear_flags", []).any(func(f): return triggers.has(f)),
-						"G13 %s is exempt, but '%s' doesn't clear its trigger flag" % [id, o.text])
+		var flag: String = EventValidator.NO_COOLDOWN_NEEDED[id]
+		var conditions: Dictionary = data.events[id].conditions
+		check((conditions.get("flags_all", []) + conditions.get("days_since_flag_gte", {}).keys()).has(flag),
+			"G13 %s is exempt because of '%s', but can appear without it" % [id, flag])
+	data.events.EV_TEAM_FAVOR_RETURNED.choices[0].outcomes[0].effects.erase("clear_flags")
+	expect("G13 an exempt event that doesn't clear its flag", ["EV_TEAM_FAVOR_RETURNED.choice0.outcome0: must clear 'theo_owes': the event has no cooldown, so it would show again the next day"])
 
 
 func _same(what: String, listed: Array, used: Array) -> void:

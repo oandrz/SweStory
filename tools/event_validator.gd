@@ -18,9 +18,12 @@ const FONT_GLYPHS := "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz012345
 ## The keys of UIKit.ICON_FILES. ui_kit.gd needs the autoloads, so a headless script can't load it;
 ## tools/tests/event_validator_test.gd compares the two lists (OIN-78).
 const ICONS := ["money", "coin", "energy", "calendar", "code", "social", "heart", "star", "pager", "tooth", "check", "stress"]
-## Random events that need neither cooldown_days nor a limit, because each choice clears the flag
-## that lets the event appear.
-const NO_COOLDOWN_NEEDED := ["EV_TEAM_FAVOR_RETURNED", "EV_DEBT_COMES_DUE"]
+## Random events allowed to have neither cooldown_days nor a limit, and the flag that makes each one
+## safe: the event needs the flag to appear, and every outcome must clear it (OIN-76, G13).
+const NO_COOLDOWN_NEEDED := {
+	"EV_TEAM_FAVOR_RETURNED": "theo_owes",  # Theo pays the favour back once
+	"EV_DEBT_COMES_DUE": "shortcut_taken",  # each shortcut comes due once
+}
 ## ActionTray only counts a forced block as done, and pays out `then`, for "help".
 const FORCED_BLOCK_ACTIONS := ["help"]
 
@@ -353,7 +356,11 @@ func _outcomes(items, w: String) -> void:
 			_switch("else", o["else"], ow)
 		if not o.has("chance") and not o.has("if") and not o.has("else"):
 			plain.append(ow)
-		_effects(o.get("effects", {}), ow + ".effects")
+		var fx = o.get("effects", {})
+		_effects(fx, ow + ".effects")
+		var trigger = NO_COOLDOWN_NEEDED.get(_event_id)
+		if trigger != null and not (fx is Dictionary and fx.get("clear_flags") is Array and fx.clear_flags.has(trigger)):
+			_err(ow, "must clear '%s': the event has no cooldown, so it would show again the next day" % trigger)
 	if chances > 0 and ifs + elses > 0:
 		_err(w, "mixes chance and if/else outcomes, so the chances are ignored")
 	elif chances > 0 and sum_known and absf(sum - 1.0) > 0.0001:
