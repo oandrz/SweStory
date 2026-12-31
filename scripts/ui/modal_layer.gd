@@ -314,6 +314,10 @@ func _event_outcome(m: Dictionary) -> void:
 
 func _standup() -> void:
 	_title("Standup", "marisol")
+	# OIN-67: the PIP target first, in the Job Board's 0% coral.
+	var pip := sim.pip_standup_line()
+	if pip != "":
+		_line(pip).add_theme_color_override("font_color", UIKit.CORAL)
 	if sim.st.sprint.active:
 		var ot := sim.open_tasks()
 		_line("Sprint day %d/10. %d open tasks." % [sim.sprint_day(), ot.size()])
@@ -419,10 +423,10 @@ func _perf_review(m: Dictionary) -> void:
 	_title("Performance Review", "marisol")
 	_bar_row("Delivery", float(b.delivery), float(Data.b("perf.delivery_cap", 120.0)))
 	_bar_row("Quality", float(b.quality))
-	# OIN-25: Quality is scaled by how much shipped; say so when it bit.
-	if float(b.get("quality_scale", 1.0)) < 1.0:
-		_line(Data.s("perf.quality_scaled") % [int(round(float(b.quality_raw))), int(round(float(b.quality_scale) * 100))]) \
-			.add_theme_color_override("font_color", UIKit.MUTED)
+	# OIN-25 / OIN-67: Quality is scaled by how much shipped; say so, in body ink, when it bit.
+	var qs := sim.quality_scaled_text(b)
+	if qs != "":
+		_line(qs)
 	_bar_row("Collab", float(b.collab))
 	_bar_row("Growth", float(b.growth))
 	_line("Score %d" % int(b.score), "LabelBold")

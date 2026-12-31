@@ -26,6 +26,7 @@ func _init() -> void:
 	test_oin25_promotion_guaranteed()
 	test_oin25_balance()
 	test_oin25_standup_must_show()
+	test_oin67_review_and_pip_lines()
 	test_oin27_job_board()
 	test_oin27_counter_offer_window()
 	test_oin27_pacing()
@@ -423,6 +424,34 @@ func test_oin25_standup_must_show() -> void:
 	check(chain_id != "", "no event with passing conditions for the chain check")
 	sim.st.event_state.chains = [{"event_id": chain_id, "due_day": 3}]
 	check(sim.events.has_event_due_today() and sim._standup_must_show(), "standup ignores a chained event due today")
+
+
+# OIN-67: the Review screen's scaled Quality line and the PIP line on the forced standup.
+func test_oin67_review_and_pip_lines() -> void:
+	var p := fresh(167)
+	var sim: Sim = p[0]
+	var q := sim.quality_scaled_text({"quality_raw": 82.0, "quality_scale": 0.97, "quality": 82.0 * 0.97})
+	check(q == "Quality 82 x 97% shipped: 80", "scaled Quality line for 82 x 0.97 is '%s'" % q)
+	check(q.length() <= 40, "scaled Quality line longer than 40 characters")
+	check(sim.quality_scaled_text({"quality_raw": 82.0, "quality_scale": 1.0, "quality": 82.0}) == "",
+		"scaled Quality line shown when everything shipped")
+	check(sim.quality_scaled_text({"quality_raw": 82.0, "quality_scale": 0.999, "quality": 81.9}) == "",
+		"scaled Quality line shown when the scale rounds to 100%")
+	sim.st.job.pip = {"active": false, "goals": []}
+	check(sim.pip_standup_line() == "", "PIP line shown without a PIP")
+	sim.st.job.pip = {"active": true, "goals": []}
+	sim.st.sprint.active = true
+	sim.st.sprint.pip_sprint = false
+	check(sim.pip_standup_line() == "", "PIP line shown before the PIP sprint starts")
+	sim.st.sprint.pip_sprint = true
+	sim.st.sprint.capacity = 11.5
+	sim.st.day = 12  # sprint day 3
+	var max_esc := int(sim.D.b("pip.max_escapes"))
+	var want: String = sim.D.s("standup.pip_line") % [1, 2, 12, max_esc]
+	check(sim.pip_standup_line() == want, "PIP line in week 1 is '%s', want '%s'" % [sim.pip_standup_line(), want])
+	sim.st.day = 17  # sprint day 8
+	check(sim.pip_standup_line().begins_with("PIP week 2 of 2: 12 pts, max %d " % max_esc),
+		"PIP line in week 2 is '%s'" % sim.pip_standup_line())
 
 
 # OIN-27 2a, 2b, 3: hopper penalty only while employed, lower-posting floor, 2 postings.
