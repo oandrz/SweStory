@@ -119,7 +119,7 @@ godot --headless --script res://tools/dev/pixel_diff.gd -- /tmp/shot.png docs/ar
 ## Audio pipeline
 All music and sound effects are generated from code (Python 3 standard library only). To rebuild and check them:
 ```sh
-python3 audio/tools/gen_music.py      # audio/music/mus_office_day.wav, about 10 s
+python3 audio/tools/gen_music.py      # audio/music/mus_office_day.wav, 10 to 20 s
 python3 audio/tools/gen_sfx.py        # audio/sfx/*.wav
 python3 audio/tools/check_audio.py    # format, loop join, peaks, overlap clipping, loudness
 godot --headless --import
