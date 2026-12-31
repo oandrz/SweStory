@@ -251,7 +251,6 @@
   "events": {
     "_doc": "GDD 3.10",
     "roll_p": 0.18,
-    "max_random_per_day": 1,
     "check_base": 0.5,
     "check_per_level": 0.1,
     "check_min": 0.10,

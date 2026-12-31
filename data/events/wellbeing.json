@@ -212,7 +212,8 @@
        "effects": {
         "skip_days": {
          "n": 1,
-         "start": "today"
+         "start": "today",
+         "kind": "sick"
         },
         "stress": -5
        }

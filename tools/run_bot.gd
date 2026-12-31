@@ -100,7 +100,7 @@ func _init() -> void:
 		arr.sort()
 		var med := "-" if arr.is_empty() else "Q%.1f" % (arr[arr.size() / 2])
 		print("L%d reached in %d/%d runs, median %s" % [l, arr.size(), seeds, med])
-	print("distinct events per run: avg %.1f min %d; distinct overall %d/41" % [float(total_events) / seeds, min_events, all_seen.size()])
+	print("distinct events per run: avg %.1f min %d; distinct overall %d/%d" % [float(total_events) / seeds, min_events, all_seen.size(), data.events.size()])
 	print("perf reviews per run min %d; ratings %s; burnouts total %d" % [min_reviews, str(ratings), burnouts])
 	var never: Array = []
 	for id in data.event_order:

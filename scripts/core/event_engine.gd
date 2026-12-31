@@ -28,6 +28,7 @@ const SKILL_KEYS := ["cod", "dbg", "arc", "com", "ldr"]
 const CONDITION_HOOKS := ["theo_oncall_next_week"]
 const EFFECT_HOOKS := ["mentor", "flaky_retry"]
 const STATES := ["layoff", "counter_accepted", "switch_proceeds"]
+const SKIP_KINDS := ["pto", "conference", "sick"]  # what the away screen says, first is the default
 const FORCED_EVENINGS := ["overtime", "study", "hang_out", "resume", "go_home"]
 const SCHEDULED_DAY_EVENTS := ["EV_MTG_ALL_HANDS", "EV_PERF_SELF_REVIEW", "EV_DL_DEMO_DAY"]
 ## Card categories. The card shows the name, capitalised.
@@ -39,7 +40,6 @@ const WEIGHT_FORMULA_VARS := ["clout", "rep", "debt", "level"]
 ## tools/tests/event_validator_test.gd compares them with the source (OIN-77).
 const CODE_FIRED_EVENTS := SCHEDULED_DAY_EVENTS + ["EV_WB_BURNOUT_WARNING", "EV_TEAM_LAYOFF",
 	"EV_JOB_COUNTER_OFFER", "EV_ONCALL_PAGE_3AM", "EV_ONCALL_MINOR"]
-const CODE_NAMED_EVENTS := ["EV_LRN_CONFERENCE", "EV_WB_SNIFFLES"]  # named by code, but not fired by it
 const CODE_FLAGS := {
 	"mentor": ["set", "read"],
 	"flight_risk": ["set", "read"],
@@ -304,7 +304,7 @@ func resolve_choice(m: Dictionary, idx: int) -> bool:
 	if c.get("uses_block", false) and sim.st.stage == "block_action":
 		sim.st.day_state.block_used = true
 	var follow: Array = []
-	apply_effects(outcome.get("effects", {}), {"event_id": m.id, "follow": follow})
+	apply_effects(outcome.get("effects", {}), {"follow": follow})
 	var after := sim._snapshot()
 	var deltas := {}
 	for k in ["energy", "stress", "money", "rep", "clout", "debt", "xp"]:
@@ -500,11 +500,7 @@ func apply_effects(fx: Dictionary, ctx: Dictionary) -> void:
 					sim._progress_task(t, sim.efficiency_for(t, 100.0) * float(v.eff_mult))
 			"skip_blocks": st.day_state.block_used = true
 			"skip_days":
-				var kind := "pto"
-				match String(ctx.get("event_id", "")):
-					"EV_LRN_CONFERENCE": kind = "conference"
-					"EV_WB_SNIFFLES": kind = "sick"
-				sim.skip_days(int(v.n), String(v.get("start", "tomorrow")) == "today", kind)
+				sim.skip_days(int(v.n), String(v.get("start", "tomorrow")) == "today", String(v.get("kind", SKIP_KINDS[0])))
 			"force_evening": st.day_state.forced_evening = v
 			"forced_blocks": _forced_blocks(v)
 			"consume_weekend_block": st.weekend.consumed_next = int(st.weekend.consumed_next) + int(v)
@@ -579,7 +575,7 @@ func _swap_task_out() -> void:
 	# Benji's ask replaces an unstarted task of the same size: committed stays the same.
 	for t in sim.open_tasks():
 		if float(t.progress) <= 0.0 and not t.get("hotfix", false) and not t.get("staff_project", false):
-			t.title = "Benji's sharing ask"
+			t.title = D().s("events.sharing_ask_title")
 			t.type = "feature"
 			return
 
@@ -637,7 +633,7 @@ func _effect_hook(name: String) -> void:
 	match name:
 		"mentor":
 			sim.set_flag("mentor")
-			sim._toast("Odessa is now your mentor.")
+			sim._toast(D().s("events.mentor_toast"))
 		"flaky_retry":
 			var fr: Dictionary = D().b("flaky_retry")
 			sim.st.flaky_retry = {"left": int(fr.blocks), "until_day": int(sim.st.day) + int(fr.days)}

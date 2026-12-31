@@ -30,6 +30,7 @@ func _init() -> void:
 	test_code_lists_match_source()
 	test_event_file_shape()
 	test_icons_match_ui_kit()
+	test_skip_kinds_have_a_title()
 	test_events_without_a_cooldown()
 	OS.remove_logger(script_errors)
 	check(script_errors.count == 0, "G25 %d script errors above: a rule crashed instead of reporting" % script_errors.count)
@@ -121,7 +122,7 @@ func test_chains_reach_scheduled_events() -> void:
 
 
 func test_code_events_must_exist() -> void:
-	for id in EventEngine.CODE_FIRED_EVENTS + EventEngine.CODE_NAMED_EVENTS:
+	for id in EventEngine.CODE_FIRED_EVENTS:
 		data.events.erase(id)
 		data.event_order.erase(id)
 		var got: Array = EventValidator.new(data).validate()
@@ -167,7 +168,7 @@ func test_code_lists_match_source() -> void:
 		for m in RegEx.create_from_string("\\b(set|has)_flag\\(\"(\\w+)\"").search_all(text):
 			var uses: Dictionary = flags.get_or_add(m.get_string(2), {})
 			uses["set" if m.get_string(1) == "set" else "read"] = true
-	_same("CODE_FIRED_EVENTS + CODE_NAMED_EVENTS", EventEngine.CODE_FIRED_EVENTS + EventEngine.CODE_NAMED_EVENTS, ids.keys())
+	_same("CODE_FIRED_EVENTS", EventEngine.CODE_FIRED_EVENTS, ids.keys())
 	_same("CODE_FLAGS", EventEngine.CODE_FLAGS.keys(), flags.keys())
 	for f in flags:
 		_same("CODE_FLAGS." + f, EventEngine.CODE_FLAGS.get(f, []), flags[f].keys())
@@ -179,6 +180,8 @@ func test_event_file_shape() -> void:
 		[[1], ["bugs.json: must be an object with events, got [1]"]],
 		[{"event": []}, ["bugs.json: unknown key 'event'", "bugs.json: missing 'events'"]],
 		[{"events": 5}, ["bugs.json: events must be a list, got 5"]],
+		[{"events": [{"id": "EV_BUG_OK"}, 5, {"title": "No id"}]}, ["bugs.json: events[1] must be an object with an id, got 5",
+			"bugs.json: events[2] must be an object with an id, got {\"title\":\"No id\"}"]],
 	]:
 		var v := EventValidator.new(data)
 		v._check_event_file(c[0], "bugs.json")
@@ -200,6 +203,15 @@ func test_icons_match_ui_kit() -> void:
 	listed.sort()
 	drawn.sort()
 	check(listed == drawn, "G9 EventValidator.ICONS is out of step with UIKit.ICON_FILES\n    listed: %s\n    drawn:  %s" % [listed, drawn])
+
+
+## The away screen falls back to "Away" for a kind it has no title for (OIN-80, G15).
+func test_skip_kinds_have_a_title() -> void:
+	var text := FileAccess.get_file_as_string("res://scripts/ui/modal_layer.gd")
+	var titles := RegEx.create_from_string("func _away\\(.*\\n\\tvar titles := \\{(.*)\\}").search(text)
+	check(titles != null, "G15 no titles in ModalLayer._away()")
+	for kind in EventEngine.SKIP_KINDS:
+		check(titles != null and titles.get_string(1).contains("\"%s\": " % kind), "G15 skip_days kind '%s' has no title in ModalLayer._away()" % kind)
 
 
 func test_events_without_a_cooldown() -> void:

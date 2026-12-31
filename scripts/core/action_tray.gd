@@ -270,7 +270,7 @@ func _consume_forced_block() -> void:
 				for r in st.forced_rewards:
 					if r.group == group:
 						events.apply_effects(r.effects, {})
-						sim._toast("Onboarding buddy done!")
+						sim._toast(D.s("events.buddy_toast"))
 				st.forced_rewards = st.forced_rewards.filter(func(r): return r.group != group)
 
 
