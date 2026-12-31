@@ -38,6 +38,10 @@
     "committee_next": "Next quarter's committee odds: %d%%",
     "committee_title": "Not this quarter"
   },
+  "perf": {
+    "quality_scaled": "Quality %d x shipped %d%%",
+    "gate_fail": "Outstanding needs Delivery %d and Collab or Growth %d."
+  },
   "jobs": {
     "mod_resume": "Resume +%d",
     "mod_laid_off": "Laid off +%d",

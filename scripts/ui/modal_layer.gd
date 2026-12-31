@@ -417,13 +417,22 @@ func _sprint_review(m: Dictionary) -> void:
 func _perf_review(m: Dictionary) -> void:
 	var b: Dictionary = m.breakdown
 	_title("Performance Review", "marisol")
-	_bar_row("Delivery", float(b.delivery), 120.0)
+	_bar_row("Delivery", float(b.delivery), float(Data.b("perf.delivery_cap", 120.0)))
 	_bar_row("Quality", float(b.quality))
+	# OIN-25: Quality is scaled by how much shipped; say so when it bit.
+	if float(b.get("quality_scale", 1.0)) < 1.0:
+		_line(Data.s("perf.quality_scaled") % [int(round(float(b.quality_raw))), int(round(float(b.quality_scale) * 100))]) \
+			.add_theme_color_override("font_color", UIKit.MUTED)
 	_bar_row("Collab", float(b.collab))
 	_bar_row("Growth", float(b.growth))
 	_line("Score %d" % int(b.score), "LabelBold")
 	var colors := {"ni": UIKit.CORAL, "meets": UIKit.MUTED, "exceeds": UIKit.TEAL, "outstanding": UIKit.GREEN}
 	_stamp(String(m.rating_name).to_upper(), colors.get(b.rating, UIKit.MUTED))
+	# Only when the gate set the rating; an Extended Leave cap to Meets has a different reason.
+	if String(b.get("gate_failed", "")) == "outstanding" and String(b.rating) == "exceeds":
+		var gate: Dictionary = _rating_gate("outstanding")
+		_line(Data.s("perf.gate_fail") % [int(gate.get("delivery", 0)), int(gate.get("collab_or_growth", 0))]) \
+			.add_theme_color_override("font_color", UIKit.CORAL)
 	var money := "Raise +%d%%" % int(round(float(m.raise) * 100))
 	if float(m.bonus) > 0:
 		money += "  Bonus %s" % Data.money(float(m.bonus))
@@ -440,9 +449,18 @@ func _perf_review(m: Dictionary) -> void:
 	_continue()
 
 
+## OIN-25: the gate of a perf rating from balance.json, or {} if it has none.
+func _rating_gate(id: String) -> Dictionary:
+	for r in Data.b("perf.ratings", []):
+		if String(r.id) == id:
+			return r.get("gate", {})
+	return {}
+
+
 ## OIN-27 1c: the promotion committee's odds, shown once every other requirement is met.
+## OIN-25: promotions are guaranteed again (chance 1.0), so the row only shows if a committee is configured.
 func _committee_row(chance: float) -> void:
-	if chance < 0.0:
+	if chance < 0.0 or chance >= 1.0:
 		return
 	_line("..  " + Data.s("promo.committee_row") % int(round(chance * 100))).add_theme_color_override("font_color", UIKit.TEAL)
 

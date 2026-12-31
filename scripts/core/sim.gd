@@ -549,9 +549,14 @@ func _day_start() -> void:
 	st.stage = "block_start"
 
 
-## OIN-27 5a: the standup sheet still opens on an interview day or the first day of an on-call week.
+## OIN-27 5a / OIN-25: the standup sheet still opens on an interview day, the first day of an
+## on-call week, sprint day 1, a day with a scheduled or chained event, and during a PIP.
 func _standup_must_show() -> bool:
 	if on_call() and weekday() == 0:
+		return true
+	if sprint_day() == 1 or bool(st.job.pip.get("active", false)):
+		return true
+	if events.has_event_due_today():
 		return true
 	for iv in st.job_market.interviews:
 		if int(String(iv.key).get_slice(":", 0)) == int(st.day):

@@ -55,7 +55,7 @@
     "code": {"energy": -20, "stress": 4, "xp": {"cod": 10}, "types": ["feature", "chore"], "unlock": 1, "work": true},
     "fix_bug": {"energy": -20, "stress": 5, "xp": {"dbg": 10}, "types": ["bug"], "unlock": 1, "work": true},
     "refactor": {"energy": -20, "stress": 1, "xp": {"cod": 6, "arc": 6}, "types": ["debt"], "unlock": 1, "work": true, "no_task_debt": -2},
-    "design_doc": {"energy": -20, "stress": 3, "xp": {"arc": 12, "com": 4}, "types": ["design"], "unlock": 3, "work": true},
+    "design_doc": {"energy": -20, "stress": 4, "xp": {"arc": 12, "com": 4}, "types": ["design"], "unlock": 3, "work": true},
     "review": {"energy": -12, "stress": 1, "xp": {"cod": 6, "com": 4}, "unlock": 1, "catch_chance": 0.15, "catch_rep": 1},
     "help": {"energy": -12, "stress": 0, "xp": {"com": 6, "ldr": 4}, "unlock": 1},
     "learn": {"energy": -15, "stress": 1, "learn_xp": 18, "unlock": 1},
@@ -112,9 +112,9 @@
     "max": 100
   },
   "levels": [
-    {"level": 1, "title": "Junior Engineer", "base_salary": 80000, "expected": 14, "meetings": 2, "card_sizes": [1, 2, 3], "min_quarters": 2,
+    {"level": 1, "title": "Junior Engineer", "base_salary": 80000, "expected": 13, "meetings": 2, "card_sizes": [1, 2, 3], "min_quarters": 2,
      "weights": {"d": 0.45, "q": 0.20, "c": 0.15, "g": 0.20}},
-    {"level": 2, "title": "Software Engineer", "base_salary": 105000, "expected": 17, "meetings": 3, "card_sizes": [2, 3, 5], "min_quarters": 3,
+    {"level": 2, "title": "Software Engineer", "base_salary": 105000, "expected": 16, "meetings": 3, "card_sizes": [2, 3, 5], "min_quarters": 3,
      "weights": {"d": 0.45, "q": 0.20, "c": 0.20, "g": 0.15}},
     {"level": 3, "title": "Senior Engineer", "base_salary": 140000, "expected": 17, "meetings": 4, "card_sizes": [3, 5, 8], "min_quarters": 4,
      "weights": {"d": 0.35, "q": 0.20, "c": 0.35, "g": 0.10}},
@@ -160,7 +160,8 @@
   },
   "perf": {
     "_doc": "GDD 3.4",
-    "delivery_cap": 120,
+    "delivery_cap": 110,
+    "quality_delivery_scale": true,
     "quality": {"base": 100, "per_escape": 12, "per_incident": 15, "per_debt_task": 3},
     "collab": {"per_review": 3, "per_help": 5, "per_collab": 3},
     "growth": {"per_learn": 3, "per_levelup": 10},
@@ -169,24 +170,19 @@
     "ratings": [
       {"id": "ni", "name": "Needs Improvement", "min": 0, "raise": 0.0, "bonus": 0.0, "rep": -5, "clout": 0},
       {"id": "meets", "name": "Meets", "min": 40, "raise": 0.01, "bonus": 0.0, "rep": 0, "clout": 0},
-      {"id": "exceeds", "name": "Exceeds", "min": 70, "raise": 0.02, "bonus": 0.10, "rep": 2, "clout": 0},
-      {"id": "outstanding", "name": "Outstanding", "min": 90, "raise": 0.03, "bonus": 0.20, "rep": 5, "clout": 2}
+      {"id": "exceeds", "name": "Exceeds", "min": 65, "raise": 0.02, "bonus": 0.10, "rep": 2, "clout": 0},
+      {"id": "outstanding", "name": "Outstanding", "min": 88, "raise": 0.03, "bonus": 0.20, "rep": 5, "clout": 2,
+       "gate": {"delivery": 100, "collab_or_growth": 60}}
     ]
   },
   "promotion": {
     "_doc": "GDD 3.5. Requirements to go from level N to N+1, keyed by N.",
     "salary_mult": 1.12,
     "rep_bonus": 5,
-    "chance": {
-      "_doc": "OIN-27 1c. Promotion committee: rolled at step 7.4 when every requirement is met. Keys are the current level. Remove this block to make promotions guaranteed again.",
-      "base": {"1": 0.75, "2": 0.60, "3": 0.50},
-      "per_outstanding": 0.15,
-      "per_extra_quarter": 0.25
-    },
     "requirements": {
       "1": {"skills": {"cod": 3, "dbg": 2}, "ratings": {"of_last": 1, "need": 1, "min": "meets"}, "rep": 40},
       "2": {"skills": {"cod": 5, "dbg": 4, "arc": 3, "com": 3}, "ratings": {"of_last": 3, "need": 2, "min": "exceeds"}, "rep": 55, "oncall_weeks": 1},
-      "3": {"skills": {"cod": 6, "arc": 5, "com": 5, "ldr": 3}, "ratings": {"of_last": 3, "need": 2, "min": "exceeds"}, "rep": 65, "staff_project": true}
+      "3": {"skills": {"cod": 6, "arc": 5, "com": 5, "ldr": 3}, "ratings": {"of_last": 3, "need": 2, "min": "exceeds"}, "rep": 60, "staff_project": true}
     },
     "staff_project": {"level": 3, "arc_min": 4, "points": 8, "type": "design", "delivery_mult": 1.5, "title": "Staff Project: New Platform"}
   },
@@ -228,7 +224,8 @@
     "check_in_min_sprints": 2,
     "lplus1_clout": 20,
     "laid_off_quarters": 2,
-    "unemployed_lower_after_weeks": 4,
+    "unemployed_lower_after_weeks": 2,
+    "unemployed_lower_employer": "pebblebyte",
     "unemployed_lower_threshold": -10,
     "lower_posting_min_chance": 0.25,
     "recruiter_threshold_mod": 5,

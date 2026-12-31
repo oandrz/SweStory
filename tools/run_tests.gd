@@ -23,7 +23,9 @@ func _init() -> void:
 	test_formulas()
 	test_level_sprints_carry_over()
 	test_shop_effects_from_data()
-	test_oin27_promotion_committee()
+	test_oin25_promotion_guaranteed()
+	test_oin25_balance()
+	test_oin25_standup_must_show()
 	test_oin27_job_board()
 	test_oin27_counter_offer_window()
 	test_oin27_pacing()
@@ -297,37 +299,130 @@ func _finalize() -> void:
 		data.free()
 
 
-# OIN-27 1c: committee odds = base + 0.15 x Outstanding in last 3 + 0.25 x extra quarters.
-func test_oin27_promotion_committee() -> void:
+# OIN-25 (supersedes OIN-27 1c): promotions are guaranteed once every requirement is met.
+# The committee code stays as a dormant fallback that only rolls if promotion.chance is configured.
+func test_oin25_promotion_guaranteed() -> void:
 	var p := fresh(101)
 	var sim: Sim = p[0]
+	check(not data.balance.promotion.has("chance"), "promotion.chance still in balance.json")
 	var need_q := maxi(int(data.level_info(1).min_quarters) + int(sim.employer().get("promo_quarters_mod", 0)), 1)
 	sim.st.job.quarters_at_level = need_q
 	sim.st.job.rating_history = ["exceeds"]
-	check(absf(sim.promotion_committee_chance() - 0.75) < 0.001, "committee base L1 not 0.75")
-	check(absf(sim.promotion_committee_chance(1) - 1.0) < 0.001, "committee +1 quarter not 1.0")
+	check(sim.promotion_committee_chance() == 1.0, "committee base L1 not guaranteed")
 	sim.st.job.rating_history = ["outstanding"]
-	check(absf(sim.promotion_committee_chance() - 0.90) < 0.001, "committee outstanding bonus wrong")
-	# All requirements met + chance 0: no promotion, a miss dialog instead.
-	var ch: Dictionary = data.balance.promotion.chance
-	var saved_base: Dictionary = ch.base.duplicate()
-	ch.base["1"] = -10.0
-	ch.per_extra_quarter = 0.0
-	sim.st.job.quarters_at_level = 9
+	check(sim.promotion_committee_chance() == 1.0, "committee outstanding not guaranteed")
 	sim.st.job.rep = 90.0
 	for s in Sim.SKILLS:
 		sim.st.skills[s].lvl = 9
+	check(sim.promotion_committee_row() == 1.0, "guaranteed row not 1.0 when all met")
+	# No RNG: every seed promotes, and no miss dialog is queued.
+	var rng_state := sim.rng.state
 	sim.st.modals = []
-	check(sim.promotion_committee_row() == 0.0, "committee row not shown when all met")
-	check(not sim._promotion_check() and sim.level() == 1, "promoted despite 0% committee")
-	check(not sim.st.modals.is_empty() and String(sim.st.modals[-1].get("text", "")).contains("Calibration"), "no committee miss dialog")
-	ch.base = saved_base
-	ch.per_extra_quarter = 0.25
-	check(sim._promotion_check() and sim.level() == 2, "not promoted at 100% committee")
-	# Missing block = guaranteed (one-line revert).
+	check(sim._promotion_check() and sim.level() == 2, "not promoted with every requirement met")
+	check(sim.rng.state == rng_state, "promotion check consumed RNG")
+	for m in sim.st.modals:
+		check(not String(m.get("text", "")).contains("Calibration"), "committee miss dialog shown")
+	# Dormant fallback: a configured committee at 0% still blocks (one-line re-enable).
+	var p2 := fresh(102)
+	var sim2: Sim = p2[0]
+	sim2.st.job.quarters_at_level = 9
+	sim2.st.job.rating_history = ["exceeds"]
+	sim2.st.job.rep = 90.0
+	for s in Sim.SKILLS:
+		sim2.st.skills[s].lvl = 9
+	data.balance.promotion["chance"] = {"base": {"1": -10.0}, "per_outstanding": 0.0, "per_extra_quarter": 0.0}
+	sim2.st.modals = []
+	check(not sim2._promotion_check() and sim2.level() == 1, "dormant committee at 0% still promoted")
 	data.balance.promotion.erase("chance")
-	check(sim.promotion_committee_chance() == 1.0, "missing promotion.chance not guaranteed")
-	data.balance.promotion["chance"] = ch
+
+
+## Zeroes the quarter counters that feed the perf score, so a test can set only what it needs.
+func _clear_perf(sim: Sim) -> void:
+	var qc: Dictionary = sim.st.quarter_counters
+	for k in ["delivered_points", "escaped_bugs", "incidents_caused", "debt_tasks_done", "reviews", "helps",
+			"collab_event_points", "learn_blocks", "skill_levelups", "perf_bonus", "burnouts"]:
+		qc[k] = 0
+	qc.extended_leave = false
+	sim.st.job.ramp_q = []
+
+
+# OIN-25: Quality x shipped, the Outstanding gate, the Pebblebyte lower posting.
+func test_oin25_balance() -> void:
+	var p := fresh(141)
+	var sim: Sim = p[0]
+	_clear_perf(sim)
+	var exp := sim.expected_points() * 3.0
+	sim.st.quarter_counters.delivered_points = exp * 0.5
+	var b := sim.perf_review_breakdown()
+	check(absf(float(b.delivery) - 50.0) < 0.01, "delivery not 50 at half the expected points")
+	check(absf(float(b.quality) - 50.0) < 0.01 and absf(float(b.quality_raw) - 100.0) < 0.01, "Quality not halved at D=50")
+	check(absf(float(b.quality_scale) - 0.5) < 0.001, "quality_scale not 0.5 at D=50")
+	sim.st.quarter_counters.delivered_points = exp * 2.0
+	b = sim.perf_review_breakdown()
+	check(absf(float(b.delivery) - float(data.b("perf.delivery_cap"))) < 0.01, "delivery not capped")
+	check(float(b.quality_scale) == 1.0 and absf(float(b.quality) - 100.0) < 0.01, "Quality scaled above D=100")
+	# Score well above Outstanding, Collab and Growth 0: the gate drops it to Exceeds.
+	sim.st.quarter_counters.perf_bonus = 40
+	b = sim.perf_review_breakdown()
+	check(int(b.score) >= 88, "gate test score below Outstanding min")
+	check(b.rating == "exceeds" and b.gate_failed == "outstanding", "gate failure did not turn Outstanding into Exceeds")
+	sim.st.quarter_counters.reviews = 20  # Collab 60
+	b = sim.perf_review_breakdown()
+	check(b.rating == "outstanding" and b.gate_failed == "", "gate passed but not Outstanding")
+	sim.st.quarter_counters.delivered_points = exp * 0.99  # Delivery 99 < 100
+	b = sim.perf_review_breakdown()
+	check(int(b.score) >= 88 and b.rating == "exceeds", "Outstanding with Delivery under 100")
+	# Lower posting: Pebblebyte, from 2 weeks unemployed, never under the 25% floor.
+	sim.debug_unemployed()
+	sim.st.career.laid_off_until = -1
+	for s in Sim.SKILLS:
+		sim.st.skills[s].lvl = 1
+	sim.st.employment.unemployed_weeks = 1
+	sim._refresh_postings()
+	check(sim.st.job_market.postings.size() == 3, "lower posting before 2 weeks unemployed")
+	sim.st.employment.unemployed_weeks = 2
+	for i in 10:
+		sim._refresh_postings()
+		var ps: Array = sim.st.job_market.postings
+		check(ps.size() == 4, "no lower posting after 2 weeks unemployed")
+		check(ps[-1].employer_id == "pebblebyte", "lower posting not at Pebblebyte")
+		check(sim.interview_chance(ps[-1]) >= 0.25, "Pebblebyte lower posting below 25%")
+	# An unknown employer id falls back to a random tier instead of crashing.
+	var jobs: Dictionary = data.balance.jobs
+	jobs.unemployed_lower_employer = "no_such_employer"
+	sim._refresh_postings()
+	var ps2: Array = sim.st.job_market.postings
+	check(ps2.size() == 4 and data.employers.has(ps2[-1].employer_id), "unknown lower employer not handled")
+	jobs.unemployed_lower_employer = "pebblebyte"
+	# The gate-fail string takes the gate numbers from balance.json.
+	check(data.s("perf.gate_fail").count("%d") == 2, "perf.gate_fail must format the 2 gate numbers")
+
+
+# OIN-25: the standup sheet also opens on sprint day 1, scheduled/chained event days and in a PIP.
+func test_oin25_standup_must_show() -> void:
+	var p := fresh(151)
+	var sim: Sim = p[0]
+	sim.st.job_market.interviews = []
+	sim.st.event_state.chains = []
+	sim.st.job.oncall_this_week = false
+	sim.st.day = 3  # sprint day 4, mid-week
+	sim.st.job.pip = {"active": false}
+	check(not sim.events.has_event_due_today(), "test day 3 is not a plain day (event due)")
+	check(not sim._standup_must_show(), "standup forced on a plain day")
+	sim.st.job.pip = {"active": true, "goals": []}
+	check(sim._standup_must_show(), "standup not forced during a PIP")
+	sim.st.job.pip = {"active": false}
+	sim.st.day = 10
+	check(sim.sprint_day() == 1 and sim._standup_must_show(), "standup not forced on sprint day 1")
+	sim.st.day = 3
+	var chain_id := ""
+	for id in sim.D.events:
+		if sim.events.check_conditions(sim.D.events[id].get("conditions", {})):
+			chain_id = id
+			break
+	check(chain_id != "", "no event with passing conditions for the chain check")
+	sim.st.event_state.chains = [{"event_id": chain_id, "due_day": 3}]
+	check(sim.events.has_event_due_today() and sim._standup_must_show(), "standup ignores a chained event due today")
 
 
 # OIN-27 2a, 2b, 3: hopper penalty only while employed, lower-posting floor, 2 postings.

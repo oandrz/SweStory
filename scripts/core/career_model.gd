@@ -69,6 +69,10 @@ func perf_review_breakdown() -> Dictionary:
 	var dlv := minf(float(p.delivery_cap), 100.0 * float(qc.delivered_points) / maxf(exp, 0.01))
 	var q := clampf(float(p.quality.base) - float(p.quality.per_escape) * float(qc.escaped_bugs)
 		- float(p.quality.per_incident) * int(qc.incidents_caused) + float(p.quality.per_debt_task) * int(qc.debt_tasks_done), 0, 100)
+	# OIN-25: Quality only counts for the work that shipped (Quality x clamp(Delivery / 100)).
+	var q_scale := clampf(dlv / 100.0, 0.0, 1.0) if p.get("quality_delivery_scale", false) else 1.0
+	var q_raw := q
+	q *= q_scale
 	var c := clampf(float(p.collab.per_review) * int(qc.reviews) + float(p.collab.per_help) * int(qc.helps)
 		+ float(p.collab.per_collab) * int(qc.collab_event_points), 0, 100)
 	var g := clampf(float(p.growth.per_learn) * int(qc.learn_blocks) + float(p.growth.per_levelup) * int(qc.skill_levelups), 0, 100)
@@ -79,13 +83,29 @@ func perf_review_breakdown() -> Dictionary:
 		- float(p.burnout_penalty) * burn - (float(p.ignored_warning_penalty) if sim.has_flag("ignored_warning") and burn > 0 else 0.0)
 	var score := int(floor(clampf(raw, 0, 100) + 0.5))
 	var rating := "ni"
+	var gate_failed := ""
 	for r in p.ratings:
-		if score >= int(r.min):
-			rating = String(r.id)
+		if score < int(r.min):
+			continue
+		# OIN-25: a rating's gate must also pass, else the player keeps the rating below it.
+		if not _rating_gate_ok(r.get("gate", {}), dlv, c, g):
+			gate_failed = String(r.id)
+			continue
+		rating = String(r.id)
 	if qc.extended_leave and Sim.RATING_ORDER.find(rating) > Sim.RATING_ORDER.find("meets"):
 		rating = "meets"
 	return {"delivery": dlv, "quality": q, "collab": c, "growth": g, "rep_term": rep_term, "perf_bonus": float(qc.perf_bonus),
-		"burnouts": burn, "score": score, "rating": rating, "weights": w}
+		"burnouts": burn, "score": score, "rating": rating, "weights": w,
+		"quality_raw": q_raw, "quality_scale": q_scale, "gate_failed": gate_failed}
+
+
+## OIN-25: a rating gate {delivery, collab_or_growth}. An empty gate always passes.
+static func _rating_gate_ok(gate: Dictionary, dlv: float, c: float, g: float) -> bool:
+	if gate.has("delivery") and dlv < float(gate.delivery):
+		return false
+	if gate.has("collab_or_growth") and maxf(c, g) < float(gate.collab_or_growth):
+		return false
+	return true
 
 
 func rating_info(id: String) -> Dictionary:
