@@ -1,0 +1,357 @@
+## The career (GDD 3.4, 3.5, 3.9): quarter end, performance review, promotion, burnout, PIP,
+## let-go and layoff, Fresh Start and New Game+, and starting a job. Moved out of sim.gd (OIN-53);
+## Sim forwards its public API here.
+class_name CareerModel
+extends SimModel
+
+
+# ---- quarter end, performance review, promotions (GDD 3.4, 3.5, pipeline step 7) ---------
+func _quarter_end() -> void:
+	var promoted := false
+	var pip_started := false
+	if sim.employed():
+		# 7.1 quarters_at_level
+		if int(st.job.level_sprints_q) >= 2:
+			st.job.quarters_at_level = int(st.job.quarters_at_level) + 1
+		# Stretch tasks left unfinished.
+		for t in st.sprint.tasks:
+			if not t.done and t.get("on_quarter_end_unfinished") is Dictionary:
+				events.apply_effects(t.on_quarter_end_unfinished, {})
+				t.erase("on_quarter_end_unfinished")
+		# 7.2 Performance Review or Check-in.
+		if int(st.job.sprints_this_quarter_here) >= int(D.b("jobs.check_in_min_sprints")):
+			var r := perf_review_breakdown()
+			_apply_rating(r)
+			st.career.reviews_held = int(st.career.reviews_held) + 1
+			# 7.3 PIP check (Rep after the rating change).
+			var hist: Array = st.job.rating_history
+			var two_ni: bool = hist.size() >= 2 and hist[-1] == "ni" and hist[-2] == "ni"
+			if r.rating == "ni" and (sim.rep() < float(D.b("pip.rep_below")) or two_ni) and not st.job.pip.active:
+				st.job.pip = {"active": true, "goals": ["Deliver 100% of capacity", "50% of points are features", "At most 1 escaped bug"]}
+				pip_started = true
+				sim.push_modal({"type": "info", "title": "Performance Plan", "portrait": "marisol",
+					"text": "Marisol: 'Next sprint is a PIP. Hit these goals and we're good.' Goals are in the banner."})
+			# 7.4 Promotion check.
+			if not pip_started:
+				promoted = _promotion_check()
+		else:
+			sim.push_modal({"type": "info", "title": "Check-in", "portrait": "marisol",
+				"text": "Marisol: 'You're still new here, so this quarter is a check-in. No rating yet.'"})
+		# 7.5 Layoff roll.
+		if not promoted and rng.randf() < float(sim.employer().get("layoff_chance", 0.0)):
+			events.try_scheduled("EV_TEAM_LAYOFF")
+	# 7.6 Quarterly counters reset.
+	st.quarter_counters = sim._empty_quarter_counters()
+	st.inventory.treats_used_quarter = 0
+	sim.clear_flag("ignored_warning")
+	if not st.job.is_empty():
+		st.job.level_sprints_q = 0
+		st.job.sprints_this_quarter_here = 0
+		st.job.ramp_q = []
+	var qa := sim.quarter_abs() + 1
+	if int(st.career.get("job_hopper_until", -1)) >= 0 and qa >= int(st.career.job_hopper_until):
+		st.career.job_hopper_until = -1
+	if int(st.career.get("laid_off_until", -1)) >= 0 and qa >= int(st.career.laid_off_until):
+		st.career.laid_off_until = -1
+	sim._autosave()
+
+
+func perf_review_breakdown() -> Dictionary:
+	var qc: Dictionary = st.quarter_counters
+	var p: Dictionary = D.b("perf")
+	var ramp_avg := 1.0
+	if not st.job.ramp_q.is_empty():
+		ramp_avg = 0.0
+		for r in st.job.ramp_q:
+			ramp_avg += float(r)
+		ramp_avg /= st.job.ramp_q.size()
+	var exp := sim.expected_points() * 3.0 * ramp_avg
+	var dlv := minf(float(p.delivery_cap), 100.0 * float(qc.delivered_points) / maxf(exp, 0.01))
+	var q := clampf(float(p.quality.base) - float(p.quality.per_escape) * float(qc.escaped_bugs)
+		- float(p.quality.per_incident) * int(qc.incidents_caused) + float(p.quality.per_debt_task) * int(qc.debt_tasks_done), 0, 100)
+	var c := clampf(float(p.collab.per_review) * int(qc.reviews) + float(p.collab.per_help) * int(qc.helps)
+		+ float(p.collab.per_collab) * int(qc.collab_event_points), 0, 100)
+	var g := clampf(float(p.growth.per_learn) * int(qc.learn_blocks) + float(p.growth.per_levelup) * int(qc.skill_levelups), 0, 100)
+	var w: Dictionary = D.level_info(sim.level()).weights
+	var rep_term := (sim.rep() - float(D.b("rep.perf_center"))) / float(D.b("rep.perf_div"))
+	var burn := int(qc.burnouts)
+	var raw := float(w.d) * dlv + float(w.q) * q + float(w.c) * c + float(w.g) * g + rep_term + float(qc.perf_bonus) \
+		- float(p.burnout_penalty) * burn - (float(p.ignored_warning_penalty) if sim.has_flag("ignored_warning") and burn > 0 else 0.0)
+	var score := int(floor(clampf(raw, 0, 100) + 0.5))
+	var rating := "ni"
+	for r in p.ratings:
+		if score >= int(r.min):
+			rating = String(r.id)
+	if qc.extended_leave and Sim.RATING_ORDER.find(rating) > Sim.RATING_ORDER.find("meets"):
+		rating = "meets"
+	return {"delivery": dlv, "quality": q, "collab": c, "growth": g, "rep_term": rep_term, "perf_bonus": float(qc.perf_bonus),
+		"burnouts": burn, "score": score, "rating": rating, "weights": w}
+
+
+func rating_info(id: String) -> Dictionary:
+	for r in D.b("perf.ratings"):
+		if r.id == id:
+			return r
+	return {}
+
+
+func _apply_rating(r: Dictionary) -> void:
+	var info := rating_info(r.rating)
+	var salary := float(st.job.salary)
+	var bonus := float(info.bonus) * salary / 4.0 * float(D.b("pay.take_home"))
+	sim.add_money(bonus)
+	st.job.salary = salary * (1.0 + float(info.raise))
+	sim.add_rep(float(info.rep))
+	sim.add_clout(float(info.clout))
+	st.job.rating_history.append(r.rating)
+	sim.push_modal({"type": "perf_review", "breakdown": r, "rating_name": info.name, "raise": float(info.raise), "bonus": bonus,
+		"rep": float(info.rep), "checklist": promotion_checklist(), "committee": promotion_committee_row(), "level": sim.level()})
+
+
+## Promotion requirements as a checklist [{label, met}] (GDD 3.4 review screen, 3.5).
+func promotion_checklist() -> Array:
+	var out: Array = []
+	if st.job.is_empty() or sim.level() >= int(D.b("max_level")):
+		return out
+	var req: Dictionary = D.b("promotion.requirements").get(str(sim.level()), {})
+	var need_q := int(D.level_info(sim.level()).min_quarters) + int(sim.employer().get("promo_quarters_mod", 0))
+	need_q = maxi(need_q, 1)
+	out.append({"key": "quarters", "label": "Quarters at level: %d - you: %d" % [need_q, int(st.job.quarters_at_level)],
+		"met": int(st.job.quarters_at_level) >= need_q})
+	for s in req.get("skills", {}):
+		var need := int(req.skills[s])
+		out.append({"key": "skill", "label": "%s %d - you: %d" % [D.s("skills." + s), need, sim.skill(s)], "met": sim.skill(s) >= need})
+	if req.has("ratings"):
+		var rr: Dictionary = req.ratings
+		var hist: Array = st.job.rating_history
+		var last: Array = hist.slice(maxi(0, hist.size() - int(rr.of_last)))
+		var good := 0
+		for x in last:
+			if Sim.RATING_ORDER.find(x) >= Sim.RATING_ORDER.find(rr.min):
+				good += 1
+		var rname: String = rating_info(rr.min).name
+		var lbl := ("Last rating %s or better" % rname) if int(rr.of_last) == 1 else ("%d of last %d at %s+" % [int(rr.need), int(rr.of_last), rname])
+		out.append({"key": "ratings", "label": lbl, "met": good >= int(rr.need)})
+	if req.has("rep"):
+		out.append({"key": "rep", "label": "Reputation %d - you: %d" % [int(req.rep), int(sim.rep())], "met": sim.rep() >= float(req.rep)})
+	if req.has("oncall_weeks"):
+		out.append({"key": "oncall", "label": "On-call week completed", "met": int(st.career.oncall_weeks) >= int(req.oncall_weeks)})
+	if req.get("staff_project", false):
+		out.append({"key": "staff", "label": "Ship the Staff Project", "met": bool(st.career.staff_project_done)})
+	return out
+
+
+func _promotion_check() -> bool:
+	var cl := promotion_checklist()
+	if cl.is_empty():
+		return false
+	var all_met := true
+	var all_but_quarters := true
+	for c in cl:
+		if not c.met:
+			all_met = false
+			if c.key != "quarters":
+				all_but_quarters = false
+	if all_met:
+		var chance := promotion_committee_chance()
+		if chance >= 1.0 or rng.randf() < chance:
+			_promote()
+			return true
+		sim.push_modal({"type": "info", "title": D.s("promo.committee_title"), "portrait": "marisol",
+			"text": "Marisol: '%s'\n%s" % [D.s("promo.committee_miss"), D.s("promo.committee_next") % int(round(promotion_committee_chance(1) * 100))]})
+		return false
+	if all_but_quarters:
+		sim.push_modal({"type": "info", "title": "Almost there", "portrait": "marisol", "text": "Marisol: 'You're close - one more quarter.'"})
+	return false
+
+
+## OIN-27 1c: the promotion committee's odds once every requirement is met.
+## extra_q previews a later quarter. Returns 1.0 (guaranteed) if promotion.chance is absent.
+func promotion_committee_chance(extra_q := 0) -> float:
+	var ch = D.balance.get("promotion", {}).get("chance")
+	if not ch is Dictionary or st.job.is_empty():
+		return 1.0
+	var need_q := maxi(int(D.level_info(sim.level()).min_quarters) + int(sim.employer().get("promo_quarters_mod", 0)), 1)
+	var hist: Array = st.job.rating_history
+	var outstanding := 0
+	for x in hist.slice(maxi(0, hist.size() - 3)):
+		if x == "outstanding":
+			outstanding += 1
+	var extra := maxi(0, int(st.job.quarters_at_level) + extra_q - need_q)
+	var c := float(ch.base.get(str(sim.level()), 1.0)) + float(ch.per_outstanding) * outstanding + float(ch.per_extra_quarter) * extra
+	return clampf(c, 0.0, 1.0)
+
+
+## The committee row for the review checklist: the chance once every other row is met, else -1.
+func promotion_committee_row() -> float:
+	var cl := promotion_checklist()
+	if cl.is_empty():
+		return -1.0
+	for c in cl:
+		if not c.met:
+			return -1.0
+	return promotion_committee_chance()
+
+
+func _promote() -> void:
+	var new_level := sim.level() + 1
+	var base := float(D.level_info(new_level).base_salary)
+	st.job.salary = maxf(float(st.job.salary) * float(D.b("promotion.salary_mult")), base)
+	st.job.level = new_level
+	st.career.last_level = new_level
+	st.job.quarters_at_level = 0
+	st.job.level_sprints_q = 0
+	sim.add_rep(float(D.b("promotion.rep_bonus")))
+	if new_level >= 3:
+		sim.clear_flag("mentor")
+	var title: String = D.level_info(new_level).title
+	var final := new_level >= int(D.b("max_level"))
+	sim.push_modal({"type": "promotion", "level": new_level, "title": title, "salary": float(st.job.salary), "final": final})
+
+
+# ---- failure states (GDD 3.9) ------------------------------------------------------------
+func _start_burnout() -> void:
+	# Already recovering from a burnout: nothing more to do. Pending PTO, conference or sick
+	# days are replaced by the burnout, so the player never comes back at S = 100.
+	if int(st.employment.skip_days_left) > 0 and st.employment.skip_kind in ["burnout", "extended"]:
+		return
+	var qc: Dictionary = st.quarter_counters
+	qc.burnouts = int(qc.burnouts) + 1
+	var extended := int(qc.burnouts) >= 2
+	var days := int(D.b("burnout.extended_days" if extended else "burnout.days"))
+	if extended:
+		qc.extended_leave = true
+	st.employment.skip_days_left = days
+	st.employment.skip_total = days
+	st.employment.skip_kind = "extended" if extended else "burnout"
+	var streak := int(st.day_state.overtime_streak) + (1 if st.day_state.overtime_tonight else 0)
+	var tip: String = (D.s("tips.overtime") % streak) if streak >= 2 else D.s("tips.generic")
+	st.employment.tip = tip
+	st.day_state.skip_rest = true
+	st.day_state.block_used = true
+	if sim.employed() and st.sprint.active:
+		var cut := sim.expected_points() * days / 10.0
+		st.sprint.committed = maxf(float(st.sprint.committed) - cut, 0.0)
+	sim.push_modal({"type": "info", "title": "Extended Leave" if extended else "Burnout", "portrait": "player",
+		"text": ("You hit the wall again. %d days of leave." % days) if extended else "You hit the wall. Time to recover at home for a few days.",
+		"tip": tip}, true)
+	sim._log("burnout (%s)" % st.employment.skip_kind)
+
+
+func skip_days(n: int, start_today: bool, kind: String) -> void:
+	if start_today:
+		st.day_state.skip_rest = true
+		st.day_state.block_used = true
+		n -= 1
+	if n > 0:
+		st.employment.skip_days_left = int(st.employment.skip_days_left) + n
+		st.employment.skip_total = int(st.employment.skip_days_left)
+		st.employment.skip_kind = kind
+
+
+func _pip_review() -> void:
+	var sp: Dictionary = st.sprint
+	var p: Dictionary = D.b("pip")
+	var escapes := float(st.quarter_counters.escaped_bugs) - float(sp.get("pip_escapes_start", 0))
+	var pass_deliver := float(sp.delivered) >= float(sp.capacity) * float(p.deliver_ratio) - 0.001
+	var pass_feature := float(sp.feature_delivered) >= float(sp.delivered) * float(p.feature_share) - 0.001
+	var pass_bugs := escapes <= float(p.max_escapes)
+	st.job.pip = {"active": false, "goals": []}
+	if pass_deliver and pass_feature and pass_bugs:
+		sim.add_rep(float(p.pass_rep))
+		sim.push_modal({"type": "info", "title": "PIP passed", "portrait": "marisol", "text": "Marisol: 'Great sprint. The plan is closed. Rep +5.'"})
+	else:
+		_let_go()
+
+
+func _let_go() -> void:
+	var weeks := float(D.b("severance.let_go_weeks"))
+	var sev := float(st.job.salary) / 52.0 * float(D.b("pay.take_home")) * weeks
+	sim.add_money(sev)
+	sim.push_modal({"type": "info", "title": "Let Go", "portrait": "marisol", "sad": true,
+		"text": "Marisol: 'I'm sorry. We have to let you go.' Severance: %s." % D.money(sev)})
+	_become_unemployed()
+
+
+func layoff() -> void:
+	var weeks := float(D.b("severance.layoff_weeks"))
+	var sev := float(st.job.salary) / 52.0 * float(D.b("pay.take_home")) * weeks
+	sim.add_money(sev)
+	st.career.laid_off_until = sim.quarter_abs() + int(D.b("jobs.laid_off_quarters"))
+	sim.push_modal({"type": "info", "title": "Laid Off", "portrait": "marisol", "sad": true,
+		"text": "Your role was cut. Severance: %s. Interviewers will be kind about it." % D.money(sev)})
+	_become_unemployed()
+
+
+func _become_unemployed() -> void:
+	st.career.last_level = sim.level()
+	st.career.last_salary = float(st.job.salary)
+	st.employment.status = "unemployed"
+	st.employment.unemployed_weeks = 0
+	st.job.pip = {"active": false, "goals": []}
+	st.job.oncall_this_week = false
+	st.job.meeting_slots = []
+	st.sprint = sim._empty_sprint()
+	st.day_state.skip_rest = true
+	st.day_state.block_used = true
+	sim._refresh_postings()
+
+
+func _fresh_start() -> void:
+	for m in st.modals:
+		if m.type == "fresh_start":
+			return
+	sim.push_modal({"type": "fresh_start", "level": maxi(1, int(st.career.last_level) - 1), "clout": sim.clout()})
+
+
+func _begin_new_game_plus() -> void:
+	var keep := float(D.b("fresh_start.xp_keep"))
+	var totals := {}
+	for s in Sim.SKILLS:
+		totals[s] = sim.total_xp(s) * keep
+	var lvl := maxi(1, int(st.career.last_level) - 1)
+	var player: Dictionary = st.player
+	var cl := sim.clout()
+	var ng := int(st.career.ng_plus_count) + 1
+	sim._init_state(player.name, player.avatar, rng.randi())
+	for s in Sim.SKILLS:
+		st.skills[s] = {"lvl": 1, "xp": 0}
+		var left := float(totals[s])
+		while int(st.skills[s].lvl) < int(D.b("xp.max_level")) and left >= sim.xp_to_next(int(st.skills[s].lvl)):
+			left -= sim.xp_to_next(int(st.skills[s].lvl))
+			st.skills[s].lvl = int(st.skills[s].lvl) + 1
+		st.skills[s].xp = left
+	st.stats.clout = cl
+	st.stats.money = float(D.b("fresh_start.money"))
+	st.career.ng_plus_count = ng
+	_start_job("harborline", lvl, -1.0, true)
+	st.job.rep = float(D.b("fresh_start.rep"))
+	st.career.last_level = lvl
+	sim.push_modal({"type": "info", "title": "New Game+", "portrait": "marisol",
+		"text": "A fresh start at Harborline as %s. Your skills and Clout came with you." % D.level_info(lvl).title})
+
+
+# ---- jobs (GDD 3.7) ----------------------------------------------------------------------
+func _start_job(employer_id: String, lvl: int, salary: float, first: bool) -> void:
+	var emp: Dictionary = D.employers[employer_id]
+	if salary < 0:
+		salary = float(D.level_info(lvl).base_salary) * float(emp.salary_mult)
+	var keep_q := 0
+	var keep_sprints := 0
+	if not st.job.is_empty() and sim.level() == lvl:
+		keep_q = int(st.job.get("quarters_at_level", 0))
+		keep_sprints = int(st.job.get("level_sprints_q", 0))  # GDD 3.5 [2]: sprints at this level count at any employer
+	var n := int(emp.oncall_every)
+	st.job = {
+		"employer_id": employer_id, "tier": emp.tier, "level": lvl, "salary": salary, "rep": 30.0,
+		"debt": float(emp.start_debt), "quarters_at_level": keep_q, "rating_history": [], "days_at_employer": 0,
+		"weeks_at_employer": 0, "sprints_at_employer": 0, "oncall_offset": rng.randi_range(2, n + 1),
+		"oncall_this_week": false, "oncall_incidents_week": 0, "meeting_slots": [], "sprints_this_quarter_here": 0,
+		"level_sprints_q": keep_sprints, "ramp_q": [], "joined_quarter": sim.quarter_abs() if not st.is_empty() else 0,
+		"joined_day": int(st.get("day", 0)), "pip": {"active": false, "goals": []}, "bug_chance_next": 0.0,
+		"extra_oncall_week": -1,
+	}
+	st.employment.status = "employed"
+	st.career.last_level = lvl
+	if not first:
+		st.job.rep = float(D.b("jobs.new_rep_base")) + sim.clout() / float(D.b("jobs.new_rep_clout_div"))
