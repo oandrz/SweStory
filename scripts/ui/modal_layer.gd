@@ -58,6 +58,16 @@ func _ready() -> void:
 	ribbon.pressed.connect(_expand_ribbon)
 	add_child(ribbon)
 	_hide()
+	# Rotation, folding/unfolding and split-screen resize the viewport while a sheet is
+	# open. The panel and ribbon are placed explicitly, so re-place them (OIN-37).
+	get_viewport().size_changed.connect(_on_viewport_resized)
+
+
+func _on_viewport_resized() -> void:
+	if panel.visible:
+		_layout_panel()
+	if ribbon.visible:
+		_place_ribbon()
 
 
 func _hide() -> void:
@@ -72,7 +82,12 @@ func _show() -> void:
 	await get_tree().process_frame
 	if not is_instance_valid(body):
 		return
-	# Bottom-anchored panel, placed explicitly from the viewport size.
+	_layout_panel()
+	scroll.scroll_vertical = 0
+
+
+## Bottom-anchored panel, placed explicitly from the viewport size.
+func _layout_panel() -> void:
 	var vp := get_viewport_rect().size
 	var max_h := vp.y * 0.82
 	for box in [header, footer]:
@@ -85,7 +100,6 @@ func _show() -> void:
 	panel.reset_size()
 	var bottom := vp.y - 8 - hub._safe_margins().w
 	panel.position = Vector2(floorf((vp.x - panel.size.x) / 2.0), floorf(bottom - panel.size.y))
-	scroll.scroll_vertical = 0
 
 
 ## OIN-27 5b: a 24 px ribbon that auto-advances; tap it to open the full End of Day sheet.
@@ -98,12 +112,16 @@ func _show_ribbon(m: Dictionary) -> void:
 	var d := UIKit.delta_line(m.deltas)
 	ribbon.text = (Data.s("pacing.eod_ribbon") % (int(m.day) + 1) + "  " + d) if d != "" else Data.s("pacing.eod_quiet") % (int(m.day) + 1)
 	ribbon.size = Vector2(INNER_W, 24)
-	ribbon.position = Vector2(floorf((get_viewport_rect().size.x - INNER_W) / 2.0), RIBBON_TOP + hub._safe_margins().y)
+	_place_ribbon()
 	ribbon.visible = true
 	var secs := float(Data.b("pacing.eod_ribbon_seconds", 1.5))
 	get_tree().create_timer(secs).timeout.connect(func():
 		if ribbon.visible and is_same(_ribbon_for, m) and is_same(sim.current_modal(), m):
 			_resolve({}))
+
+
+func _place_ribbon() -> void:
+	ribbon.position = Vector2(floorf((get_viewport_rect().size.x - INNER_W) / 2.0), RIBBON_TOP + hub._safe_margins().y)
 
 
 func _expand_ribbon() -> void:
