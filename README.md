@@ -36,6 +36,7 @@ godot --headless --script res://tools/run_tests.gd                      # save r
 godot --headless --path . res://tools/tests/save_safety_test.tscn       # atomic save, .bak fallback, failed Continue never overwrites
 godot --headless --path . res://tools/tests/debug_menu_touch_test.tscn  # debug menu fits a 270 px phone and scrolls by dragging on buttons
 godot --headless --path . res://tools/tests/sheet_touch_test.tscn       # swipes on sheet and modal buttons reach the scroll container
+godot --headless --path . res://tools/tests/resize_layout_test.tscn     # column and open sheet stay centred through rotation / fold / unfold resizes
 godot --headless --script res://tools/run_bot.gd -- --seeds 10 --days 120 --roundtrip   # bot years (balanced|grinder|lazy|random via --style)
 godot --headless --script res://tools/run_bot.gd -- --seeds 100 --days 360 --treats   # bots also buy treats on stressed weekends
 godot --path . -- --autoplay --days 120                                 # one in-game year through the real UI at 10x (debug builds only, never saves)
@@ -95,6 +96,7 @@ godot --headless --script res://tools/dev/pixel_diff.gd -- /tmp/shot.png docs/ar
 
 ### Pixel-art settings (set in `project.godot`)
 - Viewport 270×480, stretch mode `viewport`, aspect `expand`, scale mode `integer`, portrait.
+- Wide and tall screens: `expand` grows the viewport on the long side. The hub stays a centred 266 px column, and the extra space shows the INK backdrop. With `integer` scaling, any remainder becomes black bars, so pixels always stay square. On Android 12L+ large screens (tablets, foldable inner displays), the system letterboxes the portrait-locked app into a portrait window. Rotation, folding/unfolding and split-screen resize the window **while the game runs**, so anything placed with explicit coordinates must re-place itself on `get_viewport().size_changed` (see `Hub._on_viewport_resized`, `ModalLayer._on_viewport_resized`). Prefer anchors for new UI.
 - Default canvas texture filter **Nearest**; `snap_2d_transforms_to_pixel` and `snap_2d_vertices_to_pixel` on.
 - Texture import defaults: Lossless, no mipmaps.
 

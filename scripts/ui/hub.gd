@@ -16,6 +16,7 @@ var e_bar: ProgressBar
 var s_bar: ProgressBar
 var money_label: Label
 var rep_label: Label
+var column: VBoxContainer  # the centred 266 px play column
 var office_clip: Control
 var office: OfficeView
 var banners: VBoxContainer
@@ -46,7 +47,7 @@ func _ready() -> void:
 	_build()
 	Game.sim_changed.connect(refresh)
 	Game.toast.connect(_queue_toast)
-	get_viewport().size_changed.connect(_layout_office)
+	get_viewport().size_changed.connect(_on_viewport_resized)
 	refresh()
 	if OS.is_debug_build() and "--autoplay" in OS.get_cmdline_user_args():
 		var dbg := DebugMenu.new(self)
@@ -65,6 +66,7 @@ func _build() -> void:
 	var safe := _safe_margins()
 	# A 270 px column centred on screen; extra width shows the backdrop (GDD 6.0).
 	var root := UIKit.vbox(4)
+	column = root
 	add_child(root)
 	root.anchor_left = 0.5
 	root.anchor_right = 0.5
@@ -72,8 +74,7 @@ func _build() -> void:
 	root.anchor_bottom = 1.0
 	root.offset_left = -133
 	root.offset_right = 133
-	root.offset_top = 4 + safe.y
-	root.offset_bottom = -(8 + safe.w)
+	_apply_safe_insets()
 
 	# 1. Top bar (24): calendar, block pips, menu.
 	var top := UIKit.panel()
@@ -240,6 +241,29 @@ func _stat_tip(stat: String) -> String:
 		"money": return "Money %s. Paid at each Sprint Review. Weekly costs %s." % [Data.money(sim.money()), Data.money(sim.weekly_expenses())]
 		"rep": return "Reputation %d/100 at %s. Counts in your performance score." % [int(sim.rep()), sim.employer().get("name", "your last job")]
 	return ""
+
+
+## Rotation, folding/unfolding and split-screen resize the window while the game runs
+## (OIN-37). Anchored controls follow by themselves; explicitly placed ones are re-placed
+## here. ModalLayer re-places its own panel and ribbon.
+func _on_viewport_resized() -> void:
+	_apply_safe_insets()
+	_layout_office()
+	if toast_panel != null and toast_panel.visible:
+		_center_toast()
+
+
+## The safe area changes with the screen (e.g. a foldable's cover vs. inner display).
+func _apply_safe_insets() -> void:
+	var safe := _safe_margins()
+	column.offset_top = 4 + safe.y
+	column.offset_bottom = -(8 + safe.w)
+	if toast_panel != null:
+		toast_panel.position.y = 58 + safe.y
+
+
+func _center_toast() -> void:
+	toast_panel.position.x = floorf((get_viewport_rect().size.x - toast_panel.size.x) / 2.0)
 
 
 func _layout_office() -> void:
@@ -467,7 +491,7 @@ func _next_toast() -> void:
 	toast_label.text = _toasts.pop_front()
 	toast_panel.visible = true
 	toast_panel.reset_size()
-	toast_panel.position.x = floorf((get_viewport_rect().size.x - toast_panel.size.x) / 2.0)
+	_center_toast()
 	get_tree().create_timer(1.2 if _toasts.size() > 2 else 2.0).timeout.connect(_next_toast)
 
 
