@@ -36,11 +36,10 @@ func _ready() -> void:
 	out.add_theme_font_size_override("font_size", 8)
 	v.add_child(out)
 
-	# One button per row: the two-column grids below are wider than the 270 px viewport.
 	# The overlay stays up after Close and is never saved.
 	_section(v, "Performance")
 	var fps_toggle := Button.new()
-	fps_toggle.custom_minimum_size = Vector2(0, 28)
+	_fit_for_touch(fps_toggle)
 	fps_toggle.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	fps_toggle.text = _fps_text()
 	fps_toggle.pressed.connect(func():
@@ -48,7 +47,7 @@ func _ready() -> void:
 		fps_toggle.text = _fps_text())
 	v.add_child(fps_toggle)
 	var fps_reset := Button.new()
-	fps_reset.custom_minimum_size = Vector2(0, 28)
+	_fit_for_touch(fps_reset)
 	fps_reset.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	fps_reset.text = "Reset FPS stats"
 	fps_reset.pressed.connect(FpsOverlay.reset)
@@ -87,6 +86,8 @@ func _ready() -> void:
 		["On-call week", sim.debug_oncall_week], ["Incident", sim.debug_incident],
 	])
 	var picker := OptionButton.new()
+	_fit_for_touch(picker)
+	picker.fit_to_longest_item = false  # long event ids would widen the menu
 	for id in Data.event_order:
 		picker.add_item(id)
 	v.add_child(picker)
@@ -107,7 +108,7 @@ func _ready() -> void:
 func _btn(t: String, cb: Callable) -> Button:
 	var b := Button.new()
 	b.text = t
-	b.custom_minimum_size = Vector2(0, 28)
+	_fit_for_touch(b)
 	b.pressed.connect(func():
 		cb.call()
 		sim.changed.emit()
@@ -119,9 +120,22 @@ func _fps_text() -> String:
 	return "FPS overlay: ON" if FpsOverlay.is_on() else "FPS overlay: off"
 
 
+## Makes a button work on a 270 px wide touch screen (OIN-39):
+## - PASS lets a drag that starts on the button reach the ScrollContainer, so the menu
+##   scrolls. Button's default STOP filter swallows the press, and the menu is nearly all
+##   buttons. A plain tap still presses the button.
+## - Clipped, ellipsized text keeps long labels from widening the grid past the viewport.
+func _fit_for_touch(b: BaseButton) -> void:
+	b.mouse_filter = Control.MOUSE_FILTER_PASS
+	b.custom_minimum_size = Vector2(0, 28)
+	b.set("clip_text", true)
+	b.set("text_overrun_behavior", TextServer.OVERRUN_TRIM_ELLIPSIS)
+
+
 func _section(v: VBoxContainer, t: String) -> void:
 	var l := Label.new()
 	l.text = t
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(l)
 
 
