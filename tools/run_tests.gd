@@ -475,7 +475,8 @@ func test_save_migration_v1_pre_oin27() -> void:
 	check(sim.current_modal().get("type") == "weekend_intro", "pre-OIN-27: queued weekend_intro modal lost")
 	check_roundtrip(sim, "pre-OIN-27 after migration")
 	# The weekend end settles the unsettled week exactly once.
-	var probe := load_migrated("save_v1_pre_oin27.json")
+	var probe := Sim.new(data)
+	check(probe.load_save(load_fixture("save_v1_pre_oin27.json")), "pre-OIN-27: probe did not load")
 	probe.st.modals = []
 	var exp := probe.weekly_expenses()
 	var m1 := probe.money()
