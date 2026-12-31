@@ -32,6 +32,9 @@ jobs:
       - name: Test suite
         run: godot --headless --script res://tools/run_tests.gd
 
+      - name: Audio import (QOA, loop points, size budget, OIN-110)
+        run: godot --headless --script res://tools/tests/audio_import_test.gd
+
       - name: Save-file safety (real autoloads)
         run: godot --headless --path . res://tools/tests/save_safety_test.tscn
 

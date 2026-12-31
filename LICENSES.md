@@ -10,6 +10,23 @@
 - `scripts/ui/cat_sprite.gd`: a 12×9 pixel pattern for Null the cat, drawn in code by the Game Engineer using the art pack palette. It's original and temporary until the cat sprite from the art list arrives.
 - Event-card portraits are crops of the art pack character sheets (see above). Nothing new is added.
 
+## Audio: `audio/`
+Made for this project by the SWEStory Music Director (task OIN-110). Everything is **original**: composed for SWEStory and synthesized from code by the scripts in `audio/tools/` (pure Python 3 stdlib). No samples, recordings, loops, sound libraries, soundfonts or AI music services are used, and nothing imitates an existing game or song.
+
+| File | Source |
+|---|---|
+| `audio/music/mus_office_day.wav` | `audio/tools/gen_music.py`, original composition "Office Day" |
+| `audio/sfx/sfx_ui_tap.wav` | `audio/tools/gen_sfx.py`, `ui_tap()` |
+| `audio/sfx/sfx_card_open.wav` | `audio/tools/gen_sfx.py`, `card_open()` |
+| `audio/sfx/sfx_work_1.wav`, `sfx_work_2.wav`, `sfx_work_3.wav` | `audio/tools/gen_sfx.py`, `work()` |
+| `audio/sfx/sfx_people.wav` | `audio/tools/gen_sfx.py`, `people()` |
+| `audio/sfx/sfx_break.wav` | `audio/tools/gen_sfx.py`, `take_break()` |
+| `audio/sfx/sfx_go_home.wav` | `audio/tools/gen_sfx.py`, `go_home()` |
+| `audio/sfx/sfx_task_done.wav` | `audio/tools/gen_sfx.py`, `task_done()` |
+| `audio/sfx/sfx_payday.wav` | `audio/tools/gen_sfx.py`, `payday()` |
+
+- Ownership: project-owned original work, for use in SWEStory.
+
 ## Game content: `data/`
 Events, characters, company names, task titles and UI text are original, written for SWEStory from the approved game design document (GDD v2). Project-owned.
 
