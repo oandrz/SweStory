@@ -33,7 +33,7 @@
     "_doc": "GDD 2.3 stress bands",
     "band_mid_at": 60,
     "band_mid_f": 0.9,
-    "warning_at": 75,
+    "warning_at": 62,
     "band_high_at": 80,
     "band_high_f": 0.75,
     "band_high_bug": 0.10,
@@ -52,8 +52,8 @@
   },
   "actions": {
     "_doc": "GDD 1.4 day actions. types = matching task types. unlock = level.",
-    "code": {"energy": -20, "stress": 3, "xp": {"cod": 10}, "types": ["feature", "chore"], "unlock": 1, "work": true},
-    "fix_bug": {"energy": -20, "stress": 4, "xp": {"dbg": 10}, "types": ["bug"], "unlock": 1, "work": true},
+    "code": {"energy": -20, "stress": 4, "xp": {"cod": 10}, "types": ["feature", "chore"], "unlock": 1, "work": true},
+    "fix_bug": {"energy": -20, "stress": 5, "xp": {"dbg": 10}, "types": ["bug"], "unlock": 1, "work": true},
     "refactor": {"energy": -20, "stress": 1, "xp": {"cod": 6, "arc": 6}, "types": ["debt"], "unlock": 1, "work": true, "no_task_debt": -2},
     "design_doc": {"energy": -20, "stress": 3, "xp": {"arc": 12, "com": 4}, "types": ["design"], "unlock": 3, "work": true},
     "review": {"energy": -12, "stress": 1, "xp": {"cod": 6, "com": 4}, "unlock": 1, "catch_chance": 0.15, "catch_rep": 1},
@@ -61,12 +61,12 @@
     "learn": {"energy": -15, "stress": 1, "learn_xp": 18, "unlock": 1},
     "coffee": {"energy": 15, "stress": -2, "full_uses": 2, "reduced_energy": 5, "reduced_stress": 4, "unlock": 1},
     "walk": {"energy": 10, "stress": -6, "unlock": 1},
-    "meeting": {"energy": -10, "stress": 3, "xp": {"com": 4}},
+    "meeting": {"energy": -10, "stress": 4, "xp": {"com": 4}},
     "rest_unemployed": {"stress": -6}
   },
   "evening": {
     "_doc": "GDD 1.4 evening actions. decay = evening stress decay.",
-    "go_home": {"decay": 5},
+    "go_home": {"decay": 4},
     "overtime": {"energy": -20, "stress": 3, "decay": 3, "xp": 10},
     "study": {"energy": -10, "stress": 1, "learn_xp": 18, "decay": 5},
     "hang_out": {"stress": -12, "money": -60, "xp": {"com": 5}, "decay": 5, "per_week": 1},
@@ -74,7 +74,7 @@
   },
   "weekend": {
     "_doc": "GDD 1.4 weekend actions",
-    "rest": {"stress": -12},
+    "rest": {"stress": -8},
     "study": {"stress": 2, "learn_xp": 20},
     "social": {"stress": -15, "money": -50, "xp": {"com": 5}},
     "side_project": {"xp": {"cod": 15}, "clout_every": 3},
@@ -250,7 +250,7 @@
   "pip": {"_doc": "GDD 3.9", "rep_below": 25, "deliver_ratio": 1.0, "feature_share": 0.5, "max_escapes": 1, "pass_rep": 5},
   "severance": {"_doc": "GDD 3.9, weeks of take-home pay", "let_go_weeks": 4, "layoff_weeks": 8},
   "fresh_start": {"_doc": "GDD 3.9", "overdraft_weeks": 4, "money_floor": -5000, "xp_keep": 0.25, "money": 3000, "rep": 30},
-  "expenses": {"_doc": "GDD 2.3 lifestyle creep, per week", "base": 300, "salary_pct": 0.002},
+  "expenses": {"_doc": "GDD 2.3 lifestyle creep, per week", "base": 300, "salary_pct": 0.005},
   "events": {
     "_doc": "GDD 3.10",
     "roll_p": 0.18,
