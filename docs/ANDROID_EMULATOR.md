@@ -17,13 +17,13 @@ tools/dev/android.sh stop                  # always, even if something failed
 
 **Open every capture and look at it before you attach it.** `shot` only checks that the game is in front, not that it shows your change.
 
-In the PR template, give the platform as "Android emulator", with the size and API level that `boot` printed. Use the commit that `build` printed. If it says `+ uncommitted changes`, commit and build again first.
+In the PR template, give the platform as "Android emulator (1080x2400, API N)". `boot` prints the API level. Use the commit that `build` printed. If it says `+ uncommitted changes`, commit and build again first.
 
 ## Reaching the screen you need
 ```sh
 tools/dev/android.sh adb shell input tap 540 1235                # x y, in screenshot pixels (1080x2400)
 tools/dev/android.sh adb shell input swipe 540 1800 540 900 300  # x1 y1 x2 y2 ms
-tools/dev/android.sh record build/flow.mp4 20                     # 20 s; run it in the background and tap meanwhile
+tools/dev/android.sh record build/flow.mp4 20                    # 20 s; run it in the background and tap meanwhile
 tools/dev/android.sh adb logcat -d | grep -i godot               # script errors and crashes
 ```
 Take a screenshot, read the button's position from it, then tap. Scale the position back up if your viewer shrank the image. On a fresh install, *New Game* is at about `540 1235` and then *Start my career* at about `540 1700`.
