@@ -177,12 +177,29 @@ func _bug_roll(t: Dictionary) -> void:
 		sim._toast("A bug escaped to production! Hotfix added.")
 
 
-func make_task(type: String, points: int, title := "") -> Dictionary:
+## `others`: tasks about to join the sprint that aren't in `st` yet, so their titles count as taken.
+func make_task(type: String, points: int, title := "", others: Array = []) -> Dictionary:
 	if title == "":
-		var pool: Array = D.tasks.get(type, ["Task"])
-		title = String(pool[rng.randi_range(0, pool.size() - 1)])
+		title = _pick_title(type, others)
 	return {"id": sim.next_id(), "title": title, "type": type, "points": points, "progress": 0.0, "rushed": false,
 		"hotfix": false, "delivery_mult": 1.0, "eff_mult": 1.0, "done": false}
+
+
+## A random title that no task in the sprint, the backlog or `others` has. Repeats only when every
+## title of the type is taken. Always one rng draw: a clash steps to the next free title instead of
+## drawing again, so seeded runs and the balance tables don't change (OIN-90).
+func _pick_title(type: String, others: Array) -> String:
+	var pool: Array = D.tasks.get(type, ["Task"])
+	var start := rng.randi_range(0, pool.size() - 1)
+	var taken := {}
+	for list: Array in [st.sprint.tasks, st.sprint.backlog, others]:
+		for t in list:
+			taken[String(t.title)] = true
+	for i in pool.size():
+		var title := String(pool[(start + i) % pool.size()])
+		if not taken.has(title):
+			return title
+	return String(pool[start])
 
 
 func add_committed_task(t: Dictionary) -> void:
@@ -238,7 +255,7 @@ func _sprint_start() -> void:
 	st.sprint.pip_sprint = bool(st.job.pip.active)
 	if st.sprint.pip_sprint:
 		st.sprint.pip_escapes_start = st.quarter_counters.escaped_bugs
-	var cards := _planning_cards()
+	var cards := _planning_cards(extra)
 	cards.append_array(extra)
 	sim.push_modal({"type": "planning", "cards": cards, "carry_points": _sum_points(carry), "capacity": st.sprint.capacity})
 	if sim.has_flag("mentor"):
@@ -252,7 +269,8 @@ func _sum_points(arr: Array) -> float:
 	return s
 
 
-func _planning_cards() -> Array:
+## `extra`: backlog cards kept from the last sprint, listed on the same sheet.
+func _planning_cards(extra: Array) -> Array:
 	var p: Dictionary = D.b("planning")
 	var share: Dictionary = p.share.duplicate()
 	if sim.debt() >= float(p.debt_high_at):
@@ -273,7 +291,7 @@ func _planning_cards() -> Array:
 				type = k
 				break
 		var pts := int(sizes[rng.randi_range(0, sizes.size() - 1)])
-		cards.append(make_task(type, pts))
+		cards.append(make_task(type, pts, "", cards + extra))
 	if not st.career.first_sprint_done:
 		st.career.first_sprint_done = true
 		var has_bug := false
@@ -281,7 +299,7 @@ func _planning_cards() -> Array:
 			if c.type == "bug":
 				has_bug = true
 		if not has_bug:
-			cards[cards.size() - 1] = make_task("bug", int(sizes[0]))
+			cards[cards.size() - 1] = make_task("bug", int(sizes[0]), "", cards + extra)
 	# Staff Project (GDD 3.5).
 	var sp: Dictionary = D.b("promotion.staff_project")
 	if sim.level() == int(sp.level) and sim.skill("arc") >= int(sp.arc_min) and not st.career.staff_project_done:
