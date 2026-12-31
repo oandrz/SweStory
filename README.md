@@ -34,6 +34,7 @@ The window opens at 540×960. The game renders at 270×480 with integer scaling.
 godot --headless --script res://tools/validate_events.gd                # event/text validator (GDD 3.10)
 godot --headless --script res://tools/run_tests.gd                      # save round-trip, all 41 events x every choice, failure states, formulas
 godot --headless --path . res://tools/tests/save_safety_test.tscn       # atomic save, .bak fallback, failed Continue never overwrites
+godot --headless --path . res://tools/tests/debug_menu_touch_test.tscn  # debug menu fits a 270 px phone and scrolls by dragging on buttons
 godot --headless --script res://tools/run_bot.gd -- --seeds 10 --days 120 --roundtrip   # bot years (balanced|grinder|lazy|random via --style)
 godot --path . -- --autoplay --days 120                                 # one in-game year through the real UI at 10x (debug builds only, never saves)
 godot --path . --resolution 270x480 -- --shots /tmp/shots               # screenshots of key screens
