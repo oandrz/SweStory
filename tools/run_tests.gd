@@ -28,6 +28,7 @@ func _init() -> void:
 	test_oin27_counter_offer_window()
 	test_oin27_pacing()
 	test_oin27_legacy_midweekend_save()
+	test_frame_stats()
 	for f in failures:
 		printerr("FAIL: ", f)
 	print("%d checks passed, %d failed" % [passed, failures.size()])
@@ -425,3 +426,19 @@ func test_oin27_legacy_midweekend_save() -> void:
 	check(summaries.size() == 1, "legacy weekend did not show one week summary")
 	check(absf(loaded.money() - (m1 - exp)) < 1.0 or int(loaded.st.career.ng_plus_count) > 0, "legacy weekend not charged once")
 	check(not bool(loaded.st.weekend.settled), "settled not reset (legacy path)")
+
+
+# OIN-35: FPS overlay numbers (worst frame / lowest 1 s fps over 5 s, slow-frame count).
+func test_frame_stats() -> void:
+	var fs := FrameStats.new()
+	for i in 600:  # 10 s at 60 fps, with one 50 ms hitch at ~2 s and one 25 ms frame at ~8 s
+		fs.add(0.05 if i == 120 else (0.025 if i == 480 else 1.0 / 60.0))
+	check(fs.frames == 600, "frame_stats: frame count")
+	check(fs.slow_frames == 2, "frame_stats: two frames over 20 ms, got %d" % fs.slow_frames)
+	check(absf(fs.worst_ms() - 25.0) < 0.01, "frame_stats: 50 ms hitch aged out of the 5 s window, worst=%.2f" % fs.worst_ms())
+	check(fs.low_fps() >= 58.0 and fs.low_fps() <= 60.0, "frame_stats: low fps near 60, got %.1f" % fs.low_fps())
+	fs.add(2.5)  # a 2.5 s stall leaves empty seconds behind it
+	check(fs.low_fps() == 0.0, "frame_stats: stall shows as 0 fps second")
+	check(absf(fs.worst_ms() - 2500.0) < 0.01, "frame_stats: stall is the worst frame")
+	fs.reset()
+	check(fs.frames == 0 and fs.slow_frames == 0 and fs.worst_ms() == 0.0 and fs.low_fps() == 0.0, "frame_stats: reset clears everything")

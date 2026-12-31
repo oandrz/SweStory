@@ -82,6 +82,17 @@ static func panel(variation := "") -> PanelContainer:
 	return p
 
 
+## x/y/z/w = left/top/right/bottom safe-area insets in viewport pixels (GDD 6.0).
+static func safe_margins(vp: Vector2) -> Vector4:
+	var win := DisplayServer.window_get_size()
+	var safe := DisplayServer.get_display_safe_area()
+	if win.x <= 0 or safe.size.x <= 0 or OS.has_feature("pc"):
+		return Vector4.ZERO
+	var k := vp.y / float(win.y)
+	return Vector4(safe.position.x * k, safe.position.y * k,
+		maxf(0, win.x - safe.end.x) * k, maxf(0, win.y - safe.end.y) * k)
+
+
 static func vbox(sep := 2) -> VBoxContainer:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", sep)
