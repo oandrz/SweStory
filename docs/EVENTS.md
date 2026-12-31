@@ -303,7 +303,7 @@ Source: task effects `engine:436-469`. `add_task` `engine:451, 529-544`, validat
 |---|---|---|---|
 | `type` | string | **required** | `feature`, `bug`, `debt`, `design` or `chore` (a key in `data/tasks.json`). |
 | `points` | int, 1 or more | **required** | Size. |
-| `title_key` | string | random title for the type | Despite the name, this is the **literal title**, not a strings key. Cap 30 chars. |
+| `title_key` | string | random title for the type, not one already in the sprint or backlog unless all are | Despite the name, this is the **literal title**, not a strings key. Cap 30 chars. |
 | `committed` | bool | `false` | `true` and a sprint is running: added to the sprint, with its points added to the commitment. Otherwise it goes to the backlog for the next planning. |
 | `hotfix` | bool | `false` | Make it a hotfix. |
 | `delivery_mult` | number above 0 | `1.0` | Multiplier on how much its points count towards delivery. |
