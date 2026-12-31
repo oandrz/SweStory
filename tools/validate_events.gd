@@ -1,6 +1,7 @@
 ## Event and text validator (GDD 3.10). Runs in CI; exit code 1 fails the build on:
 ## unknown keys, chance sums != 1.0, text over its cap, emoji or glyphs missing from the
-## Desk 9 font, unknown portrait IDs, unknown chain targets, bad hooks/states.
+## Desk 9 font, unknown portrait IDs, unknown chain targets, bad hooks/states, two choices
+## with the same text in one event.
 ## Also checks EV_WB_BURNOUT_WARNING.stress_gte matches balance stress.warning_at.
 ##   godot --headless --script res://tools/validate_events.gd
 extends SceneTree
@@ -91,11 +92,16 @@ func _check_event(e: Dictionary) -> void:
 	var choices: Array = e.get("choices", [])
 	if choices.is_empty() or choices.size() > 3:
 		_err(w, "needs 1-3 choices")
+	var texts: Array = []
 	for i in choices.size():
 		var c: Dictionary = choices[i]
 		var cw := "%s.choice%d" % [w, i]
 		_keys(c, EventEngine.CHOICE_KEYS, cw)
 		_text(c.get("text", ""), int(caps.choice), cw + ".text")
+		# A card queued in a save finds its choice by text (EventEngine.resolve_choice, OIN-75).
+		if texts.has(c.get("text", "")):
+			_err(cw, "same text as another choice: '%s'" % c.get("text", ""))
+		texts.append(c.get("text", ""))
 		if c.has("check"):
 			var chk: Dictionary = c.check
 			if not EventEngine.SKILL_KEYS.has(chk.get("skill", "")) or not chk.has("difficulty"):

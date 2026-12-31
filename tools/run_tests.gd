@@ -34,6 +34,9 @@ func _init() -> void:
 	test_save_migration_v1()
 	test_save_migration_v1_pre_oin27()
 	test_save_version_refused()
+	test_oin75_choices_reordered()
+	test_oin75_choice_reworded_or_removed()
+	test_oin75_deleted_event_cards()
 	test_frame_stats()
 	for f in failures:
 		printerr("FAIL: ", f)
@@ -635,6 +638,131 @@ func test_save_version_refused() -> void:
 	var keep := base.duplicate(true)
 	Sim.new(data).load_save(keep)
 	check(int(keep.version) == 1 and keep.hash() == base.hash(), "load_save mutated its argument")
+
+
+# OIN-75 (G21): a card queued in a save applies the choice its button shows, even if the
+# event's choices changed since the save was written. `changed` is a second Data instance that
+# stands in for the content of a later release.
+func _save_with_card(id: String) -> String:
+	var p := fresh(75)
+	var sim: Sim = p[0]
+	p[1].play_until_day(12)
+	sim.st.modals = []
+	sim.debug_force_event(id)
+	check(sim.current_modal().get("id") == id, "OIN-75 %s did not open" % id)
+	return Sim.save_json(sim.to_save())
+
+
+func _load_with(d, save_text: String) -> Sim:
+	var sim := Sim.new(d)
+	check(sim.load_save(JSON.parse_string(save_text)), "OIN-75 save did not load")
+	return sim
+
+
+## The whole game state after loading `save_text` with content `d` and tapping button `idx`.
+func _state_after_tap(d, save_text: String, idx: int) -> String:
+	var sim := _load_with(d, save_text)
+	check(sim.resolve_modal({"choice": idx}), "OIN-75 choice %d did not resolve" % idx)
+	return Sim.save_json(sim.to_save())
+
+
+func test_oin75_choices_reordered() -> void:
+	var changed = DataScript.new()
+	for id in changed.event_order:
+		changed.events[id].choices.reverse()
+	for id in data.event_order:
+		var n: int = data.events[id].choices.size()
+		if n < 2:
+			continue
+		var save_text := _save_with_card(id)
+		for i in n:
+			check(_state_after_tap(changed, save_text, i) == _state_after_tap(data, save_text, i),
+				"OIN-75 %s: button %d applied another choice after a reorder" % [id, i])
+	changed.free()
+
+
+func test_oin75_choice_reworded_or_removed() -> void:
+	var id := "EV_CR_47_COMMENTS"
+	var save_text := _save_with_card(id)
+	var shown: Array = data.events[id].choices.map(func(c): return c.text)
+	check(shown.size() == 3, "OIN-75 %s no longer has 3 choices" % id)
+
+	# Reworded in place: not found by text, so the index fallback applies the same choice.
+	var changed = DataScript.new()
+	changed.events[id].choices[0].text = "Fix all 47"
+	for i in 3:
+		var a := _load_with(changed, save_text)
+		var b := _load_with(data, save_text)
+		a.resolve_modal({"choice": i})
+		b.resolve_modal({"choice": i})
+		check(a.current_modal().get("text") == b.current_modal().get("text")
+			and a.current_modal().get("deltas") == b.current_modal().get("deltas"),
+			"OIN-75 button %d applied another choice after a reword" % i)
+		check(a.current_modal().get("choice") == ("Fix all 47" if i == 0 else shown[i]),
+			"OIN-75 outcome card names the wrong choice for button %d" % i)
+	changed.free()
+
+	# First choice removed: the other two still apply what they show. The removed one falls
+	# back to the choice now at its index.
+	changed = DataScript.new()
+	changed.events[id].choices.remove_at(0)
+	for i in [1, 2]:
+		check(_state_after_tap(changed, save_text, i) == _state_after_tap(data, save_text, i),
+			"OIN-75 button %d applied another choice after a removal" % i)
+	var first := _load_with(changed, save_text)
+	check(first.resolve_modal({"choice": 0}) and first.current_modal().get("choice") == shown[1],
+		"OIN-75 removed first choice did not fall back to its index")
+	changed.free()
+
+	# Last choice removed: its index is now out of range and clamps to the new last choice.
+	changed = DataScript.new()
+	changed.events[id].choices.remove_at(2)
+	var last := _load_with(changed, save_text)
+	check(last.resolve_modal({"choice": 2}) and last.current_modal().get("choice") == shown[1],
+		"OIN-75 removed last choice did not clamp")
+	changed.free()
+
+
+func test_oin75_deleted_event_cards() -> void:
+	var gone := "EV_CR_47_COMMENTS"
+	var kept := "EV_BUG_FRIDAY"
+	var changed = DataScript.new()
+	changed.events.erase(gone)
+	changed.event_order.erase(gone)
+
+	# Queue: deleted event, deleted event's outcome, a card that isn't an event, a live event.
+	var p := fresh(75)
+	var sim: Sim = p[0]
+	p[1].play_until_day(12)
+	sim.st.modals = []
+	sim.debug_force_event(gone)
+	sim.resolve_modal({"choice": 0})
+	check(sim.current_modal().get("type") == "event_outcome", "OIN-75 no outcome card queued")
+	sim.events.push_event(gone)
+	sim.push_modal({"type": "standup", "must_show": true, "badges": ""})
+	sim.events.push_event(kept)
+	sim.st.event_state.chains = [{"event_id": gone, "due_day": int(sim.st.day) + 1}]
+	var save_text := Sim.save_json(sim.to_save())
+
+	var same := _load_with(data, save_text)
+	check(Sim.save_json(same.to_save()) == save_text, "OIN-75 load changed a save with no deleted events")
+
+	var s := _load_with(changed, save_text)
+	var left: Array = s.st.modals.map(func(m): return [m.type, m.get("id", "")])
+	check(left == [["standup", ""], ["event", kept]], "OIN-75 wrong cards left after load: %s" % [left])
+	check(int(s.st.version) == 2, "OIN-75 save version changed")
+	check_roundtrip(s, "OIN-75 deleted event")
+	s.advance()
+	var bot := BalancedBot.new(s, "balanced", 75)
+	check(bot.play_until_day(int(s.st.day) + 10) >= 0, "OIN-75 game stuck after dropping cards")
+
+	# A save holding only the deleted card carries on instead of stopping on an empty queue.
+	var only := _load_with(changed, _save_with_card(gone))
+	check(only.st.modals.is_empty(), "OIN-75 deleted card still queued")
+	only.advance()
+	bot = BalancedBot.new(only, "balanced", 75)
+	check(bot.play_until_day(int(only.st.day) + 10) >= 0, "OIN-75 game stuck on an empty queue")
+	changed.free()
 
 
 # OIN-35: FPS overlay numbers (worst frame / lowest 1 s fps over 5 s, slow-frame count).

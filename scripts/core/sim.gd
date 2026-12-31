@@ -144,6 +144,7 @@ func load_save(d: Dictionary) -> bool:
 	st = Sim.normalize(m)
 	rng.seed = int(String(st.seed))
 	rng.state = int(String(st.rng_state))
+	events.drop_deleted_event_cards()
 	changed.emit()
 	return true
 
