@@ -8,9 +8,9 @@ Target: Godot **4.7.x**, GDScript only, **GL Compatibility** renderer (desktop a
 
 ## 1. Principles
 
-1. **Simulation is separate from presentation.** All game rules live in `Sim` and `EventEngine` (`scripts/core/`), which are `RefCounted`, touch no nodes and do no file IO. The UI only shows `Sim` state and forwards taps. That is why the bot (`tools/run_bot.gd`) and the test suite can run a whole game year headless.
+1. **Simulation is separate from presentation.** All game rules live in `Sim`, its helper models (§10) and `EventEngine` (`scripts/core/`), which are `RefCounted`, touch no nodes and do no file IO. The UI only shows `Sim` state and forwards taps. That is why the bot (`tools/run_bot.gd`) and the test suite can run a whole game year headless.
 2. **Content is data.** Events, levels, tasks, employers, the shop, strings and every tunable number live in `data/*.json`. Adding an event must never require a code change. Adding a new *kind* of condition or effect does (§6.2).
-3. **One owner per piece of state.** The whole game state is `Sim.st`. Only `Sim` and `EventEngine` write to it. UI code reads it and calls `Sim` methods.
+3. **One owner per piece of state.** The whole game state is `Sim.st`. Only `Sim`, its helper models and `EventEngine` write to it. UI code reads it and calls `Sim` methods, never a model directly.
 4. **Deterministic.** All randomness goes through `Sim.rng`, which is seeded and saved. A seed plus a list of choices replays exactly, before or after a save/load (the bot's `--roundtrip` checks this).
 5. **Cheap on phones.** No per-frame game logic. The UI redraws when the simulation changes, not every frame (§9).
 
@@ -26,7 +26,7 @@ res://
     main.tscn          The game's root scene: one Control with scripts/ui/main.gd.
     smoke/             GENERATED art smoke scene. Not gameplay.
   scripts/
-    core/              Autoloads (data.gd, game.gd) and the pure simulation (sim.gd, event_engine.gd)
+    core/              Autoloads (data.gd, game.gd) and the pure simulation (sim.gd, its models §10, event_engine.gd)
     ui/                Everything on screen, built in code (main, hub, modal_layer, office_view, ui_kit, debug/dev)
     bot/               Auto-play bot used by tools/run_bot.gd and --autoplay
   data/                Content JSON (§6). Hand-edited by designers and engineers.
@@ -199,7 +199,12 @@ A behaviour change needs a check in `run_tests.gd`. A UI layout or touch fix nee
 
 | Area | Files | Notes |
 |---|---|---|
-| Simulation core | `scripts/core/sim.gd` | **Hotspot**: 2,258 lines, every game rule. Two engineers editing it at once will conflict. See below. |
+| Simulation core: state, calendar, day pipeline, public API | `scripts/core/sim.gd` (928 lines) | `st`, `new_game`/save/load/migrate, calendar and stat helpers, the modal queue, `advance()` and the day stages (`_day_start` … `_day_end`), Desk Shop, debug hooks, and the one-line forwarders for every model's public API. No longer a single hotspot (OIN-53), but still shared: keep changes small. |
+| Week cycle | `scripts/core/week_cycle.gd` (`WeekCycle`) | Week start, meeting placement, on-call week and night rolls, weekend start/end, the weekly settle and expenses. |
+| Sprints and tasks | `scripts/core/sprint_model.gd` (`SprintModel`) | Task progress and efficiency, bug rolls and debt, sprint start, planning cards and commit, Sprint Review and pay. |
+| Career | `scripts/core/career_model.gd` (`CareerModel`) | Quarter end, performance review, promotion and committee, burnout and skipped days, PIP, let-go and layoff, Fresh Start and New Game+, starting a job. |
+| Job market | `scripts/core/job_market.gd` (`JobMarket`) | Postings, interview odds and modifiers, the Job Board, interviews, offers, counter-offers and the employer switch. |
+| Action tray | `scripts/core/action_tray.gd` (`ActionTray`) | Which day/evening/weekend actions are offered (`available_actions`) and what each does (`act`). |
 | Events and content | `scripts/core/event_engine.gd`, `data/events/*.json`, `tools/validate_events.gd` | Separable today. |
 | Balance and economy | `data/balance.json`, `data/shop.json`, `data/employers.json`, `scripts/bot/`, `tools/run_bot.gd` | Data-only changes rarely conflict. Edit only your section of `balance.json`. |
 | Hub and sheets | `scripts/ui/hub.gd`, `scripts/ui/modal_layer.gd`, `scripts/ui/ui_kit.gd` | `modal_layer.gd` draws every sheet (775 lines). New sheets go in their own script. |
@@ -207,4 +212,8 @@ A behaviour change needs a check in `run_tests.gd`. A UI layout or touch fix nee
 | Build, export and CI | `export_presets.cfg`, `.github/workflows/`, README build section | Separable today. |
 | Shared, change with care | `project.godot`, `scripts/core/game.gd`, `scripts/core/data.gd`, `ARCHITECTURE.md` | Small PRs, announced first. |
 
-**Planned split of `sim.gd`** (before a second engineer works on game rules): move cohesive areas into helper `RefCounted` classes that work on the same `st` and hold a weak back-reference to `Sim`, the pattern `EventEngine` already uses (QA OIN-24 B9). For example: `SprintModel` (tasks, planning, sprint review), `CareerModel` (perf review, promotion, PIP and let-go), `JobMarket` (postings, interviews, offers), `WeekCycle` (weekend, expenses). `Sim` keeps the state, the calendar, `advance()` and the public API, so neither the UI nor the save format changes. Do it as a pure move-only refactor PR, checked by `run_tests.gd` and a byte-identical bot `--roundtrip`.
+**How the simulation is split** (OIN-53, a move-only refactor checked by `run_tests.gd`, the event validator and a byte-identical bot `--roundtrip` diff). The models are `RefCounted` helpers that extend `SimModel` (`scripts/core/sim_model.gd`). They hold no state of their own: they read and write the same `st` through a weak back-reference to `Sim` (getters for `st`, `D`, `rng` and `events`), the pattern `EventEngine` uses (QA OIN-24 B9). Rules for working in them:
+- **Callers only talk to `Sim`.** UI, bot and tools code calls `Sim` methods, and `Sim` forwards to the model. A new public rule method goes in its model **plus** a one-line forwarder in the forwarder section of `sim.gd`. The save format never depends on which model owns the code.
+- **Inside a model**, call another area through `sim` (`sim.employed()`, `sim.add_rep()`, a forwarder such as `sim.on_call()`), or `sim.<model>._private()` when there's no forwarder.
+- **RNG order is behaviour.** Moving code between models is free; reordering `rng` calls is a balance change, and the bot diff will show it.
+- **Two engineers in parallel:** each owns a model file. `sim.gd` changes only when you add a forwarder or touch the day pipeline itself, so announce those.
