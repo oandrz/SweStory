@@ -1,6 +1,7 @@
 ## Event and text validator (GDD 3.10). Runs in CI; exit code 1 fails the build on:
 ## unknown keys, chance sums != 1.0, text over its cap, emoji or glyphs missing from the
 ## Desk 9 font, unknown portrait IDs, unknown chain targets, bad hooks/states.
+## Also checks EV_WB_BURNOUT_WARNING.stress_gte matches balance stress.warning_at.
 ##   godot --headless --script res://tools/validate_events.gd
 extends SceneTree
 
@@ -23,10 +24,24 @@ func _init() -> void:
 		for t in data.tasks[type]:
 			_text(t, int(caps.task_title), "tasks.json/" + type)
 	_check_strings(data.strings, "strings/en.json")
+	_check_burnout_warning()
 	for e in errors:
 		printerr("ERROR: ", e)
 	print("validated %d events, %d errors" % [data.event_order.size(), errors.size()])
 	quit(1 if errors.size() > 0 else 0)
+
+
+## The burnout warning fires from sim.gd when stress >= balance stress.warning_at, and the
+## event's own stress_gte condition gates it again. Both must agree (OIN-32).
+func _check_burnout_warning() -> void:
+	var id := "EV_WB_BURNOUT_WARNING"
+	if not data.events.has(id):
+		_err(id, "missing")
+		return
+	var gte = data.events[id].get("conditions", {}).get("stress_gte")
+	var warn = data.b("stress.warning_at")
+	if gte == null or warn == null or float(gte) != float(warn):
+		_err(id, "conditions.stress_gte (%s) must equal balance.json stress.warning_at (%s)" % [gte, warn])
 
 
 func _err(where: String, msg: String) -> void:
