@@ -29,14 +29,26 @@ shader_type canvas_item;
 // Sharp bilinear: each art pixel is an equal solid block of device pixels. Only the device
 // pixel that straddles two art pixels is blended, so fractional scales keep even pixels.
 uniform vec2 scale = vec2(1.0); // device pixels per art pixel
+uniform sampler2D game : filter_nearest, repeat_disable; // the root viewport's picture
+vec3 px(ivec2 p, ivec2 last) {
+	return texelFetch(game, clamp(p, ivec2(0), last), 0).rgb;
+}
 void fragment() {
-	vec2 src = 1.0 / TEXTURE_PIXEL_SIZE;
-	vec2 texel = UV * src;
-	vec2 base = floor(texel);
+	ivec2 size = textureSize(game, 0);
+	vec2 texel = UV * vec2(size);
 	vec2 d = fract(texel) - 0.5;
 	vec2 range = 0.5 - 0.5 / scale;
-	vec2 f = (d - clamp(d, -range, range)) * scale + 0.5;
-	COLOR = texture(TEXTURE, (base + f) / src);
+	// Texel-space sample point, pulled to the texel centre except within one device pixel
+	// of an edge. The blend is done by hand because GLES3 does not apply a linear filter
+	// to the root viewport's texture.
+	vec2 t = floor(texel) + (d - clamp(d, -range, range)) * scale;
+	vec2 i = floor(t);
+	vec2 w = t - i;
+	ivec2 p = ivec2(i);
+	ivec2 last = size - 1;
+	vec3 top = mix(px(p, last), px(p + ivec2(1, 0), last), w.x);
+	vec3 bottom = mix(px(p + ivec2(0, 1), last), px(p + ivec2(1, 1), last), w.x);
+	COLOR = vec4(mix(top, bottom, w.y), 1.0);
 }
 """
 
@@ -129,6 +141,7 @@ func _sync_presenter() -> void:
 		rs.canvas_item_add_rect(_present_item, Rect2(Vector2.ZERO, Vector2(_win)), UIKit.INK)
 		rs.canvas_item_add_texture_rect(_present_item, Rect2(xf.origin, root.get_visible_rect().size * k), root.get_texture().get_rid())
 		_material.set_shader_parameter("scale", k)
+		_material.set_shader_parameter("game", root.get_texture())
 		rs.viewport_attach_to_screen(_present_vp, Rect2(Vector2.ZERO, Vector2(_win)), DisplayServer.MAIN_WINDOW_ID)
 	# Godot re-attaches the root viewport whenever its stretch changes. Keep it off the
 	# screen so only the sharp copy is shown. This is a cheap flag change on the server.
@@ -147,7 +160,6 @@ func _make_presenter() -> void:
 	rs.viewport_attach_canvas(_present_vp, _present_canvas)
 	rs.canvas_item_set_parent(_present_item, _present_canvas)
 	rs.canvas_item_set_material(_present_item, _material.get_rid())
-	rs.canvas_item_set_default_texture_filter(_present_item, RenderingServer.CANVAS_ITEM_TEXTURE_FILTER_LINEAR)
 	rs.viewport_set_update_mode(_present_vp, RenderingServer.VIEWPORT_UPDATE_ALWAYS)
 	rs.viewport_set_active(_present_vp, true)
 	# Not attached to the screen, the root would otherwise only redraw while its texture
