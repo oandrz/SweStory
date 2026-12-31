@@ -27,7 +27,10 @@ func _init() -> void:
 	test_oin27_job_board()
 	test_oin27_counter_offer_window()
 	test_oin27_pacing()
-	test_oin27_legacy_midweekend_save()
+	test_oin27_settled_weekend()
+	test_save_migration_v1()
+	test_save_migration_v1_pre_oin27()
+	test_save_version_refused()
 	test_frame_stats()
 	for f in failures:
 		printerr("FAIL: ", f)
@@ -398,7 +401,7 @@ func test_oin27_pacing() -> void:
 
 
 # OIN-27 5c: a pre-change save made mid-weekend (no weekend.settled) settles exactly once at weekend end.
-func test_oin27_legacy_midweekend_save() -> void:
+func test_oin27_settled_weekend() -> void:
 	var p := fresh(141)
 	var sim: Sim = p[0]
 	var bot: BalancedBot = p[1]
@@ -408,24 +411,106 @@ func test_oin27_legacy_midweekend_save() -> void:
 		guard += 1
 	check(sim.st.stage == "weekend_action", "never reached the weekend")
 	sim.st.modals = []
-	# New path: already settled at weekend start, so weekend end deducts nothing.
+	# Already settled at weekend start, so weekend end deducts nothing.
 	var m0 := sim.money()
 	sim._weekend_end()
 	check(absf(sim.money() - m0) < 0.001 and sim.st.modals.is_empty(), "settled weekend charged twice")
-	check(not bool(sim.st.weekend.settled), "settled not reset (new path)")
-	# Legacy path: a save without the key.
-	sim.st.stage = "weekend_action"
-	sim.st.weekend.erase("settled")
-	var loaded := Sim.new(data)
-	check(loaded.load_save(JSON.parse_string(Sim.save_json(sim.to_save()))), "legacy weekend save did not load")
-	loaded.st.modals = []
-	var exp := loaded.weekly_expenses()
-	var m1 := loaded.money()
-	loaded._weekend_end()
-	var summaries: Array = loaded.st.modals.filter(func(x): return x.type == "week_summary")
-	check(summaries.size() == 1, "legacy weekend did not show one week summary")
-	check(absf(loaded.money() - (m1 - exp)) < 1.0 or int(loaded.st.career.ng_plus_count) > 0, "legacy weekend not charged once")
-	check(not bool(loaded.st.weekend.settled), "settled not reset (legacy path)")
+	check(not bool(sim.st.weekend.settled), "settled not reset")
+
+
+const FIXTURES := "res://tools/tests/fixtures/"
+
+
+func load_fixture(file_name: String) -> Dictionary:
+	var raw := FileAccess.get_file_as_string(FIXTURES + file_name)
+	var d = JSON.parse_string(raw)
+	check(d is Dictionary, "fixture %s did not parse" % file_name)
+	return d if d is Dictionary else {}
+
+
+## Loads a fixture, checks it reached SAVE_VERSION, and returns the Sim (null on failure).
+func load_migrated(file_name: String) -> Sim:
+	var d := load_fixture(file_name)
+	check(int(d.get("version", 0)) == 1, "%s is not a v1 save" % file_name)
+	var sim := Sim.new(data)
+	if not sim.load_save(d):
+		check(false, "%s did not load" % file_name)
+		return null
+	check(int(sim.st.version) == Sim.SAVE_VERSION, "%s not migrated to v%d" % [file_name, Sim.SAVE_VERSION])
+	check(sim.st.weekend.has("settled"), "%s: migration did not write weekend.settled" % file_name)
+	check(sim.st.day_state.has("burnout_warned"), "%s: migration did not write day_state.burnout_warned" % file_name)
+	check(sim.st.day_state.snapshot.has("levelups"), "%s: migration did not write snapshot.levelups" % file_name)
+	return sim
+
+
+func check_roundtrip(sim: Sim, what: String) -> void:
+	var s1 := Sim.save_json(sim.to_save())
+	var sim2 := Sim.new(data)
+	check(sim2.load_save(JSON.parse_string(s1)), "%s: reload failed" % what)
+	check(s1 == Sim.save_json(sim2.to_save()), "%s: save -> load -> save not byte-identical" % what)
+
+
+## OIN-46: a real v1 save written by v0.1.4 (tools/dev/make_save_fixture.gd) migrates, plays on and round-trips.
+func test_save_migration_v1() -> void:
+	var sim := load_migrated("save_v1.json")
+	if sim == null:
+		return
+	check(sim.current_modal().get("type") == "end_of_day", "save_v1: queued End of Day modal lost")
+	check_roundtrip(sim, "save_v1 after migration")
+	var day0 := int(sim.st.day)
+	var bot := BalancedBot.new(sim, "balanced", 1004)
+	check(play_days(sim, bot, 15), "save_v1: bot got stuck after migration")
+	check(int(sim.st.day) >= day0 + 15, "save_v1: did not play on")
+	check_roundtrip(sim, "save_v1 after 15 days")
+
+
+## OIN-46: a real pre-OIN-27 v1 save (v0.1.1), made mid-weekend before the week was settled.
+func test_save_migration_v1_pre_oin27() -> void:
+	var raw := load_fixture("save_v1_pre_oin27.json")
+	check(not raw.weekend.has("settled"), "pre-OIN-27 fixture already has weekend.settled")
+	var sim := load_migrated("save_v1_pre_oin27.json")
+	if sim == null:
+		return
+	check(sim.st.stage == "weekend_action" and not bool(sim.st.weekend.settled), "pre-OIN-27: wrong weekend state")
+	check(sim.current_modal().get("type") == "weekend_intro", "pre-OIN-27: queued weekend_intro modal lost")
+	check_roundtrip(sim, "pre-OIN-27 after migration")
+	# The weekend end settles the unsettled week exactly once.
+	var probe := Sim.new(data)
+	check(probe.load_save(load_fixture("save_v1_pre_oin27.json")), "pre-OIN-27: probe did not load")
+	probe.st.modals = []
+	var exp := probe.weekly_expenses()
+	var m1 := probe.money()
+	probe._weekend_end()
+	var summaries: Array = probe.st.modals.filter(func(x): return x.type == "week_summary")
+	check(summaries.size() == 1, "pre-OIN-27: weekend did not show one week summary")
+	check(absf(probe.money() - (m1 - exp)) < 1.0 or int(probe.st.career.ng_plus_count) > 0, "pre-OIN-27: week not charged once")
+	check(not bool(probe.st.weekend.settled), "pre-OIN-27: settled not reset")
+	# And the bot plays on through the following weeks.
+	var day0 := int(sim.st.day)
+	var bot := BalancedBot.new(sim, "balanced", 1004)
+	check(play_days(sim, bot, 15), "pre-OIN-27: bot got stuck after migration")
+	check(int(sim.st.day) >= day0 + 15, "pre-OIN-27: did not play on")
+	check_roundtrip(sim, "pre-OIN-27 after 15 days")
+
+
+## OIN-46: a save from a newer build, or with no or a garbage version, is refused without touching state.
+func test_save_version_refused() -> void:
+	var base := load_fixture("save_v1.json")
+	var cases := {"future": Sim.SAVE_VERSION + 1, "zero": 0, "negative": -1, "fraction": 1.5, "string": "1", "null": null}
+	for name in cases:
+		var d := base.duplicate(true)
+		d.version = cases[name]
+		var sim := Sim.new(data)
+		check(not sim.load_save(d), "version %s was accepted" % name)
+		check(sim.st.is_empty(), "version %s touched state" % name)
+	var nov := base.duplicate(true)
+	nov.erase("version")
+	var sim := Sim.new(data)
+	check(not sim.load_save(nov) and sim.st.is_empty(), "save with no version was accepted")
+	# Migration works on a copy: the caller's dictionary is left as it was.
+	var keep := base.duplicate(true)
+	Sim.new(data).load_save(keep)
+	check(int(keep.version) == 1 and keep.hash() == base.hash(), "load_save mutated its argument")
 
 
 # OIN-35: FPS overlay numbers (worst frame / lowest 1 s fps over 5 s, slow-frame count).
