@@ -99,6 +99,8 @@ All content is **JSON** (UTF-8). It must be listed in every export preset's `inc
 **No magic numbers in `scripts/core/`.** If a designer would tune it, it goes in `balance.json`. Structural constants (skill IDs, block names, rating order) stay as `const`s in `Sim`.
 
 ### 6.1 Events
+The designer guide to every key, condition and effect is [docs/EVENTS.md](docs/EVENTS.md).
+
 The schema is defined by the key lists at the top of `scripts/core/event_engine.gd` (`EVENT_KEYS`, `CHOICE_KEYS`, `OUTCOME_KEYS`, `CONDITION_KEYS`, `EFFECT_KEYS`). `tools/validate_events.gd` enforces them in CI. The shape:
 ```json
 { "id": "EV_BUG_FRIDAY", "category": "bug", "tags": ["chaos"], "title": "…", "text": "…", "portrait": "marisol",
