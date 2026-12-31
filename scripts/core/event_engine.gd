@@ -47,6 +47,10 @@ const CODE_FLAGS := {
 	"ignored_warning": ["read"],
 	"resume_ready": ["read"],
 }
+## Effects the choice hint shows, with their short names. XP uses the skill's short name.
+const HINT_LABELS := {"rep": "Rep", "stress": "S", "energy": "E", "next_morning_energy": "E",
+	"money": "$", "debt": "Debt", "clout": "Clout"}
+const HINT_MAX := 4
 
 ## Weak back-reference: Sim owns this engine, so a strong one would be a RefCounted cycle and
 ## every Sim would leak (QA OIN-24 B9).
@@ -219,35 +223,62 @@ func choice_view(c: Dictionary) -> Dictionary:
 	if c.has("check"):
 		var p := check_chance(c.check)
 		v.check = "%s %d - %d%%" % [D().s("skills_short." + String(c.check.skill)), int(c.check.difficulty), int(round(p * 100))]
-	var signs := {}
-	var outs: Array = []
-	if c.has("result"):
-		outs.append_array(c.result.success)
-		outs.append_array(c.result.fail)
-	else:
-		outs.append_array(c.get("outcomes", []))
-	for o in outs:
-		for k in o.get("effects", {}):
-			var val = o.effects[k]
-			var label := ""
-			match k:
-				"rep": label = "Rep"
-				"stress": label = "S"
-				"energy", "next_morning_energy": label = "E"
-				"money": label = "$"
-				"debt": label = "Debt"
-				"clout": label = "Clout"
-			if k == "xp":
-				for s in val:
-					if not signs.has(s):
-						signs[D().s("skills_short." + s)] = 1
-			elif label != "" and (val is float or val is int) and not signs.has(label):
-				signs[label] = 1 if float(val) > 0 else -1
-	var parts: Array = []
-	for k in signs:
-		parts.append("%s%s" % [k, "+" if signs[k] > 0 else "-"])
-	v.hint = " ".join(parts.slice(0, 4))
+	v.hint = _choice_hint(c)
 	return v
+
+
+## The hint line: which stats a choice moves, and which way (OIN-79, docs/EVENTS.md §4.5).
+## "+/-" means the outcomes disagree. "?" means only some outcomes touch the stat; choices with
+## a skill check don't get it, because the check % already says the result isn't certain.
+func _choice_hint(c: Dictionary) -> String:
+	var outs: Array = []
+	if c.has("check"):
+		outs.append_array(_possible_outcomes(c.result.success))
+		outs.append_array(_possible_outcomes(c.result.fail))
+	else:
+		outs.append_array(_possible_outcomes(c.get("outcomes", [])))
+	var seen := {}  # label -> what the outcomes do to it, in order of first appearance
+	for i in outs.size():
+		for change in _hint_changes(outs[i].get("effects", {})):
+			if change.amount == 0.0:
+				continue
+			if not seen.has(change.label):
+				seen[change.label] = {"up": false, "down": false, "outcomes": {}, "xp": change.xp}
+			var entry: Dictionary = seen[change.label]
+			entry["up" if change.amount > 0.0 else "down"] = true
+			entry.outcomes[i] = true
+	var parts: Array = []
+	for label in seen:
+		var entry: Dictionary = seen[label]
+		var mixed: bool = entry.up and entry.down
+		var maybe: bool = not mixed and not c.has("check") and entry.outcomes.size() < outs.size()
+		var sign_text := "+/-" if mixed else ("+" if entry.up else "-")
+		parts.append({"text": label + sign_text + ("?" if maybe else ""), "xp": entry.xp, "unsure": mixed or maybe})
+	# Too many: drop XP first, then other stats, last one first. Never drop an uncertain one.
+	for xp_only in [true, false]:
+		for i in range(parts.size() - 1, -1, -1):
+			if parts.size() > HINT_MAX and not parts[i].unsure and (parts[i].xp or not xp_only):
+				parts.remove_at(i)
+	return " ".join(parts.map(func(part: Dictionary) -> String: return part.text))
+
+
+## The outcomes a branch can still give: for if/else, only the one that fits the state right now.
+func _possible_outcomes(items: Array) -> Array:
+	if items.any(func(o: Dictionary) -> bool: return o.has("if")):
+		return [pick_outcome(items)]  # if/else never rolls, so this leaves the RNG alone
+	return items
+
+
+## The stat and XP changes in `fx` that a hint can show, as {label, amount, xp}.
+func _hint_changes(fx: Dictionary) -> Array:
+	var changes: Array = []
+	for k in fx:
+		if k == "xp":
+			for s in fx.xp:
+				changes.append({"label": D().s("skills_short." + String(s)), "amount": float(fx.xp[s]), "xp": true})
+		elif HINT_LABELS.has(k):
+			changes.append({"label": HINT_LABELS[k], "amount": float(fx[k]), "xp": false})
+	return changes
 
 
 func check_chance(chk: Dictionary) -> float:
