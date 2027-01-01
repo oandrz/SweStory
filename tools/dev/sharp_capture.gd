@@ -23,7 +23,8 @@ func _init() -> void:
 	if sizes.is_empty():
 		sizes = [Vector2i(1008, 2244), Vector2i(720, 1600)]
 	Engine.time_scale = 0.0
-	await process_frame
+	await process_frame  # the window exists from here on
+	root.borderless = true  # macOS keeps windows with a title bar within the display's height
 	var game: Node = root.get_node("Game")
 	game.saving_enabled = false
 	var main: Control = (load("res://scenes/main.tscn") as PackedScene).instantiate()
@@ -36,6 +37,9 @@ func _init() -> void:
 			for i in 8:
 				await process_frame
 			var img := await capture(root.get_node("Screen"))
+			if root.size != sz:
+				printerr("%dx%d: the system limited the window to %s, not saved" % [sz.x, sz.y, root.size])
+				continue
 			if img == null:
 				printerr("%dx%d: no sharp presenter (whole-number scale?)" % [sz.x, sz.y])
 				continue

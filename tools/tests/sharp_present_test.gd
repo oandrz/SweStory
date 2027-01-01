@@ -42,6 +42,9 @@ func _ready() -> void:
 	check(screen != null and screen.has_method("capture"), "no Screen autoload with capture()")
 	if failures.size():
 		return _finish()
+	# macOS won't make a window with a title bar taller than the display, which a 2400 px
+	# phone is on most monitors. A borderless one can be any size.
+	get_tree().root.borderless = true
 	_apply_broken(screen)
 	_add_pattern()
 	for sz: Vector2i in FRACTIONAL:
@@ -86,6 +89,7 @@ func _resize(sz: Vector2i) -> void:
 	get_tree().root.size = sz
 	for i in 4:
 		await get_tree().process_frame
+	check(get_tree().root.size == sz, "the window is %s, not %s: the system limited its size, so the checks below mean nothing" % [get_tree().root.size, sz])
 
 
 func _check_sharp(screen: ScreenFit, sz: Vector2i) -> void:
