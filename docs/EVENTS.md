@@ -351,7 +351,7 @@ Source: flags `engine:452, 514-520`, with `set_flag` at `sim:377-378` and expiry
 | `clear_flags` | array of names | Clear the flags. |
 | `expires_days` | int, 1 or more | The flags set by `set_flags` **in the same effects object** expire after this many days. Without it, flags don't expire. It needs a `set_flags` next to it. |
 | `salary_mult` | number above 0 | Multiply your salary. |
-| `threshold_mod` | number | Add a recruiter posting at your level, from a different employer, to the job board. The number is that posting's interview threshold modifier. |
+| `threshold_mod` | number | Boost one existing Job Board card: an unapplied card that isn't your employer, isn't the unemployed lower-level card and isn't already boosted. It is marked "via recruiter" and its interview threshold modifier becomes `max(current, number)`, so it doesn't stack. No card is ever added. If no card qualifies, a toast (`jobs.recruiter_nothing_new`) shows instead. |
 | `open_screen` | `"job_board"` | Open the job board after the outcome card. No other screen is built. |
 | `state` | `"layoff"`, `"counter_accepted"` or `"switch_proceeds"` | Run a named career transition in code (§8.3). |
 | `chain` | `{"event_id": str, "delay_days": int}` | See §6. |

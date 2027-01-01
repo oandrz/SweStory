@@ -49,6 +49,7 @@
     "mod_recruiter": "Recruiter +%d",
     "mod_lower": "Lower level +%d",
     "mod_none": "No modifiers",
+    "recruiter_nothing_new": "Nothing new from the recruiter. Your board is already in motion.",
     "zero_hint": "Raise skills or Clout"
   },
   "standup": {

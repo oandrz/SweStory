@@ -28,6 +28,7 @@ func _init() -> void:
 	test_oin25_standup_must_show()
 	test_oin67_review_and_pip_lines()
 	test_oin27_job_board()
+	test_oin136_recruiter_boosts_card()
 	test_oin27_counter_offer_window()
 	test_oin27_pacing()
 	test_oin33_eod_calendar()
@@ -530,6 +531,77 @@ func test_oin27_job_board() -> void:
 	check(ps.size() == 4, "unemployed board missing the lower posting")
 	check(sim.interview_chance(ps[-1]) >= 0.25, "lower posting below the 25% floor")
 	check(sim.posting_modifiers(ps[-1]).size() >= 1, "lower posting shows no modifier")
+
+
+# OIN-136 (OIN-130 option B): the recruiter boosts an existing card and never adds one.
+func _board_invariants(sim: Sim, size_before: int, label: String) -> void:
+	var ps: Array = sim.st.job_market.postings
+	check(ps.size() == size_before, "%s: recruiter changed the board size" % label)
+	var seen := {}
+	for po in ps:
+		if po.get("lower", false):
+			continue
+		check(not seen.has(po.employer_id), "%s: two tier cards share %s" % [label, po.employer_id])
+		seen[po.employer_id] = true
+
+
+func test_oin136_recruiter_boosts_card() -> void:
+	var tm := float(data.balance.jobs.recruiter_threshold_mod)
+	for seed_value in [136, 137, 138, 139]:
+		var p := fresh(seed_value)
+		var sim: Sim = p[0]
+		var toasts: Array = []
+		sim.toast.connect(func(t): toasts.append(t))
+		sim._refresh_postings()
+		var ps: Array = sim.st.job_market.postings
+		check(ps.size() == 2, "employed board does not start at 2 cards")
+		# An applied card is never touched, so apply one and see the other get the boost.
+		ps[0].applied = true
+		sim.add_recruiter_posting(tm)
+		_board_invariants(sim, 2, "employed 1st call")
+		check(not ps[0].recruiter and float(ps[0].threshold_mod) == 0.0, "recruiter touched an applied card")
+		check(ps[1].recruiter and float(ps[1].threshold_mod) == tm, "recruiter did not boost the unapplied card")
+		check(toasts.is_empty(), "recruiter toasted while a card was boosted")
+		# Fresh board: 1st call boosts one card, 2nd call the other, 3rd toasts and changes nothing.
+		sim._refresh_postings()
+		ps = sim.st.job_market.postings
+		var ids_before := [ps[0].id, ps[1].id]
+		var levels_before := [ps[0].level, ps[1].level]
+		sim.add_recruiter_posting(tm)
+		var boosted: Array = ps.filter(func(c): return c.recruiter)
+		check(boosted.size() == 1, "1st recruiter call did not boost exactly one card")
+		sim.add_recruiter_posting(tm)
+		check(ps[0].recruiter and ps[1].recruiter, "2nd recruiter call did not boost the other card")
+		var snapshot := var_to_str(sim.st.job_market.postings)
+		sim.add_recruiter_posting(tm)
+		_board_invariants(sim, 2, "employed 3rd call")
+		check(var_to_str(sim.st.job_market.postings) == snapshot, "3rd recruiter call changed the board")
+		check(toasts.size() == 1 and toasts[0] == data.s("jobs.recruiter_nothing_new"), "3rd recruiter call did not show the toast")
+		check([ps[0].id, ps[1].id] == ids_before and [ps[0].level, ps[1].level] == levels_before, "recruiter changed a card's id or level")
+		for c in ps:
+			check(float(c.threshold_mod) == tm, "recruiter threshold_mod stacked or missing")
+			check(c.employer_id != sim.st.job.employer_id, "employed board shows the current employer")
+		# Unemployed: the lower card is never boosted; the 3 tier cards are, then the toast.
+		sim.debug_unemployed()
+		sim.st.employment.unemployed_weeks = 10
+		sim._refresh_postings()
+		ps = sim.st.job_market.postings
+		check(ps.size() == 4 and ps[-1].get("lower", false), "unemployed board has no marked lower card")
+		var low_mod := float(ps[-1].threshold_mod)
+		toasts.clear()
+		for i in 4:
+			sim.add_recruiter_posting(tm)
+			_board_invariants(sim, 4, "unemployed call %d" % (i + 1))
+			check(not ps[-1].recruiter and float(ps[-1].threshold_mod) == low_mod, "recruiter boosted the lower card")
+		check(ps.slice(0, 3).all(func(c): return c.recruiter), "unemployed tier cards not all boosted")
+		check(toasts.size() == 1, "unemployed 4th recruiter call did not toast")
+		# A pre-OIN-136 save has no `lower` marker: its non-zero threshold_mod still protects it.
+		sim._refresh_postings()
+		ps = sim.st.job_market.postings
+		ps[-1].erase("lower")
+		for i in 3:
+			sim.add_recruiter_posting(tm)
+		check(not ps[-1].recruiter, "recruiter boosted an unmarked legacy lower card")
 
 
 # OIN-27 4: Q-4 is allowed again; Q-1..Q-3 are blocked.
