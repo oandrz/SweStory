@@ -56,6 +56,7 @@ var _walk_tween: Tween
 var _cat_tween: Tween
 var _cat_points := [Vector2(52, 206), Vector2(206, 196), Vector2(236, 104), Vector2(150, 86)]
 var _cat_index := 0
+var _cat_to := Vector2.ZERO  # where the live tween is taking Null
 var _lounge_nodes: Array = []  # [node, top-left from o], built once
 var _home_movers: Array = []  # [node, position with no shift]
 var _rows := ROWS
@@ -274,7 +275,7 @@ func _build_home() -> void:
 	hcat.position = Vector2(70, 173)  # just in front of the sofa, which used to hide it
 	obj.add_child(hcat)
 	movers.append(hcat)
-	for n: CanvasItem in movers:
+	for n in movers:  # untyped: Sprite2D and the Control cat share no base with `position`
 		_home_movers.append([n, n.position])
 
 
@@ -416,6 +417,7 @@ func _wander_cat() -> void:
 	var stops := cat_stops()
 	_cat_index = (_cat_index + 1) % stops.size()
 	var to: Vector2 = stops[_cat_index]
+	_cat_to = to
 	cat.flip = to.x < cat.position.x
 	cat.queue_redraw()
 	_cat_tween = create_tween()
@@ -424,7 +426,7 @@ func _wander_cat() -> void:
 	_cat_tween.tween_callback(_wander_cat)
 
 
-## Where Null is heading (for tests).
+## Where Null is heading (for tests): the tween's real destination, so a stale
+## stop (say, an old lounge spot after a resize) shows up instead of being masked.
 func cat_target() -> Vector2:
-	var stops := cat_stops()
-	return stops[_cat_index % stops.size()]
+	return _cat_to
