@@ -353,7 +353,15 @@ func _planning(m: Dictionary) -> void:
 		header.add_child(n)
 	if float(m.carry_points) > 0:
 		_line("Carried over: %d pt, auto-committed" % int(m.carry_points)).add_theme_color_override("font_color", UIKit.MUTED)
-	var start_btn: Button
+	# Build the button before `update`: GDScript lambdas capture locals by value, so a
+	# button assigned after the lambda is created would stay null inside it (OIN-66).
+	# It lives in the footer, so creating it early doesn't change the layout.
+	var start_btn := _button("Start Sprint", func():
+		var ids: Array = []
+		for k in picked:
+			if picked[k]:
+				ids.append(int(k))
+		_resolve({"commit": ids}), true, true)
 	var update := func():
 		var total := float(m.carry_points)
 		var n := 0
@@ -370,8 +378,7 @@ func _planning(m: Dictionary) -> void:
 			warn = "  + over"
 		cap_label.text = "Committed %d / %.1f pt - %d%%%s" % [int(total), cap, int(pct), warn]
 		cap_label.add_theme_color_override("font_color", UIKit.CORAL if pct > 130 else (UIKit.AMBER if pct > 100 else UIKit.INK))
-		if start_btn:
-			start_btn.disabled = not sim.planning_valid(m, n, total)
+		start_btn.disabled = not sim.planning_valid(m, n, total)
 	for c in m.cards:
 		var cb := CheckButton.new()
 		cb.focus_mode = Control.FOCUS_NONE
@@ -389,12 +396,6 @@ func _planning(m: Dictionary) -> void:
 			picked[cid] = on
 			update.call())
 		body.add_child(cb)
-	start_btn = _button("Start Sprint", func():
-		var ids: Array = []
-		for k in picked:
-			if picked[k]:
-				ids.append(int(k))
-		_resolve({"commit": ids}), true, true)
 	var tip := UIKit.label("Commit 50-150% of capacity.", "", INNER_W)
 	footer.add_child(tip)
 	tip.add_theme_color_override("font_color", UIKit.MUTED)

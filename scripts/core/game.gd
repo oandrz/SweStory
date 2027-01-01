@@ -141,6 +141,9 @@ func _load_settings() -> void:
 			settings[k] = clampf(float(settings[k]), 0.0, 1.0) if settings[k] is float or settings[k] is int else defaults[k]
 
 
+## EXIT_TREE is the engine shutting down. When Android recreates the activity (font size, bold
+## text, wallpaper colours) it can destroy the engine before the queued pause event runs, so
+## without it progress since the last autosave was sometimes lost (OIN-123).
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
+	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_EXIT_TREE]:
 		save_game()
