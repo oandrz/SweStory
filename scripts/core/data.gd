@@ -10,6 +10,7 @@ var shop: Dictionary = {}
 var tasks: Dictionary = {}
 var strings: Dictionary = {}
 var cosmetics: Dictionary = {}
+var audio: Dictionary = {}  # sound mapping, read by the Sound autoload only
 var events: Dictionary = {}  # id -> event dict
 var event_order: Array = []  # ids in load order, for stable weighted picks
 var load_errors: Array = []
@@ -27,6 +28,7 @@ func reload() -> void:
 	tasks = _strip_doc(_load_json("tasks.json"))
 	strings = _load_json("strings/en.json")
 	cosmetics = _load_json("cosmetics.json")
+	audio = _load_json("audio.json")
 	events.clear()
 	event_order.clear()
 	for path in event_files():

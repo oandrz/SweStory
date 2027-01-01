@@ -32,6 +32,9 @@ jobs:
       - name: Test suite
         run: godot --headless --script res://tools/run_tests.gd
 
+      - name: Audio import (QOA, loop points, size budget, OIN-110)
+        run: godot --headless --script res://tools/tests/audio_import_test.gd
+
       - name: Save-file safety (real autoloads)
         run: godot --headless --path . res://tools/tests/save_safety_test.tscn
 
@@ -49,6 +52,10 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq xvfb libgl1-mesa-dri > /dev/null
           xvfb-run -a -s "-screen 0 1200x2560x24" godot --path . res://tools/tests/sharp_present_test.tscn
+
+      - name: Sound (one per tap, priorities, music, volume, files exist, OIN-115)
+        timeout-minutes: 5
+        run: godot --headless --path . res://tools/tests/sound_test.tscn
 
       - name: Bot year, 10 seeds, with save round-trips
         run: godot --headless --script res://tools/run_bot.gd -- --seeds 10 --days 120 --roundtrip

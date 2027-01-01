@@ -7,19 +7,22 @@
 ## - on portrait phones the 266 px play column takes at least 90% of the screen width,
 ## - elsewhere the viewport stays at least 480 px tall,
 ## - the play column and the open sheet stay on screen and centred,
-## - a tap at a control's drawn screen position reaches that control.
-## It also checks the safe-area maths against made-up cutouts. Never writes the save.
+## - a tap at a control's drawn screen position reaches that control,
+## - the office and home floors cover the whole office band, and the lounge, when shown,
+##   sits wholly inside it (OIN-108).
+## It also checks the safe-area maths against made-up cutouts, the lounge and banner
+## thresholds, and that a live tall/short/tall resize leaves no leftovers. Never writes the save.
 extends Node
 
 ## Window sizes in device pixels: phone, Pixel Fold inner (letterboxed and full screen),
 ## Pixel Fold cover, Pixel Tablet portrait and landscape, Pixel 9 Pro XL at full and
 ## lower resolution, other common phones, a small landscape window (split screen or a
-## desktop window: the scale drops below 1), and back to the phone.
+## desktop window: the scale drops below 1), the smallest supported 270x480, and back to the phone.
 const SIZES := [
 	Vector2i(1080, 1920), Vector2i(1380, 1840), Vector2i(2208, 1840), Vector2i(1080, 2092),
 	Vector2i(1600, 2560), Vector2i(2560, 1600), Vector2i(1344, 2992), Vector2i(1008, 2244),
-	Vector2i(1080, 2400), Vector2i(720, 1600), Vector2i(1440, 3120), Vector2i(400, 300),
-	Vector2i(1080, 1920),
+	Vector2i(1080, 2400), Vector2i(720, 1600), Vector2i(1440, 3120), Vector2i(1080, 2160),
+	Vector2i(400, 300), Vector2i(270, 480), Vector2i(1080, 1920),
 ]
 const COLUMN_W := 266
 const PHONE_ASPECT := 1.7
@@ -59,10 +62,15 @@ func _ready() -> void:
 			await get_tree().process_frame
 		_check_layout(hub, sz)
 		_check_cover(sz)
+		_check_office_fill(hub, "%dx%d" % [sz.x, sz.y])
 		_place_probes(probes)
 		await get_tree().process_frame
 		_check_taps(probes, sz)
 	await _check_insets_follow_scale(hub)
+	_check_lounge_threshold(hub)
+	await _check_banner_placement(hub)
+	await _check_lounge_with_cutout(hub)
+	await _check_live_resize(hub)
 	_check_sheet_tap(hub)
 	_finish()
 
@@ -79,6 +87,145 @@ func _check_layout(hub: Hub, sz: Vector2i) -> void:
 	var clip := hub.office_clip.get_global_rect()
 	var office_x := hub.office_clip.global_position.x + hub.office.position.x
 	check(absf(office_x + OfficeView.W / 2.0 - clip.get_center().x) <= 1.0, tag + ": office not centred in its band")
+
+
+## Both floors (office and home) have a tile under every pixel of the office band, the scene
+## sits at the band's top, and a shown lounge is wholly inside the band (OIN-108).
+func _check_office_fill(hub: Hub, tag: String) -> void:
+	var office := hub.office
+	var band := hub.office_clip.size
+	var area := Rect2(Vector2(-office.position.x, 0), band)  # the band in office pixels
+	tag += " (office band %dx%d)" % [band.x, band.y]
+	check(office.position.y == 0, tag + ": office not at the top of its band (y=%d)" % office.position.y)
+	for layer: TileMapLayer in [office.floor_layer, office.home_floor]:
+		var missing: Array = []
+		for r in range(0, ceili(area.end.y / 16.0)):
+			for c in range(floori(area.position.x / 16.0), floori((area.end.x - 1) / 16.0) + 1):
+				if layer.get_cell_source_id(Vector2i(c, r)) == -1:
+					missing.append(Vector2i(c, r))
+		check(missing.is_empty(), tag + ": %s floor has %d bare cells, e.g. %s" % ["office" if layer == office.floor_layer else "home", missing.size(), missing.slice(0, 3)])
+	var extra := floori(band.y) - OfficeView.H
+	check(office.lounge_visible() == (extra >= OfficeView.LOUNGE_MIN_EXTRA), tag + ": lounge shown=%s with %d px spare" % [office.lounge_visible(), extra])
+	if office.lounge_visible():
+		check(area.encloses(office.lounge_rect()), tag + ": lounge %s spills out of the band %s" % [office.lounge_rect(), area])
+	check(hub.banners_at_bottom == (extra >= Hub.BANNERS_BOTTOM_EXTRA), tag + ": banners at bottom=%s with %d px spare" % [hub.banners_at_bottom, extra])
+
+
+## Rug cells below the office rows (the lounge rug), counted in the office floor.
+func _lounge_rug_cells(office: OfficeView) -> int:
+	var n := 0
+	for cell: Vector2i in office.floor_layer.get_used_cells():
+		if cell.y >= OfficeView.ROWS and office.floor_layer.get_cell_atlas_coords(cell).x == OfficeView.RUG:
+			n += 1
+	return n
+
+
+## The lounge shows at 80 px spare and not at 79 (OfficeView on its own, then put back).
+func _check_lounge_threshold(hub: Hub) -> void:
+	var office := hub.office
+	office.set_area(OfficeView.H + 80)
+	check(office.lounge_visible(), "lounge hidden with exactly 80 px spare")
+	check(_lounge_rug_cells(office) == 18, "lounge rug at 80 px spare has %d cells, want 18" % _lounge_rug_cells(office))
+	check(office.rows() == 19, "office floor at 304 px has %d rows, want 19" % office.rows())
+	office.set_area(OfficeView.H + 79)
+	check(not office.lounge_visible(), "lounge shown with only 79 px spare")
+	check(_lounge_rug_cells(office) == 0, "79 px spare left %d lounge rug cells" % _lounge_rug_cells(office))
+	for e: Array in office._lounge_nodes:
+		check(not e[0].visible, "a lounge prop is still visible at 79 px spare")
+	hub._layout_office()
+
+
+## With both banners on, they sit at the bottom of the band at 32 px spare (clear of the
+## wall and build light) and at the top at 31. Bottom placement follows the banner count.
+func _check_banner_placement(hub: Hub) -> void:
+	var sim := hub.sim
+	var money: float = sim.st.stats.money
+	var oncall: bool = sim.st.job.get("oncall_this_week", false)
+	sim.st.stats.money = -100
+	sim.st.job.oncall_this_week = true
+	hub.refresh()
+	await get_tree().process_frame
+	check(hub.banners.get_child_count() == 2, "want two banners (overdrawn, on call), got %d" % hub.banners.get_child_count())
+	var w := hub.office_clip.size.x
+	for step in [[32, true], [31, false], [32, true]]:
+		hub.office_clip.size = Vector2(w, OfficeView.H + step[0])
+		await get_tree().process_frame
+		var band := hub.office_clip.get_global_rect()
+		var b := hub.banners.get_global_rect()
+		var tag := "banners with %d px spare" % step[0]
+		check(hub.banners_at_bottom == step[1], tag + ": at bottom=%s, want %s" % [hub.banners_at_bottom, step[1]])
+		check(b.size.y >= 24, tag + ": stack is %d px tall, want both banners" % b.size.y)
+		if step[1]:
+			check(absf(b.end.y - band.end.y) < 0.5, tag + ": stack ends at y=%d, band at %d" % [b.end.y, band.end.y])
+			var light := hub.office.build_light
+			var light_y := hub.office.global_position.y + light.position.y
+			check(b.position.y > light_y, tag + ": stack top %d covers the build light at %d" % [b.position.y, light_y])
+		else:
+			check(absf(b.position.y - band.position.y) < 0.5, tag + ": stack starts at y=%d, band at %d" % [b.position.y, band.position.y])
+	# One banner gone: the stack shrinks and still ends on the band's bottom edge.
+	hub.office_clip.size = Vector2(w, OfficeView.H + 120)
+	sim.st.job.oncall_this_week = false
+	hub.refresh()
+	for i in 2:
+		await get_tree().process_frame
+	var band := hub.office_clip.get_global_rect()
+	var b := hub.banners.get_global_rect()
+	check(b.size.y < 24 and absf(b.end.y - band.end.y) < 0.5, "one banner at the bottom: stack %s, band ends at %d" % [b, band.end.y])
+	sim.st.stats.money = money
+	sim.st.job.oncall_this_week = oncall
+	hub.refresh()
+	get_tree().root.size = Vector2i(1080, 1920)
+	for i in 3:
+		await get_tree().process_frame
+
+
+## With a camera cutout taking height from the band, the lounge fits whole or isn't shown.
+func _check_lounge_with_cutout(hub: Hub) -> void:
+	var root := get_tree().root
+	var fitter := root.get_node_or_null("Screen")
+	if fitter == null or not "safe_area_override" in fitter:
+		return
+	for cut in [130, 300, 420, 520]:
+		for sz: Vector2i in [Vector2i(1344, 2992), Vector2i(1080, 2400)]:
+			fitter.safe_area_override = Rect2(0, cut, sz.x, sz.y - cut)
+			root.size = sz
+			for i in 3:
+				await get_tree().process_frame
+			_check_office_fill(hub, "%dx%d with a %d px cutout" % [sz.x, sz.y, cut])
+	fitter.safe_area_override = Rect2()
+	root.size = Vector2i(1080, 1920)
+	for i in 3:
+		await get_tree().process_frame
+
+
+## Tall, short, tall again while the game runs: no leftover rug, no extra props, and Null
+## on a stop that exists, including when it was walking to the lounge as it went away.
+func _check_live_resize(hub: Hub) -> void:
+	var root := get_tree().root
+	var office := hub.office
+	var props := office.objects.get_child_count()
+	var tweens := get_tree().get_processed_tweens().size()
+	for sz: Vector2i in [Vector2i(1344, 2992), Vector2i(1080, 1920), Vector2i(1344, 2992), Vector2i(1008, 2244), Vector2i(1080, 1920), Vector2i(1344, 2992)]:
+		var was_lounge := office.lounge_visible()
+		if was_lounge:
+			office._cat_index = office._cat_points.size() - 1
+			office._wander_cat()  # now heading for the lounge stop
+		root.size = sz
+		for i in 3:
+			await get_tree().process_frame
+		var tag := "live resize to %dx%d" % [sz.x, sz.y]
+		_check_office_fill(hub, tag)
+		var lounge := office.lounge_visible()
+		check(_lounge_rug_cells(office) == (18 if lounge else 0), tag + ": %d lounge rug cells (lounge shown=%s)" % [_lounge_rug_cells(office), lounge])
+		check(office.objects.get_child_count() == props, tag + ": %d scene objects, was %d" % [office.objects.get_child_count(), props])
+		var stops := office.cat_stops()
+		check(stops.has(office.cat_target()), tag + ": Null is heading to %s, not a stop" % office.cat_target())
+		var band := Rect2(Vector2(-office.position.x, 0), hub.office_clip.size)
+		check(band.has_point(office.cat.position) and band.has_point(office.cat_target()), tag + ": Null at %s heading to %s, outside the band %s" % [office.cat.position, office.cat_target(), band])
+		check(get_tree().get_processed_tweens().size() <= tweens, tag + ": %d tweens running, was %d (extra cat chains?)" % [get_tree().get_processed_tweens().size(), tweens])
+	root.size = Vector2i(1080, 1920)
+	for i in 3:
+		await get_tree().process_frame
 
 
 ## The picture (viewport x scale, from the root's own stretch transform) covers the window.
