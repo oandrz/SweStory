@@ -30,6 +30,7 @@ func _init() -> void:
 	test_oin27_job_board()
 	test_oin27_counter_offer_window()
 	test_oin27_pacing()
+	test_oin33_eod_calendar()
 	test_oin27_settled_weekend()
 	test_save_migration_v1()
 	test_save_migration_v1_pre_oin27()
@@ -568,6 +569,26 @@ func test_oin27_pacing() -> void:
 	check(int(seen.get("week_summary", 0)) == 0 and int(seen.get("weekend_intro", 0)) == 0, "old weekend screens still shown")
 	check(not bool(notable_by_wd.get(1, true)) or not bool(notable_by_wd.get(2, true)), "every midweek End of Day is notable")
 	check(bool(data.b("pacing.standup_auto_dismiss_default")), "standup auto-dismiss default not on")
+
+
+# OIN-33 N1: while the End of Day ribbon or sheet is up, the HUD still shows the day just played.
+func test_oin33_eod_calendar() -> void:
+	var p := fresh(133)
+	var sim: Sim = p[0]
+	var bot: BalancedBot = p[1]
+	var seen := 0
+	var guard := 0
+	while int(sim.st.day) < 40 and guard < 5000:
+		var m := sim.current_modal()
+		if m.get("type") == "end_of_day":
+			seen += 1
+			check(int(sim.st.day) == int(m.day), "N1: day %d shown during End of Day for day %d" % [int(sim.st.day), int(m.day)])
+			check(sim.calendar_label() == String(m.label), "N1: HUD '%s' != End of Day '%s'" % [sim.calendar_label(), m.label])
+			check(sim.calendar_label().ends_with(" - " + String(data.strings.blocks[3])), "N1: HUD not on Evening: " + sim.calendar_label())
+		if not bot.step():
+			break
+		guard += 1
+	check(seen >= 20, "N1: too few End of Day sheets seen (%d)" % seen)
 
 
 # OIN-27 5c: a pre-change save made mid-weekend (no weekend.settled) settles exactly once at weekend end.
