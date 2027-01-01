@@ -167,7 +167,7 @@ The macOS build is ad-hoc signed and not notarized. On first launch, right-click
    ```
    `template` copies Godot's Android template and adds the setting changes it leaves out of the manifest. Without that, Android closes the game when the player changes the font size, bold text or wallpaper (OIN-123). The export fails if you skip it. Run it again after a Godot upgrade, so you don't export with the old engine. To confirm that a finished APK has the fix, run `python3 tools/dev/android_manifest.py check <file.apk>`.
 
-   Release assets are named with the version, e.g. `SWEStory-0.1.7-debug.apk`. If `godot --headless` reports *A valid Java SDK path is required*, the Java SDK path in Editor Settings is empty. Set it to a JDK 17 home:
+   Release assets are named with the version, e.g. `SWEStory-0.1.8-debug.apk`. If `godot --headless` reports *A valid Java SDK path is required*, the Java SDK path in Editor Settings is empty. Set it to a JDK 17 home:
    ```sh
    /usr/libexec/java_home -v 17
    ```
