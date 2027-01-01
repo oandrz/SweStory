@@ -75,6 +75,20 @@ func _ready() -> void:
 	Game._notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
 	check(JSON.parse_string(_read(Game.SAVE_PATH)) is Dictionary and _read(Game.BAK_PATH) == saved, "failed import broke the save")
 
+	# 3d. OIN-123: Android can destroy the activity without ever delivering the pause event.
+	# Shutting the engine down takes the autoloads out of the tree, and that saves too.
+	await get_tree().process_frame  # the root can't drop a child while this scene is being added
+	Game.new_game("Test", {}, 8)
+	Game.sim.add_money(321)
+	var unsaved := Sim.save_json(Game.sim.to_save())
+	check(_read(Game.SAVE_PATH) != unsaved, "nothing was unsaved, so the shutdown check proves nothing")
+	var root := get_tree().root
+	var place := Game.get_index()
+	root.remove_child(Game)
+	check(_read(Game.SAVE_PATH) == unsaved, "progress lost when the engine shuts down without a pause")
+	root.add_child(Game)
+	root.move_child(Game, place)
+
 	# 4. Saving disabled (dev autoplay) never writes.
 	Game.new_game("Test", {}, 6)
 	var before := _read(Game.SAVE_PATH)
@@ -82,7 +96,7 @@ func _ready() -> void:
 	Game.sim.add_money(999)
 	Game.save_game()
 	check(_read(Game.SAVE_PATH) == before, "save written while saving is disabled")
-	Game.saving_enabled = true
+	# Stays off: quitting below would otherwise save this test's game over the restored files.
 
 	for path in [Game.SAVE_PATH, Game.BAK_PATH, Game.TMP_PATH]:
 		if FileAccess.file_exists(path):
