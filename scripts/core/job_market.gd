@@ -98,6 +98,7 @@ func _refresh_postings() -> void:
 					push_warning("jobs.unemployed_lower_employer: unknown employer '%s'" % lid)
 				lid = ids[rng.randi_range(0, 2)]
 			var low := _make_posting(lid, maxi(1, lvl - 1), -float(D.b("jobs.unemployed_lower_threshold")))
+			low["lower"] = true
 			# OIN-27 2b: the lower posting's pass chance is never below the floor.
 			var floor_c := float(D.b("jobs").get("lower_posting_min_chance", 0.0))
 			var guard := 0
@@ -125,12 +126,32 @@ func lplus1_eligible() -> bool:
 	return true
 
 
+## OIN-130 option B: the recruiter never adds a card. It boosts one unapplied card already
+## on the board (not the employer, not the lower card, not already boosted). Board size is fixed.
 func add_recruiter_posting(threshold_mod: float) -> void:
-	var ids := ["pebblebyte", "harborline", "omnistack"]
-	var id: String = ids[rng.randi_range(0, 2)]
-	if sim.employed() and id == st.job.employer_id:
-		id = ids[(ids.find(id) + 1) % 3]
-	st.job_market.postings.append(_make_posting(id, sim.level(), threshold_mod, true))
+	var cur: String = String(st.job.employer_id) if sim.employed() else ""
+	var candidates: Array = []
+	for p in st.job_market.postings:
+		if String(p.employer_id) == cur or bool(p.get("applied", false)) or bool(p.get("recruiter", false)):
+			continue
+		if _is_lower_posting(p):
+			continue
+		candidates.append(p)
+	if candidates.is_empty():
+		sim._toast(D.s("jobs.recruiter_nothing_new"))
+		return
+	var card: Dictionary = candidates[rng.randi_range(0, candidates.size() - 1)]
+	card.recruiter = true
+	card.threshold_mod = maxf(float(card.get("threshold_mod", 0.0)), threshold_mod)
+
+
+## The unemployed "lower level" card. Saves from before OIN-136 have no `lower` marker, so a
+## non-recruiter card with a non-zero threshold_mod also counts: regular cards have 0, and
+## posting_modifiers already labels exactly that case "Lower level".
+func _is_lower_posting(p: Dictionary) -> bool:
+	if p.has("lower"):
+		return bool(p.lower)
+	return not bool(p.get("recruiter", false)) and float(p.get("threshold_mod", 0.0)) != 0.0
 
 
 func _open_job_board(context: String) -> void:

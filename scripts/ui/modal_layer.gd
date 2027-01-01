@@ -498,7 +498,7 @@ func _job_board(m: Dictionary) -> void:
 		var row := UIKit.panel("PanelDark")
 		var v := UIKit.vbox(1)
 		row.add_child(v)
-		var title := "%s - %s%s" % [emp.name, Data.level_info(int(p.level)).title, " - recruiter" if p.get("recruiter", false) else ""]
+		var title := "%s - %s%s" % [emp.name, Data.level_info(int(p.level)).title, " - via recruiter" if p.get("recruiter", false) else ""]
 		v.add_child(UIKit.label(title, "LabelLight", INNER_W - 8))
 		var chance := sim.interview_chance(p)
 		v.add_child(UIKit.label("%s - %s   Pass %d%%" % [Data.money(float(p.salary_lo)), Data.money(float(p.salary_hi)), int(round(chance * 100))], "LabelLight"))

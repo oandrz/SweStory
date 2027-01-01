@@ -223,7 +223,7 @@
      "uses_block": false,
      "outcomes": [
       {
-       "text": "They add a fresh posting to your job board.",
+       "text": "They put in a good word on one of your postings.",
        "effects": {
         "threshold_mod": 5,
         "open_screen": "job_board"
