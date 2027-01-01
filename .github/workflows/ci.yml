@@ -27,19 +27,24 @@ jobs:
           grep -q 'class": &"Sim"' .godot/global_script_class_cache.cfg
 
       - name: Validate events and text (GDD 3.10)
-        run: tools/ci/expect.sh ', 0 errors$' godot --headless --script res://tools/validate_events.gd
+        run: |
+          tools/ci/expect.sh ', 0 errors$' godot --headless --script res://tools/validate_events.gd
 
       - name: Validator tests (each rule against a broken event, OIN-77)
-        run: tools/ci/expect.sh 'checks passed, 0 failed$' godot --headless --script res://tools/tests/event_validator_test.gd
+        run: |
+          tools/ci/expect.sh 'checks passed, 0 failed$' godot --headless --script res://tools/tests/event_validator_test.gd
 
       - name: Test suite
-        run: tools/ci/expect.sh 'checks passed, 0 failed$' godot --headless --script res://tools/run_tests.gd
+        run: |
+          tools/ci/expect.sh 'checks passed, 0 failed$' godot --headless --script res://tools/run_tests.gd
 
       - name: Audio import (QOA, loop points, size budget, OIN-110)
-        run: tools/ci/expect.sh '^audio import: OK$' godot --headless --script res://tools/tests/audio_import_test.gd
+        run: |
+          tools/ci/expect.sh '^audio import: OK$' godot --headless --script res://tools/tests/audio_import_test.gd
 
       - name: Save-file safety (real autoloads)
-        run: tools/ci/expect.sh '^save safety: .* 0 failed$' godot --headless --path . res://tools/tests/save_safety_test.tscn
+        run: |
+          tools/ci/expect.sh '^save safety: .* 0 failed$' godot --headless --path . res://tools/tests/save_safety_test.tscn
 
       - name: Touch layout tests (debug menu, sheets)
         run: |
@@ -47,7 +52,8 @@ jobs:
           tools/ci/expect.sh '^sheet touch: .* 0 failed$' godot --headless --path . res://tools/tests/sheet_touch_test.tscn
 
       - name: Layout survives rotation and fold/unfold resizes (OIN-37)
-        run: tools/ci/expect.sh '^resize layout test: [0-9]+ checks passed$' godot --headless --path . res://tools/tests/resize_layout_test.tscn
+        run: |
+          tools/ci/expect.sh '^resize layout test: [0-9]+ checks passed$' godot --headless --path . res://tools/tests/resize_layout_test.tscn
 
       - name: Sharp scaling renders correctly (windowed, Xvfb + Mesa software GL, OIN-103)
         timeout-minutes: 5
@@ -58,7 +64,9 @@ jobs:
 
       - name: Sound (one per tap, priorities, music, volume, files exist, OIN-115)
         timeout-minutes: 5
-        run: tools/ci/expect.sh '^sound: .* 0 failed$' godot --headless --path . res://tools/tests/sound_test.tscn
+        run: |
+          tools/ci/expect.sh '^sound: .* 0 failed$' godot --headless --path . res://tools/tests/sound_test.tscn
 
       - name: Bot year, 10 seeds, with save round-trips
-        run: tools/ci/expect.sh '^failures: 0$' godot --headless --script res://tools/run_bot.gd -- --seeds 10 --days 120 --roundtrip
+        run: |
+          tools/ci/expect.sh '^failures: 0$' godot --headless --script res://tools/run_bot.gd -- --seeds 10 --days 120 --roundtrip
