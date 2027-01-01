@@ -7,6 +7,9 @@ signal quit_to_title
 
 const TRAY_BTN := Vector2(84, 48)
 const LONG_PRESS := 0.4
+## Warning banners move to the bottom of the office band when it has this much spare
+## height, so they don't cover the wall and its build light (OIN-108).
+const BANNERS_BOTTOM_EXTRA := 32
 
 var sim: Sim
 var calendar_label: Label
@@ -20,6 +23,7 @@ var column: VBoxContainer  # the centred 266 px play column
 var office_clip: Control
 var office: OfficeView
 var banners: VBoxContainer
+var banners_at_bottom := false
 var task_card: Button
 var task_title: Label
 var task_bar: ProgressBar
@@ -142,9 +146,9 @@ func _build() -> void:
 	office = OfficeView.new()
 	office_clip.add_child(office)
 	banners = UIKit.vbox(1)
-	banners.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	banners.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	office_clip.add_child(banners)
+	_place_banners(false)
 	office_clip.resized.connect(_layout_office)
 
 	# 4. Active task card (40).
@@ -269,12 +273,31 @@ func _center_toast() -> void:
 	toast_panel.position.x = floorf((get_viewport_rect().size.x - toast_panel.size.x) / 2.0)
 
 
+## The scene sits at the top of its band, centred across; OfficeView fills the rest of the
+## band with floor (and a lounge when it fits). Runs on every refresh, so it only changes
+## things when the band's size did (OIN-108).
 func _layout_office() -> void:
 	if office == null or office_clip == null:
 		return
 	var sz := office_clip.size
-	office.position = Vector2(floorf((sz.x - OfficeView.W) / 2.0), floorf(maxf(0, sz.y - OfficeView.H) / 2.0))
-	banners.set_deferred("size", Vector2(sz.x, banners.size.y))
+	office.position = Vector2(floorf((sz.x - OfficeView.W) / 2.0), 0)
+	office.set_area(sz.y)
+	var bottom := sz.y - OfficeView.H >= BANNERS_BOTTOM_EXTRA
+	if bottom != banners_at_bottom:
+		_place_banners(bottom)
+
+
+## Pins the banner stack to the top or the bottom edge of the office band. At the bottom it
+## grows upwards, so it stays flush with the task card whatever the number of banners.
+func _place_banners(bottom: bool) -> void:
+	banners_at_bottom = bottom
+	# Zero-height rect on the edge; the stack's minimum size sets its height either way.
+	banners.set_anchors_preset(Control.PRESET_BOTTOM_WIDE if bottom else Control.PRESET_TOP_WIDE)
+	banners.grow_vertical = Control.GROW_DIRECTION_BEGIN if bottom else Control.GROW_DIRECTION_END
+	banners.offset_left = 0
+	banners.offset_right = 0
+	banners.offset_top = 0
+	banners.offset_bottom = 0
 
 
 # =====================================================================================

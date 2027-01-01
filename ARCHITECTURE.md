@@ -89,6 +89,7 @@ Rules:
 - **Connect in code with callables.** No editor connections (there are no gameplay `.tscn` files to hold them anyway).
 - A finer-grained signal (for example `level_promoted`, so a celebration plays) is fine when a redraw can't express it. Emit it from `Sim`, re-emit it from `Game`, and add it to this table. Don't add a global signal bus for the prototype.
 - `Hub.refresh()` rebuilds the banners and the tray on every `sim_changed`. That's acceptable at turn-based rates. Don't connect anything to `sim_changed` that does expensive work, such as loading textures or rebuilding the office.
+- `refresh()` also calls `Hub._layout_office()`, which passes the office band's height to `OfficeView.set_area()`. That call returns at once unless the floor row count, the lounge or the home shift changed (a resize). Only then does it refill the floor tiles and move the lounge props, which are built once in `_ready()` and shown or hidden (OIN-108).
 
 ## 6. Content data format
 
