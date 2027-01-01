@@ -346,7 +346,7 @@ func update_state(sim: Sim) -> void:
 	var at_home: bool = sim.st.stage in ["weekend_action", "weekend_end"] or not sim.employed() or sim.st.day_state.get("skipped", false)
 	office.visible = not at_home
 	home.visible = at_home
-	var evening: bool = sim.st.stage in ["evening", "day_end", "weekend_start"] or int(sim.st.block) >= 3
+	var evening: bool = sim.st.stage in ["evening", "day_end", "day_rollover", "weekend_start"] or int(sim.st.block) >= 3
 	modulate = EVENING_TINT if evening else Color.WHITE
 	for w: Sprite2D in windows:
 		w.texture = _tex("prop_window_night" if evening else "prop_window_day")
