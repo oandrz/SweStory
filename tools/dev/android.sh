@@ -27,6 +27,7 @@ usage: tools/dev/android.sh <command>
   doctor             show which SDK, image, JDK and Godot files were found
   boot               create a throwaway phone and start it with no window
   build              export the debug APK from this checkout
+  template           make the patched export templates only (build does this for you)
   install [apk]      install the APK (default: build/android/SWEStory-debug.apk)
   launch             start the game and wait until it is in front
   shot <file.png>    screenshot; fails if the game isn't in front
@@ -215,6 +216,21 @@ EOF
 	echo "ready: emulator-$p, Android $(run_adb shell getprop ro.build.version.release | tr -d '\r') (API $(run_adb shell getprop ro.build.version.sdk | tr -d '\r')), $((SECONDS - start))s"
 }
 
+# Godot's template lets Android kill the game when the font size or wallpaper changes, so
+# export_presets.cfg points at patched copies (OIN-123). Made afresh each time, so they
+# can't be left over from an older Godot.
+cmd_template() {
+	local kind dir="$REPO/build/android" templates v
+	templates=$(find_templates)
+	v=$(godot --version)
+	mkdir -p "$dir"
+	for kind in ${1:-debug release}; do
+		rm -f "$dir/template_$kind.apk"
+		python3 "$REPO/tools/dev/android_manifest.py" patch "$templates/${v%.*.*}/android_$kind.apk" "$dir/template_$kind.apk"
+		echo "made build/android/template_$kind.apk"
+	done
+}
+
 cmd_build() {
 	SDK=$(find_sdk)
 	local jdk templates ghome="$STATE/home/Library/Application Support/Godot" log="$STATE/build.log" step
@@ -228,6 +244,7 @@ cmd_build() {
 		-storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 \
 		-validity 10000 -dname "CN=Android Debug,O=Android,C=US" 2>/dev/null
 	rm -f "$APK"
+	cmd_template debug
 	for step in "--import" "--export-debug Android $APK"; do
 		# shellcheck disable=SC2086
 		HOME="$STATE/home" ANDROID_HOME="$SDK" JAVA_HOME="$jdk" \
@@ -237,6 +254,7 @@ cmd_build() {
 			godot --headless --path "$REPO" $step > "$log" 2>&1 || { tail -30 "$log" >&2; die "godot $step failed (log above)"; }
 	done
 	[ -s "$APK" ] || { tail -30 "$log" >&2; die "Godot reported success but wrote no APK (log above)"; }
+	python3 "$REPO/tools/dev/android_manifest.py" check "$APK"
 	echo "built ${APK#"$REPO"/} from $(git -C "$REPO" rev-parse --short HEAD)$([ -z "$(git -C "$REPO" status --porcelain)" ] || echo ' + uncommitted changes')"
 }
 
@@ -298,7 +316,7 @@ cmd_stop() {
 }
 
 case "${1:-}" in
-	doctor|boot|build|install|launch|shot|record|stop) c=$1; shift; "cmd_$c" "$@" ;;
+	doctor|boot|build|template|install|launch|shot|record|stop) c=$1; shift; "cmd_$c" "$@" ;;
 	adb) c=$1; shift; need_running; run_adb "$@" ;;
 	*) usage; [ -z "${1:-}" ] || exit 2 ;;
 esac

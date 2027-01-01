@@ -32,6 +32,14 @@ tools/dev/android.sh adb logcat -d | grep -i godot               # script errors
 ```
 Take a screenshot, read the button's position from it, then tap. Scale the position back up if your viewer shrank the image: if it is shown at 900x2000, multiply both numbers by 1.2. On a fresh install, *New Game* is at about `540 1235` and then *Start my career* at about `540 1700`.
 
+## Setting changes that used to close the game
+Android restarts an app when a setting changes that its manifest doesn't list, and Godot can't survive that (OIN-123). `build` patches the manifest and checks the result. To test it, change a setting while the game is open. The process ID must stay the same:
+```sh
+tools/dev/android.sh adb shell pidof com.swestory.prototype
+tools/dev/android.sh adb shell settings put system font_scale 1.3             # back: 1.0
+tools/dev/android.sh adb shell settings put secure font_weight_adjustment 300  # bold text; back: 0
+```
+
 ## Why the script exists
 Agent runners give each session a new, empty `HOME`. The Android SDK is still installed, but `adb`, the emulator's devices, and Godot's export templates and Android settings are all looked up through `HOME`, so they seem to be missing. The script finds the real home folder and passes the paths on.
 
