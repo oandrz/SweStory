@@ -73,7 +73,32 @@ static func button(text: String, min_size := Vector2(0, TOUCH), variation := "")
 	b.custom_minimum_size = min_size
 	b.theme_type_variation = variation
 	b.focus_mode = Control.FOCUS_NONE
+	tap_sound(b)
 	return b
+
+
+## Makes a button play the tap sound. button() does this; call it for other kinds of button.
+static func tap_sound(b: BaseButton) -> void:
+	b.pressed.connect(sound.bind("tap"))
+
+
+## Asks the Sound autoload for a sound from data/audio.json. Looked up by path, like Screen:
+## a tool started with --script is compiled before the autoload names exist.
+static func sound(id: String) -> void:
+	var player := _sound_player()
+	if player != null:
+		player.request(id)
+
+
+## The same for an action's own sound, which replaces the tap of the button that started it.
+static func action_sound(action: String) -> void:
+	var player := _sound_player()
+	if player != null:
+		player.request_action(action)
+
+
+static func _sound_player() -> SoundPlayer:
+	return (Engine.get_main_loop() as SceneTree).root.get_node_or_null("Sound") as SoundPlayer
 
 
 ## Lets drags that start on buttons under `root` reach their ScrollContainer (OIN-39,

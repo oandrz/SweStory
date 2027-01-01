@@ -22,6 +22,7 @@ config/icon="res://icon.png"
 Data="*res://scripts/core/data.gd"
 Game="*res://scripts/core/game.gd"
 Screen="*res://scripts/ui/screen_fit.gd"
+Sound="*res://scripts/ui/sound.gd"
 
 [display]
 

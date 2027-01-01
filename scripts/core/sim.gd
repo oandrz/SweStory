@@ -3,7 +3,7 @@
 ## Pure game logic: no nodes, no file IO. The UI (and the headless bot) drive it through:
 ##   current_modal() / resolve_modal(answer)   - screens and event cards, one at a time
 ##   available_actions() / act(id, params)     - the block/evening/weekend action tray
-## and listen to `changed`, `toast` and `autosave_requested`.
+## and listen to `changed`, `toast`, `task_completed` and `autosave_requested`.
 ##
 ## The whole game state is the `st` Dictionary, saved verbatim as JSON (GDD 5.7).
 ##
@@ -17,6 +17,7 @@ extends RefCounted
 signal changed
 signal toast(text: String)
 signal autosave_requested
+signal task_completed
 
 const SAVE_VERSION := 2  # ARCHITECTURE.md §7: any change to the shape of st bumps this and adds a _migrate step
 const SKILLS := ["cod", "dbg", "arc", "com", "ldr"]
