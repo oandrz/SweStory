@@ -164,7 +164,7 @@ The macOS build is ad-hoc signed and not notarized. On first launch, right-click
    godot --headless --export-debug "Android" build/android/SWEStory-debug.apk
    adb install -r build/android/SWEStory-debug.apk
    ```
-   Release assets are named with the version, e.g. `SWEStory-0.1.6-debug.apk`. If `godot --headless` reports *A valid Java SDK path is required*, the Java SDK path in Editor Settings is empty. Set it to a JDK 17 home:
+   Release assets are named with the version, e.g. `SWEStory-0.1.7-debug.apk`. If `godot --headless` reports *A valid Java SDK path is required*, the Java SDK path in Editor Settings is empty. Set it to a JDK 17 home:
    ```sh
    /usr/libexec/java_home -v 17
    ```
