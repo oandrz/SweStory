@@ -282,7 +282,7 @@ func calendar_label() -> String:
 	if st.stage in ["weekend_action", "weekend_end"]:
 		wd = D.strings.weekdays[5 + mini(int(st.weekend.block), 1)]
 		return "Y%d Q%d W%d %s" % [year(), quarter_in_year(), week_in_quarter(), wd]
-	var blk: String = D.strings.blocks[3 if st.stage in ["day_end", "weekend_start"] else mini(int(st.block), 3)]
+	var blk: String = D.strings.blocks[3 if st.stage in ["day_end", "day_rollover", "weekend_start"] else mini(int(st.block), 3)]
 	return "Y%d Q%d W%d %s - %s" % [year(), quarter_in_year(), week_in_quarter(), wd, blk]
 
 
@@ -473,6 +473,7 @@ func advance() -> void:
 				else:
 					break
 			"day_end": _day_end()
+			"day_rollover": _day_rollover()
 			"weekend_start": week_cycle._weekend_start()
 			"weekend_action":
 				if int(st.weekend.block) >= int(st.weekend.blocks):
@@ -663,13 +664,19 @@ func _day_end() -> void:
 		st.job_market.offer = null
 		_toast("The job offer expired.")
 	ds.overtime_streak = int(ds.overtime_streak) + (1 if ds.overtime_tonight else 0)
+	# OIN-33 N1: the day number moves on in its own stage, after the End of Day sheet is
+	# resolved, so the HUD still shows today while the ribbon or sheet is up.
+	# The stage moves on BEFORE the autosave: a save that still said "day_end" would replay
+	# this whole function on reload (second on-call roll, rep drift, Sprint Review, quarter
+	# end and a second End of Day) on top of the modals already queued (OIN-135).
+	st.stage = "weekend_start" if weekday() == 4 else "day_rollover"
 	# 9. Autosave.
 	_autosave()
-	if weekday() == 4:
-		st.stage = "weekend_start"
-	else:
-		st.day = int(st.day) + 1
-		st.stage = "day_start"
+
+
+func _day_rollover() -> void:
+	st.day = int(st.day) + 1
+	st.stage = "day_start"
 
 
 ## OIN-27 5b: days that still get the full End of Day sheet instead of the ribbon.

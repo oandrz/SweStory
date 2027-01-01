@@ -18,10 +18,15 @@ var sim: Sim
 var settings_path := SETTINGS_PATH  # tests point this at a scratch file
 var saving_enabled := true  # off for dev autoplay so it never touches the player's save
 var settings := {"auto_dismiss_standup": false, "reduce_motion": false, "music": 0.8, "sfx": 0.8, "text_speed": 1}
+## OIN-33 N4: settings.json stores only the keys that differ from these defaults, so a new
+## default in a later version reaches players who never changed that setting.
+const SETTINGS_VERSION := 2
+var settings_defaults := {}
 
 
 func _ready() -> void:
 	settings.auto_dismiss_standup = bool(Data.b("pacing.standup_auto_dismiss_default", false))  # OIN-27 5a
+	settings_defaults = settings.duplicate()
 	_load_settings()
 
 
@@ -109,9 +114,13 @@ func _install(s: Sim) -> void:
 
 
 func save_settings() -> void:
+	var out := {"version": SETTINGS_VERSION}
+	for k in settings:
+		if not settings_defaults.has(k) or settings[k] != settings_defaults[k]:
+			out[k] = settings[k]
 	var f := FileAccess.open(settings_path, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify(settings))
+		f.store_string(JSON.stringify(out))
 
 
 func _load_settings() -> void:
@@ -121,6 +130,11 @@ func _load_settings() -> void:
 	var d = JSON.parse_string(f.get_as_text())
 	if d is Dictionary:
 		var defaults := settings.duplicate()
+		if int(d.get("version", 1)) < 2 and d.get("auto_dismiss_standup") == false:
+			# v0.1.1 wrote the whole dict on any toggle, so false there was the old default,
+			# not a choice. Drop it once so the new default applies.
+			d.erase("auto_dismiss_standup")
+		d.erase("version")
 		for k in d:
 			settings[k] = d[k]
 		for k in ["music", "sfx"]:  # volumes: 0 is silent, 1 is full

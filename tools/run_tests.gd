@@ -30,6 +30,8 @@ func _init() -> void:
 	test_oin27_job_board()
 	test_oin27_counter_offer_window()
 	test_oin27_pacing()
+	test_oin33_eod_calendar()
+	test_oin135_autosave_reload_once()
 	test_oin27_settled_weekend()
 	test_save_migration_v1()
 	test_save_migration_v1_pre_oin27()
@@ -568,6 +570,59 @@ func test_oin27_pacing() -> void:
 	check(int(seen.get("week_summary", 0)) == 0 and int(seen.get("weekend_intro", 0)) == 0, "old weekend screens still shown")
 	check(not bool(notable_by_wd.get(1, true)) or not bool(notable_by_wd.get(2, true)), "every midweek End of Day is notable")
 	check(bool(data.b("pacing.standup_auto_dismiss_default")), "standup auto-dismiss default not on")
+
+
+# OIN-33 N1: while the End of Day ribbon or sheet is up, the HUD still shows the day just played.
+func test_oin33_eod_calendar() -> void:
+	var p := fresh(133)
+	var sim: Sim = p[0]
+	var bot: BalancedBot = p[1]
+	var seen := 0
+	var guard := 0
+	while int(sim.st.day) < 40 and guard < 5000:
+		var m := sim.current_modal()
+		if m.get("type") == "end_of_day":
+			seen += 1
+			check(int(sim.st.day) == int(m.day), "N1: day %d shown during End of Day for day %d" % [int(sim.st.day), int(m.day)])
+			check(sim.calendar_label() == String(m.label), "N1: HUD '%s' != End of Day '%s'" % [sim.calendar_label(), m.label])
+			check(sim.calendar_label().ends_with(" - " + String(data.strings.blocks[3])), "N1: HUD not on Evening: " + sim.calendar_label())
+		if not bot.step():
+			break
+		guard += 1
+	check(seen >= 20, "N1: too few End of Day sheets seen (%d)" % seen)
+
+
+# OIN-135: reloading any autosave (a hard kill right after it) plays the rest of that day
+# exactly once: one End of Day for the saved day, not a replayed _day_end.
+func test_oin135_autosave_reload_once() -> void:
+	var p := fresh(135)
+	var sim: Sim = p[0]
+	var bot: BalancedBot = p[1]
+	var saves: Array = []
+	sim.autosave_requested.connect(func(): saves.append(Sim.save_json(sim.to_save())))
+	bot.play_until_day(65)  # covers weekends, Sprint Reviews and two quarter ends
+	check(saves.size() >= 40, "OIN-135: too few autosaves (%d)" % saves.size())
+	for s in saves:
+		var d = JSON.parse_string(s)
+		var day := int(d.day)
+		check(String(d.stage) != "day_end", "OIN-135: day %d autosaved in stage day_end" % day)
+		var sim2 := Sim.new(data)
+		if not sim2.load_save(d):
+			check(false, "OIN-135: day %d autosave did not load" % day)
+			continue
+		var bot2 := BalancedBot.new(sim2, "balanced", 135)
+		var eods := 0
+		var last = null
+		var guard := 0
+		while not (int(sim2.st.day) > day and sim2.st.stage == "day_start") and guard < 5000:
+			var m := sim2.current_modal()
+			if m.get("type") == "end_of_day" and int(m.day) == day and not is_same(m, last):
+				eods += 1
+				last = m
+			if not bot2.step():
+				break
+			guard += 1
+		check(eods == 1, "OIN-135: day %d reload showed %d End of Day sheets" % [day, eods])
 
 
 # OIN-27 5c: a pre-change save made mid-weekend (no weekend.settled) settles exactly once at weekend end.
