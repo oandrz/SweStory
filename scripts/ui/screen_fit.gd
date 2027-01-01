@@ -11,8 +11,11 @@
 ##   detached from the screen and copied to it by a separate window-sized viewport that
 ##   draws one full-screen quad with a sharp-bilinear shader: every art pixel is an
 ##   equal-sized solid block, and only the one device pixel on a block edge that straddles
-##   two art pixels is blended. This costs extra full-screen fills (the presenter's render
-##   target plus its blit to the screen) compared with Godot's single blit.
+##   two art pixels is blended. This costs more than Godot's single blit: the presenter's
+##   render target is cleared and drawn, then copied to the screen. OIN-103 trimmed it to
+##   that: blending is off, and there is no full-window rectangle under the picture. Drawing
+##   straight to the screen (`viewport_set_render_direct_to_screen`) would skip the copy, but
+##   on Android's GLES3 it turns the picture upside down, so it is not used.
 ## In both cases the viewport size is chosen so the picture covers the window to within one
 ## art pixel on each axis, and Godot's own stretch transform still maps input, so touches
 ## land on what is drawn.
@@ -34,6 +37,8 @@ const PHONE_ASPECT := 1.7  # height / width at or above this counts as a portrai
 
 const SHARP_SHADER := """
 shader_type canvas_item;
+// Every pixel is written opaque, so skip blending and lighting (OIN-103).
+render_mode unshaded, blend_disabled;
 // Sharp bilinear: each art pixel is an equal solid block of device pixels. Only the device
 // pixel that straddles two art pixels is blended, so fractional scales keep even pixels.
 uniform vec2 scale = vec2(1.0); // device pixels per art pixel
@@ -67,6 +72,9 @@ var fit := {}
 ## Tests only: a made-up safe rectangle in window pixels, used by UIKit.safe_margins()
 ## instead of the display's (which is empty on desktop). Ignored while it has no area.
 var safe_area_override := Rect2()
+## Tests only: the presenter's shader source, read when the presenter is created. Lets the
+## sharp-present test prove that it catches a broken shader.
+var shader_code := SHARP_SHADER
 var _win := Vector2i.ZERO
 var _xf := Transform2D()
 # Sharp presenter (fractional fits only): a bare RenderingServer viewport with no parent,
@@ -151,9 +159,21 @@ func _sync_presenter() -> void:
 		var k := xf.get_scale()
 		var rs := RenderingServer
 		rs.viewport_set_size(_present_vp, _win.x, _win.y)
+		var vp := root.get_visible_rect().size
+		var pic := Rect2(xf.origin, vp * k)
+		var win := Vector2(_win)
+		var tex := root.get_texture().get_rid()
 		rs.canvas_item_clear(_present_item)
-		rs.canvas_item_add_rect(_present_item, Rect2(Vector2.ZERO, Vector2(_win)), UIKit.INK)
-		rs.canvas_item_add_texture_rect(_present_item, Rect2(xf.origin, root.get_visible_rect().size * k), root.get_texture().get_rid())
+		# Godot rounds the picture's rectangle (1008x2244 puts it at y = 1..2244), so up to an
+		# art pixel per edge is left over. Those strips show the picture stretched to the whole
+		# window, through the same shader: the pixels a full-window quad under the picture
+		# used to give them, without filling the whole window twice (OIN-103). The strips
+		# share the picture's edges, so every pixel is drawn once.
+		for strip: Rect2 in [Rect2(0, 0, win.x, pic.position.y), Rect2(0, pic.end.y, win.x, win.y - pic.end.y),
+				Rect2(0, pic.position.y, pic.position.x, pic.size.y), Rect2(pic.end.x, pic.position.y, win.x - pic.end.x, pic.size.y)]:
+			if strip.has_area():
+				rs.canvas_item_add_texture_rect_region(_present_item, strip, tex, Rect2(strip.position * vp / win, strip.size * vp / win))
+		rs.canvas_item_add_texture_rect(_present_item, pic, tex)
 		_material.set_shader_parameter("scale", k)
 		_material.set_shader_parameter("game", root.get_texture())
 		rs.viewport_attach_to_screen(_present_vp, Rect2(Vector2.ZERO, Vector2(_win)), DisplayServer.MAIN_WINDOW_ID)
@@ -163,12 +183,24 @@ func _sync_presenter() -> void:
 	RenderingServer.viewport_attach_to_screen(root.get_viewport_rid(), Rect2(), DisplayServer.INVALID_WINDOW_ID)
 
 
+## Tests and dev tools: the presenter's next frame as an Image (its render target, which
+## Godot copies 1:1 to the screen), or null on a whole-number fit.
+func capture() -> Image:
+	if not _present_vp.is_valid():
+		return null
+	var vp := _present_vp
+	await RenderingServer.frame_post_draw
+	if vp != _present_vp:  # freed or replaced by a re-fit meanwhile
+		return null
+	return RenderingServer.texture_2d_get(RenderingServer.viewport_get_texture(vp))
+
+
 func _make_presenter() -> void:
 	var rs := RenderingServer
 	var root := get_tree().root
 	_material = ShaderMaterial.new()
 	_material.shader = Shader.new()
-	_material.shader.code = SHARP_SHADER
+	_material.shader.code = shader_code
 	_present_vp = rs.viewport_create()
 	_present_canvas = rs.canvas_create()
 	_present_item = rs.canvas_item_create()

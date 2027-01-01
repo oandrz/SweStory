@@ -120,11 +120,17 @@ need_in_front() {
 }
 
 # True once the game itself is drawing. While it starts, the window is black and then shows
-# Godot's boot splash on #242424, so look at the top-left pixel (after a 16-byte header).
+# Godot's boot splash on #242424 with a logo in the middle. Look at one pixel a tenth of the
+# way in from the top-left corner: clear of the logo, and of the 1-2 px black edge a
+# whole-number scale can leave (1344x2992 draws 1340x2990, OIN-103). Raw screencap is a
+# 16-byte header (width, height, format, colour space) and then RGBA rows.
 drawing() {
+	local w h
 	in_front || return 1
 	run_adb exec-out screencap > "$STATE/frame.raw"
-	case "$(od -An -tx1 -j16 -N3 "$STATE/frame.raw" | tr -d ' \n')" in
+	read -r w h < <(od -An -tu4 -N8 "$STATE/frame.raw")
+	[ -n "${h:-}" ] && [ "$w" -gt 0 ] || return 1
+	case "$(od -An -tx1 -j$((16 + 4 * (h / 10 * w + w / 10))) -N3 "$STATE/frame.raw" | tr -d ' \n')" in
 		000000|242424|'') return 1 ;;
 	esac
 }

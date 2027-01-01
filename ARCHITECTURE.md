@@ -37,7 +37,7 @@ res://
     strings/en.json    Player-facing UI strings
   tools/               Headless entry points: run_tests.gd, validate_events.gd, run_bot.gd, art build scripts
     tests/             Scene-based tests that need the real autoloads (save safety, touch, resize)
-    dev/               Dev-only helpers (screenshot.gd, pixel_diff.gd, make_icon.gd)
+    dev/               Dev-only helpers (screenshot.gd, pixel_diff.gd, sharp_capture.gd, make_icon.gd)
   docs/                Reference images and screenshots (.gdignore). Not exported.
 ```
 
@@ -188,6 +188,7 @@ godot --headless --script res://tools/tests/event_validator_test.gd      # each 
 godot --headless --script res://tools/run_tests.gd                       # unit and integration checks, save round-trip
 godot --headless --path . res://tools/tests/save_safety_test.tscn        # atomic save, .bak fallback
 godot --headless --path . res://tools/tests/<touch|resize>_test.tscn     # layout and touch on real UI
+godot --path . res://tools/tests/sharp_present_test.tscn                 # sharp fractional scaling, read back from the GPU; needs a window (CI: Xvfb)
 godot --headless --path . res://tools/tests/sound_test.tscn              # one sound per tap, priorities, music, volume, every sound file exists
 godot --headless --script res://tools/run_bot.gd -- --seeds 10 --days 120 --roundtrip
 ```

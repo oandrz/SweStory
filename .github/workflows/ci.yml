@@ -46,6 +46,13 @@ jobs:
       - name: Layout survives rotation and fold/unfold resizes (OIN-37)
         run: godot --headless --path . res://tools/tests/resize_layout_test.tscn
 
+      - name: Sharp scaling renders correctly (windowed, Xvfb + Mesa software GL, OIN-103)
+        timeout-minutes: 5
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libgl1-mesa-dri > /dev/null
+          xvfb-run -a -s "-screen 0 1200x2560x24" godot --path . res://tools/tests/sharp_present_test.tscn
+
       - name: Sound (one per tap, priorities, music, volume, files exist, OIN-115)
         timeout-minutes: 5
         run: godot --headless --path . res://tools/tests/sound_test.tscn
