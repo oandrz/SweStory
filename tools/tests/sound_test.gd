@@ -2,7 +2,7 @@
 ##   godot --headless --path . res://tools/tests/sound_test.tscn
 ## Taps real buttons through the root's input path and checks which effects start, using
 ## Sound.played, so it needs no audio device. Covers one sound per tap, priorities, the work
-## limit under Auto, music that never restarts, app pause, the volume steppers, and that every
+## limit under Auto, music that never restarts and dips for bad news, app pause, the volume steppers, and that every
 ## file in data/audio.json exists. Whether the sound is audible is checked by recording the game
 ## (README, Tests and tools). Never writes the player's save or settings.
 extends Node
@@ -51,7 +51,9 @@ func _ready() -> void:
 	await _check_cards()
 	await _check_taps_only()
 	await _check_task_done_and_payday()
+	await _check_bad_news()
 	await _check_priority()
+	await _check_two_effects()
 	await _check_work_limit()
 	await _check_auto()
 	await _check_volume()
@@ -108,16 +110,31 @@ func _check_missing_file() -> void:
 # =====================================================================================
 func _check_music_and_title() -> void:
 	var music: AudioStreamPlayer = Sound._music
-	check(not music.playing, "music plays on the title screen while music.on_title is off")
-	var on_title := SoundPlayer.new()
-	add_child(on_title)
-	on_title.start_music(true)
-	check(not on_title._music.playing, "start_music(true) ignores music.on_title: false")
-	Data.audio.music.on_title = true
-	on_title.start_music(true)
-	check(on_title._music.playing or on_title._music.stream == null, "music.on_title: true does not start the music")
+	if music.stream == null:
+		return
+	check(music.playing, "music does not play on the title screen")
+	check(music.volume_linear < 0.5, "music did not fade in")
+	var off_title := SoundPlayer.new()
+	add_child(off_title)
 	Data.audio.music.on_title = false
-	on_title.free()
+	off_title.start_music(true)
+	check(not off_title._music.playing, "music plays on the title screen while music.on_title is off")
+	off_title.start_music()
+	check(off_title._music.playing, "music did not start in the office with music.on_title off")
+	Data.audio.music.on_title = true
+	off_title.free()
+	await get_tree().create_timer(float(Data.audio.music.fade_in_seconds) + 0.3).timeout
+	check(is_equal_approx(music.volume_linear, 1.0), "music fade did not finish, volume %.2f" % music.volume_linear)
+
+	# From here on every sample must have moved by the time that passed, wrapped at the loop.
+	var start := music.get_playback_position()
+	var t0 := Time.get_ticks_msec()
+	var still_going := func(what: String):
+		var want := fposmod(start + (Time.get_ticks_msec() - t0) / 1000.0, music.stream.get_length())
+		var off := absf(music.get_playback_position() - want)
+		off = minf(off, music.stream.get_length() - off)
+		check(music.playing and off < 0.4 and is_equal_approx(music.volume_linear, 1.0),
+			"music restarted, jumped or faded: %.2fs off, volume %.2f after %s" % [off, music.volume_linear, what])
 
 	var ng := _button("New Game")
 	await _tap(ng)
@@ -130,21 +147,7 @@ func _check_music_and_title() -> void:
 	await _tap(_button("Start my career"))
 	_expect(["card"], "Start my career opens Sprint Planning")
 	sim = Game.sim
-	if music.stream == null:
-		return
-	check(music.playing, "music did not start when the office opened")
-	check(music.volume_linear < 0.5, "music did not fade in")
-	await get_tree().create_timer(float(Data.audio.music.fade_in_seconds) + 0.3).timeout
-	check(is_equal_approx(music.volume_linear, 1.0), "music fade did not finish, volume %.2f" % music.volume_linear)
-
-	# From here on every sample must have moved by the time that passed, wrapped at the loop.
-	var start := music.get_playback_position()
-	var t0 := Time.get_ticks_msec()
-	var still_going := func(what: String):
-		var want := fposmod(start + (Time.get_ticks_msec() - t0) / 1000.0, music.stream.get_length())
-		var off := absf(music.get_playback_position() - want)
-		off = minf(off, music.stream.get_length() - off)
-		check(music.playing and off < 0.4, "music restarted or jumped: %.2fs off after %s" % [off, what])
+	still_going.call("going from the title to the office")
 	_day()
 	await _frames(2)
 	await _tap(main.hub.menu_btn)
@@ -344,6 +347,14 @@ func _check_task_done_and_payday() -> void:
 	await _tap_action("code", "code")
 	check(sim.st.sprint.tasks[0].done, "the task was not finished")
 	_expect(["task_done"], "a tap that finishes a task")
+	# An action can finish two tasks: the overflow goes into the next one.
+	_day()
+	sim.st.sprint.tasks.append(sim.sprint_model.make_task("feature", 500))
+	for i in [0, 4]:
+		sim.st.sprint.tasks[i].progress = 499.99
+	await _tap_action("code", "code")
+	check(sim.st.sprint.tasks[0].done and sim.st.sprint.tasks[4].done, "the action did not finish two tasks")
+	_expect(["task_done"], "a tap that finishes two tasks")
 	var review := {"type": "sprint_review", "delivered": 5.0, "committed": 5.0, "ratio": 1.0, "rep": 2.0, "pay": 0.0, "note": ""}
 	await _show_modal(review)
 	_expect(["card"], "a Sprint Review without pay")
@@ -369,6 +380,84 @@ func _check_task_done_and_payday() -> void:
 	check(reviews == 1, "the bot did not reach a Sprint Review")
 	check(done > 0, "no task finished in a whole sprint")
 	_expect(["payday"], "the first real Sprint Review")
+
+
+# =====================================================================================
+# Bad news, through the real career code, so a renamed card fails here
+# =====================================================================================
+func _check_bad_news() -> void:
+	var career := func() -> CareerModel: return sim.career_model
+	var cases := {
+		"Performance Plan": func():
+			sim.st.job.rep = 1.0
+			sim.st.job.sprints_this_quarter_here = 3
+			sim.st.quarter_counters.committed_points = 50.0
+			career.call()._quarter_end(),
+		"Burnout": func(): career.call()._start_burnout(),
+		"Extended Leave": func():
+			sim.st.quarter_counters.burnouts = 1
+			career.call()._start_burnout(),
+		"Let Go": func(): career.call()._let_go(),
+		"Laid Off": func(): career.call().layoff(),
+		"fresh_start": func(): career.call()._fresh_start(),
+	}
+	check(cases.keys() == Data.audio.music.dip.cards, "the dip cards in data/audio.json are not the ones tested")
+	for card in cases:
+		await _new_day()
+		cases[card].call()
+		sim.changed.emit()
+		var dipped: Array = []
+		for i in 4:  # the card, and the few that can come before it
+			await _step()
+			if sim.current_modal().is_empty():
+				break
+			_expect(["card"], "%s: card %d" % [card, i + 1])
+			if Sound._dipped:
+				dipped.append(SoundPlayer._card_name(sim.current_modal()))
+				break
+			sim.resolve_modal({})
+		check(dipped == [card], "%s: the music dipped for %s" % [card, dipped])
+	# The last card is still open. Down 10 dB, then back up once it closes.
+	var music: AudioStreamPlayer = Sound._music
+	var dip: Dictionary = Data.audio.music.dip
+	var before := music.get_playback_position()
+	await get_tree().create_timer(float(dip.down_seconds) + 0.2).timeout
+	check(absf(linear_to_db(music.volume_linear) - float(dip.db)) < 0.1, "dipped music is at %.1f dB" % linear_to_db(music.volume_linear))
+	await _new_day()
+	check(music.volume_linear < 0.6, "the music came back at once, not gently")
+	await get_tree().create_timer(float(dip.up_seconds) + 0.2).timeout
+	check(is_equal_approx(music.volume_linear, 1.0), "the music did not come back, volume %.2f" % music.volume_linear)
+	check(fposmod(music.get_playback_position() - before, music.stream.get_length()) > 1.5, "the music restarted for a bad-news card")
+
+	# A failed PIP sprint: the review pays, but Let Go is next, so no payday. A passed one pays.
+	for passed_pip in [false, true]:
+		await _new_day()
+		sim.st.sprint.pip_sprint = true
+		sim.st.sprint.pip_escapes_start = 0
+		sim.st.sprint.capacity = 5.0
+		sim.st.sprint.committed = 5.0
+		sim.st.sprint.delivered = 5.0 if passed_pip else 0.0
+		sim.st.sprint.feature_delivered = sim.st.sprint.delivered
+		sim.sprint_model._sprint_review()
+		check(float(sim.current_modal().pay) > 0, "the PIP Sprint Review has no pay")
+		sim.changed.emit()
+		await _step()
+		_expect(["payday" if passed_pip else "card"], "the Sprint Review of a %s PIP" % ("passed" if passed_pip else "failed"))
+		check(not Sound._dipped, "the music dipped for a Sprint Review")
+		sim.resolve_modal({})
+		await _step()
+		check(sim.current_modal().get("title", "") == ("PIP passed" if passed_pip else "Let Go"), "no PIP result card")
+		_expect(["card"], "the PIP result")
+		check(Sound._dipped == not passed_pip, "wrong music level for the PIP result")
+	await _new_day()
+
+
+func _new_day() -> void:
+	Game.new_game("Test", {"skin": 0, "hair": 0, "shirt": 0}, 7)
+	sim = Game.sim
+	_day()
+	await _step()
+	heard.clear()
 
 
 # =====================================================================================
@@ -400,17 +489,44 @@ func _check_priority() -> void:
 				await _frames(1)
 				_expect([low, high] if pair[0] == low else [high], "%s then %s within 150 ms" % pair)
 				if pair[0] == low:
-					check(not first.playing, "%s did not cut %s off" % [high, low])
+					check(first == Sound._last_player, "%s did not cut %s off" % [high, low])
 				# 150 ms apart: both play.
 				await _step()
 				Sound.request(pair[0])
 				await _frames(1)
 				first = Sound._last_player
 				now += 150
+				var ringing := first.playing
 				Sound.request(pair[1])
 				await _frames(1)
 				_expect(pair, "%s then %s after 150 ms" % pair)
-				check(first != Sound._last_player, "%s cut %s off after 150 ms" % [pair[1], pair[0]])
+				check(first != Sound._last_player or not ringing, "%s cut %s off after 150 ms" % [pair[1], pair[0]])
+
+
+## The mix has room for the music and two effects. A third takes the place of the oldest, and
+## an effect that has ended doesn't count.
+func _check_two_effects() -> void:
+	await get_tree().create_timer(1.6).timeout  # longer than any effect
+	now += 30000
+	var players: Array = []
+	for id in ["payday", "task_done", "people"]:
+		Sound.request(id)
+		await _frames(1)
+		players.append(Sound._last_player)
+		now += 200
+	_expect(["payday", "task_done", "people"], "three effects in a row")
+	check(Sound._players.size() == 2 and players[0] != players[1], "payday and task done don't ring together")
+	check(players[2] == players[0], "the third effect did not replace the oldest")
+	await get_tree().create_timer(1.6).timeout
+	Sound.request("payday")
+	await _frames(1)
+	var long: AudioStreamPlayer = Sound._last_player
+	for i in 2:
+		now += 200
+		Sound.request("tap")
+		await get_tree().create_timer(0.2).timeout
+		check(Sound._last_player != long, "tap %d cut payday off while the other player was free" % (i + 1))
+	heard.clear()
 
 
 func _check_work_limit() -> void:

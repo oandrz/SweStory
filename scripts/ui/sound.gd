@@ -17,7 +17,7 @@ extends Node
 signal played(sound: String, file: String)
 
 const BUSES := {"music": "Music", "sfx": "SFX"}  # Game.settings key -> audio bus
-const PLAYERS := 4  # effects that can ring out at the same time
+const PLAYERS := 2  # the music and any two effects can't clip at full volume; three could
 
 ## Tests and the recording tool replace this to control time.
 var clock := func() -> int: return Time.get_ticks_msec()
@@ -25,8 +25,9 @@ var clock := func() -> int: return Time.get_ticks_msec()
 var _sounds := {}  # sound id -> {streams, priority, min_gap_ms, last_ms, next}
 var _music := AudioStreamPlayer.new()
 var _music_started := false
+var _music_fade: Tween
+var _dipped := false  # a bad-news card is open
 var _players: Array[AudioStreamPlayer] = []
-var _next_player := 0
 var _requests: Array[String] = []
 var _action_requested := false
 var _last_player: AudioStreamPlayer  # the effect that started last, with its time and priority
@@ -77,6 +78,27 @@ func request_action(action: String) -> void:
 		request(sound)
 
 
+## Asks for the sound of the card on top of Sim's queue: payday for a Sprint Review with pay,
+## unless bad news comes next.
+func request_card(queue: Array) -> void:
+	var card: Dictionary = queue[0]
+	var paid: bool = card.type == "sprint_review" and float(card.pay) > 0
+	if paid and queue.size() > 1 and _card_name(queue[1]) in Data.audio.get("payday_not_before", []):
+		paid = false
+	request("payday" if paid else "card")
+
+
+## Lowers the music while a bad-news card is open and brings it back afterwards. Call it with
+## the open card, or {} for none.
+func dip_music_for(card: Dictionary) -> void:
+	var dip: Dictionary = Data.audio.get("music", {}).get("dip", {})
+	var on: bool = not card.is_empty() and _card_name(card) in dip.get("cards", [])
+	if on == _dipped:
+		return
+	_dipped = on
+	_fade_music(float(dip.down_seconds if on else dip.up_seconds))
+
+
 ## Fades the music in the first time a screen that has music opens. Later calls do nothing,
 ## so it plays on without a restart.
 func start_music(on_title := false) -> void:
@@ -86,7 +108,7 @@ func start_music(on_title := false) -> void:
 	_music_started = true
 	_music.volume_linear = 0.0
 	_music.play()
-	create_tween().tween_property(_music, "volume_linear", 1.0, float(conf.get("fade_in_seconds", 0.0)))
+	_fade_music(float(conf.get("fade_in_seconds", 0.0)))
 
 
 ## Applies the Music and Effects levels in Game.settings. 0 mutes the bus.
@@ -97,6 +119,19 @@ func apply_volume() -> void:
 		AudioServer.set_bus_mute(bus, level <= 0.0)
 		if level > 0.0:
 			AudioServer.set_bus_volume_db(bus, linear_to_db(level))
+
+
+static func _card_name(card: Dictionary) -> String:
+	return String(card.title if card.type == "info" else card.type)
+
+
+## Fades from the current level to full, or to the dipped level while a bad-news card is open.
+func _fade_music(seconds: float) -> void:
+	if _music_fade != null:
+		_music_fade.kill()
+	var level := db_to_linear(float(Data.audio.music.dip.db)) if _dipped else 1.0
+	_music_fade = create_tween()
+	_music_fade.tween_property(_music, "volume_linear", level, seconds)
 
 
 func _load_sounds() -> void:
@@ -146,13 +181,21 @@ func _play(id: String, now: int) -> void:
 		if int(s.priority) <= _last_priority:
 			return
 		_last_player.stop()
+	else:
+		_last_player = _free_player()
 	var stream: AudioStream = s.streams[int(s.next) % s.streams.size()]
 	s.next = int(s.next) + 1
 	s.last_ms = now
 	_last_ms = now
 	_last_priority = int(s.priority)
-	_last_player = _players[_next_player]
-	_next_player = (_next_player + 1) % PLAYERS
 	_last_player.stream = stream
 	_last_player.play()
 	played.emit(id, stream.resource_path)
+
+
+## An idle player, or the one that started first.
+func _free_player() -> AudioStreamPlayer:
+	for p in _players:
+		if not p.playing:
+			return p
+	return _players[0] if _players[1] == _last_player else _players[1]

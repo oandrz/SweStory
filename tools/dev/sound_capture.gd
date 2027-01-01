@@ -1,8 +1,8 @@
 ## Dev helper (OIN-115): plays the real game through a fixed script while Godot's movie writer
 ## records it, and prints when each part starts, so tools/dev/sound_capture_check.py can
 ## measure the sound that came out. README, Tests and tools, has the commands.
-## Parts: the title, music alone past its loop, each effect alone, both together, volume 0,
-## and an app pause. Never writes the player's save or settings.
+## Parts: music alone from the title past its loop, the dip for a bad-news card, each effect
+## alone, both together, volume 0, and an app pause. Never writes the player's save or settings.
 extends Node
 
 const FPS := 30  # must match --fixed-fps
@@ -17,16 +17,26 @@ func _ready() -> void:
 	Sound.clock = func() -> int: return Engine.get_process_frames() * 1000 / FPS  # movie time
 	Sound.played.connect(func(id: String, _file: String): _log("PLAYED", id))
 	main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
-	get_tree().root.add_child.call_deferred(main)
-	_volume(0.8, 0.8)
-	await _part("silent title", 1.0)
-
 	_volume(1.0, 0.0)
-	Game.new_game("Sam", {"skin": 0, "hair": 0, "shirt": 0}, 4242)
-	await get_tree().process_frame
+	get_tree().root.add_child.call_deferred(main)
 	var length: float = Sound._music.stream.get_length()
 	print("LOOP %.6f" % length)
-	await _part("music", length + 8.0)
+	await _part("music", 3.0)  # the title
+	Game.new_game("Sam", {"skin": 0, "hair": 0, "shirt": 0}, 4242)
+	_mark("music office")
+	await _wait(length + 6.0)
+
+	var bot := BalancedBot.new(Game.sim, "balanced", 1)
+	Game.sim.debug_let_go()
+	while Game.sim.current_modal().get("title", "") != "Let Go":
+		bot.step()
+	await _wait(1.0)
+	await _part("dip Let Go", 2.0)
+	_mark("music comes back")
+	while not Game.sim.current_modal().is_empty():
+		bot.step()
+	await _wait(1.8)
+	await _part("dip over", 2.0)
 
 	_volume(0.0, 1.0)
 	await _part("silent both stopped", 0.5)
@@ -37,7 +47,8 @@ func _ready() -> void:
 
 	# The real tray: Code plays the work sound over the music at the default volumes.
 	_volume(0.8, 0.8)
-	var bot := BalancedBot.new(Game.sim, "balanced", 1)
+	Game.new_game("Sam", {"skin": 0, "hair": 0, "shirt": 0}, 4242)
+	bot = BalancedBot.new(Game.sim, "balanced", 1)
 	while not Game.sim.current_modal().is_empty():
 		bot.step()
 	await _wait(0.5)

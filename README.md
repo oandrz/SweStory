@@ -14,7 +14,7 @@ A cozy pixel-art management sim about a software engineer's career, built in **G
 - **Desk Shop**, books, courses and treats (GDD 5.2).
 - **Save/load**: a single JSON slot including the RNG state. Autosaves every day and after reviews. Writes are atomic, and the previous save is kept as `save.json.bak` for recovery.
 - **Office Hub UI** (GDD 6): office scene built from the starter art pack, stat strip, task card, contextual action tray with Auto and More, event cards and review screens.
-- **Sound:** one looping office track and 8 kinds of effect, with Music and Effects volume in *Menu → Settings*.
+- **Sound:** one looping track that plays from the title screen on and dips for bad-news cards, and 8 kinds of effect, with Music and Effects volume in *Menu → Settings*.
 - **Debug menu** for dev builds (GDD 7.1): triple-tap the calendar. Its *Performance* section has the FPS overlay (see [Measuring frame rate](#measuring-frame-rate-on-a-device)).
 
 Conventions for gameplay code (folder layout, autoloads, signals, content and save formats, style) are in [ARCHITECTURE.md](ARCHITECTURE.md).
@@ -76,7 +76,7 @@ CI (`.github/workflows/ci.yml`) runs the validator, the test suite and a 10-seed
   - unknown portraits or chain targets
 
   The font has only `A-Z a-z 0-9 $ : . , ! ? / + - % '` and space. Inline icons use `[i:name]` tags.
-- **Sounds:** `data/audio.json` maps each action and moment to a sound, with its priority and limits. Several files under one sound play in turn. Add the WAV under `audio/`, then run `sound_test`.
+- **Sounds:** `data/audio.json` maps each action and moment to a sound, with its priority and limits, and lists the cards that lower the music. Cards are named by their title, so renaming one in `career_model.gd` needs the same change here (`sound_test` checks it). Several files under one sound play in turn. Add the WAV under `audio/`, then run `sound_test`.
 - **Currency symbol:** `currency_symbol` in `balance.json`. The GDD still has `$` as an open question for the user.
 
 ## Art pipeline

@@ -154,6 +154,7 @@ func _on_scrim_input(ev: InputEvent) -> void:
 func sync() -> void:
 	sim = Game.sim
 	var m := sim.current_modal()
+	Sound.dip_music_for(m)
 	if ribbon.visible and not is_same(_ribbon_for, m):
 		ribbon.visible = false
 		_ribbon_for = null
@@ -182,7 +183,7 @@ func sync() -> void:
 	_clear()
 	_draw_modal(m)
 	_show()
-	UIKit.sound("payday" if m.type == "sprint_review" and float(m.pay) > 0 else "card")
+	Sound.request_card(sim.st.modals)
 
 
 # =====================================================================================

@@ -2,7 +2,7 @@
 
   python3 tools/dev/sound_capture_check.py build/sound.wav build/sound.log
 Checks that music and every effect can be heard, that volume 0 and the background are silent,
-and that the music has no gap or click where it loops. Python 3 standard library only.
+that the music dips for a bad-news card, and that the music has no gap or click where it loops. Python 3 standard library only.
 Exit code 1 if a check fails.
 """
 import array
@@ -56,7 +56,13 @@ for (at, name), (end, _) in zip(parts, parts[1:]):
     x = cut(at + 0.1, end - 0.1) if name.startswith("silent") else cut(at, end)
     line = "%7.2f s  %-22s peak %6.1f dB, average %6.1f dB" % (at, name, peak(x), rms(x))
     check(peak(x) <= SILENT if name.startswith("silent") else peak(x) > -40, line)
-    check(peak(x) < -0.1, "           does not clip") if name in ("music", "play") else None
+    if name in ("music", "music office", "play"):
+        check(peak(x) < -0.1, "           does not clip")
+    if name.startswith("dip"):
+        # The same bars one round earlier, before the dip.
+        change = rms(cut(at + 0.1, end - 0.1)) - rms(cut(at + 0.1 - loop, end - 0.1 - loop))
+        want = 0 if name == "dip over" else -10
+        check(abs(change - want) < 0.5, "           %.1f dB from the same bars one round earlier, want %d" % (change, want))
 
 # The loop. Find where the second round starts by matching it to the first, then look for a
 # gap or a click there.
