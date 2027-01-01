@@ -84,6 +84,30 @@ func _ready() -> void:
 	check(_read(Game.SAVE_PATH) == before, "save written while saving is disabled")
 	Game.saving_enabled = true
 
+	# 5. OIN-33 N4: settings.json keeps only changed keys, and a v0.1.1 file's incidental
+	# auto_dismiss_standup: false is dropped so the new default applies.
+	var real_path := Game.settings_path
+	var real_settings: Dictionary = Game.settings.duplicate()
+	Game.settings_path = "user://save_safety_settings.json"
+	Game.settings = Game.settings_defaults.duplicate()
+	Game.settings.reduce_motion = not bool(Game.settings_defaults.reduce_motion)
+	Game.save_settings()
+	var stored = JSON.parse_string(_read(Game.settings_path))
+	check(stored is Dictionary and stored.size() == 2 and stored.has("reduce_motion") and int(stored.get("version", 0)) == Game.SETTINGS_VERSION,
+		"settings saved more than the changed key: %s" % str(stored))
+	_write(Game.settings_path, JSON.stringify({"auto_dismiss_standup": false, "reduce_motion": true, "music": 0.8, "sfx": 0.8, "text_speed": 1}))
+	Game.settings = Game.settings_defaults.duplicate()
+	Game._load_settings()
+	check(Game.settings.auto_dismiss_standup == Game.settings_defaults.auto_dismiss_standup and Game.settings.reduce_motion == true,
+		"legacy settings migration wrong: %s" % str(Game.settings))
+	_write(Game.settings_path, JSON.stringify({"version": 2, "auto_dismiss_standup": false}))
+	Game.settings = Game.settings_defaults.duplicate()
+	Game._load_settings()
+	check(Game.settings.auto_dismiss_standup == false, "a v2 user choice of auto_dismiss_standup off was dropped")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Game.settings_path))
+	Game.settings_path = real_path
+	Game.settings = real_settings
+
 	for path in [Game.SAVE_PATH, Game.BAK_PATH, Game.TMP_PATH]:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
