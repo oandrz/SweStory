@@ -29,6 +29,8 @@ func _ready() -> void:
 	var first: Dictionary = Game.sim.current_modal()
 	check(not first.is_empty(), "expected an opening Sim modal")
 	_check_body(hub, "modal " + String(first.get("type", "?")))
+	if String(first.get("type", "")) == "planning":
+		_check_planning_button(hub, first)
 	# Clear Sim modals the way the bot does, so sheets can open.
 	var bot := BalancedBot.new(Game.sim, "balanced", 1)
 	for i in 20:
@@ -58,6 +60,36 @@ func _check_body(hub: Hub, what: String) -> void:
 	check(buttons.size() > 0, "%s has no body buttons" % what)
 	for b in buttons:
 		check(b.mouse_filter != Control.MOUSE_FILTER_STOP, "%s: '%s' swallows drags (MOUSE_FILTER_STOP)" % [what, b.text])
+
+
+# OIN-66: "Start Sprint" must show as disabled while the commit is out of range, and
+# enable once enough cards are ticked.
+func _check_planning_button(hub: Hub, m: Dictionary) -> void:
+	var start: Button = null
+	for b in _buttons(hub.modals.footer):
+		if b.text == "Start Sprint":
+			start = b
+	check(start != null, "planning: no Start Sprint button in the footer")
+	if start == null:
+		return
+	if float(m.carry_points) == 0.0:
+		check(start.disabled, "planning: Start Sprint is enabled at 0% commit")
+	var cap := float(m.capacity)
+	var total := float(m.carry_points)
+	var n := 0
+	for cb in _buttons(hub.modals.body):
+		if not (cb is CheckButton) or Game.sim.planning_valid(m, n, total):
+			continue
+		var pts := int(String(cb.text).get_slice(" ", 0))
+		if total + pts > cap * 1.0 + 0.001:
+			continue
+		cb.button_pressed = true  # emits toggled, like a tap
+		total += pts
+		n += 1
+	if Game.sim.planning_valid(m, n, total):
+		check(not start.disabled, "planning: Start Sprint is still disabled at a valid commit (%d pt)" % int(total))
+	else:
+		check(false, "planning: couldn't tick a valid commit to test the enabled state")
 
 
 func _buttons(n: Node) -> Array:
