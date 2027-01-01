@@ -6,9 +6,14 @@
 set -uo pipefail
 pattern="$1"; shift
 log="$(mktemp)"
-"$@" 2>&1 | tee "$log"
+# A parse error in a scene test means the scene never calls quit() and Godot idles forever,
+# so every command gets a time limit (timeout exits 124).
+timeout "${EXPECT_TIMEOUT:-300}" "$@" 2>&1 | tee "$log"
 code=${PIPESTATUS[0]}
 if [ "$code" -ne 0 ]; then
+  if [ "$code" -eq 124 ]; then
+    echo "::error::'$*' timed out after ${EXPECT_TIMEOUT:-300}s (parse error in a scene test?)"; exit 124
+  fi
   echo "::error::'$*' exited $code"; exit "$code"
 fi
 if ! grep -Eq "$pattern" "$log"; then

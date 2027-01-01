@@ -23,7 +23,8 @@ jobs:
       - name: Import project (class cache)
         run: |
           godot --headless --editor --quit
-          # A parse error in a class_name script leaves it out of the cache (OIN-33 N3).
+          # Sanity check that the import built the class cache. It does not catch a parse error
+          # in sim.gd (Godot still caches the class_name); the expect.sh steps below do.
           grep -q 'class": &"Sim"' .godot/global_script_class_cache.cfg
 
       - name: Validate events and text (GDD 3.10)

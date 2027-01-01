@@ -53,7 +53,8 @@ func _quarter_end() -> void:
 		st.career.job_hopper_until = -1
 	if int(st.career.get("laid_off_until", -1)) >= 0 and qa >= int(st.career.laid_off_until):
 		st.career.laid_off_until = -1
-	sim._autosave()
+	# No autosave here: this runs inside Sim._day_end, which autosaves once the stage has
+	# moved past "day_end". A save from here would replay the whole day end on reload (OIN-135).
 
 
 func perf_review_breakdown() -> Dictionary:

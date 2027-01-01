@@ -664,11 +664,14 @@ func _day_end() -> void:
 		st.job_market.offer = null
 		_toast("The job offer expired.")
 	ds.overtime_streak = int(ds.overtime_streak) + (1 if ds.overtime_tonight else 0)
-	# 9. Autosave.
-	_autosave()
 	# OIN-33 N1: the day number moves on in its own stage, after the End of Day sheet is
 	# resolved, so the HUD still shows today while the ribbon or sheet is up.
+	# The stage moves on BEFORE the autosave: a save that still said "day_end" would replay
+	# this whole function on reload (second on-call roll, rep drift, Sprint Review, quarter
+	# end and a second End of Day) on top of the modals already queued (OIN-135).
 	st.stage = "weekend_start" if weekday() == 4 else "day_rollover"
+	# 9. Autosave.
+	_autosave()
 
 
 func _day_rollover() -> void:
