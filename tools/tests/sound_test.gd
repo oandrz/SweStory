@@ -429,6 +429,28 @@ func _check_bad_news() -> void:
 	check(is_equal_approx(music.volume_linear, 1.0), "the music did not come back, volume %.2f" % music.volume_linear)
 	check(fposmod(music.get_playback_position() - before, music.stream.get_length()) > 1.5, "the music restarted for a bad-news card")
 
+	# Leaving for the title closes the card too.
+	sim.career_model._let_go()
+	sim.changed.emit()
+	await _step()
+	check(Sound._dipped, "the music did not dip for Let Go")
+	main.hub.save_and_quit()
+	await _frames(2)
+	check(not Sound._dipped, "the music stayed dipped on the title screen")
+
+	# A dip in the middle of the fade-in goes on from the level it has reached, with no jump.
+	var fading := SoundPlayer.new()
+	add_child(fading)
+	fading.start_music()
+	await get_tree().create_timer(0.1).timeout
+	var reached := fading._music.volume_linear
+	fading.dip_music_for({"type": "fresh_start"})
+	await _frames(1)
+	check(absf(fading._music.volume_linear - reached) < 0.1, "a dip during the fade-in jumped from %.2f to %.2f" % [reached, fading._music.volume_linear])
+	await get_tree().create_timer(float(dip.down_seconds) + 0.2).timeout
+	check(absf(linear_to_db(fading._music.volume_linear) - float(dip.db)) < 0.1, "a dip during the fade-in ended at %.2f" % fading._music.volume_linear)
+	fading.free()
+
 	# A failed PIP sprint: the review pays, but Let Go is next, so no payday. A passed one pays.
 	for passed_pip in [false, true]:
 		await _new_day()
