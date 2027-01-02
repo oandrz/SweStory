@@ -35,6 +35,7 @@ res://
   data/                Content JSON (§6). Hand-edited by designers and engineers.
     events/            One file per event family (bugs.json, meetings.json, …)
     strings/en.json    Player-facing UI strings
+    tutorial/          The first-day tips (docs/TUTORIAL.md)
   tools/               Headless entry points: run_tests.gd, validate_events.gd, run_bot.gd, art build scripts
     tests/             Scene-based tests that need the real autoloads (save safety, touch, resize)
     dev/               Dev-only helpers (screenshot.gd, pixel_diff.gd, sharp_capture.gd, make_icon.gd)
@@ -81,6 +82,8 @@ The simulation is turn-based, so the prototype uses **one coarse change signal p
 | `Sim` | `task_completed` | A task was finished. Emitted by `SprintModel` in the middle of an action, before `changed`, so listeners must not read or change `sim.st`. |
 | `Game` | `sim_changed`, `toast(text)`, `game_started`, `task_completed` | Re-emitted for the UI, so screens don't hold on to a `Sim` that a load can replace. |
 | `Hub` | `quit_to_title` | Back to the title screen. |
+| `Hub` | `next_step_tapped` | The next-step strip opened something. For the tutorial. |
+| `ModalLayer` | `sheet_changed` | A sheet opened or closed, which `Sim.changed` doesn't tell. For the tutorial. |
 | `Sound` | `played(sound, file)` | A sound effect started. For tests, which can't listen. |
 | `Sound` | `piece_started(file)` | A music piece started from its beginning. For tests and the recording tool. |
 
@@ -105,6 +108,7 @@ All content is **JSON** (UTF-8). It must be listed in every export preset's `inc
 | `data/shop.json` | Desk items (with `effect`), books, the course, treats | `Data.shop` |
 | `data/audio.json` | Which sound plays for each action and moment, priorities, limits, the music pieces, the silence between them and their fades, and the cards with a sound of their own | `Data.audio`, only by `Sound` |
 | `data/cosmetics.json`, `data/strings/en.json` | Avatar options; UI strings | `Data.cosmetics`, `Data.s()` |
+| `data/tutorial/first_day.json` | The first-day tips: when each shows, what it points at, what ends it. Guide: [docs/TUTORIAL.md](docs/TUTORIAL.md). `tools/tutorial_validator.gd` checks it in CI | `Data.tutorial`, by `TutorialProgress` and `Tutorial` |
 | `data/feedback.json` | Send feedback: the form link (empty hides the button) and the report's size limits | `Data.feedback` |
 
 **No magic numbers in `scripts/core/`.** If a designer would tune it, it goes in `balance.json`. Structural constants (skill IDs, block names, rating order) stay as `const`s in `Sim`.
@@ -153,9 +157,11 @@ If a number has to appear both in `balance.json` and in an event condition (toda
 4. The tmp file is renamed to `save.json`. Each rename replaces its target in one step (POSIX `rename`), so a crash at any point leaves a good `save.json` or a good `.bak`. `Game._rename()` deletes the target first only on a platform that won't replace it.
 5. If saving fails, the game keeps running and shows `strings.system.save_failed` once, until a save works again. It also waits until something is listening, so a save that fails before the hub exists is reported at the next try. Each later save retries, so saving resumes once space is free.
 
-`save_settings()` uses the same checked write through `settings.json.tmp`. Godot has no `fsync`, so a power cut straight after a save can still lose data the OS hadn't flushed yet. An app crash can't. Tests: `tools/tests/save_safety_test.gd` (cases 6 to 8b use `Game.simulate_full_disk_at` to cut writes short). `tools/dev/full_disk_repro.sh` runs the same steps on a really full 2 MB disk image on a Mac.
+`save_settings()` uses the same checked write through `settings.json.tmp` (`Game.write_file()`). Godot has no `fsync`, so a power cut straight after a save can still lose data the OS hadn't flushed yet. An app crash can't. Tests: `tools/tests/save_safety_test.gd` (cases 6 to 8b use `Game.simulate_full_disk_at` to cut writes short). `tools/dev/full_disk_repro.sh` runs the same steps on a really full 2 MB disk image on a Mac.
 
-**Android backup.** `user_data_backup/allow=true` in the Android preset sets `android:allowBackup="true"`, so Android Auto Backup copies the app's `files/` folder (`user://`): `save.json`, `save.json.bak`, `settings.json`, `play_log.json` (when the game was opened, OIN-164) and Godot's `shader_cache/` (about 1.5 MB). The non-Gradle export can't add backup-rules XML to exclude the cache. Godot checks restored cache entries and recompiles any that don't match the device ("Failed to load cached shader, recompiling" in logcat), so restoring it is harmless. A restored save from a newer game version is refused by `load_save()` like any other newer save. When both files are newer, the title shows "Save could not be loaded" and neither file is touched. When only `save.json` is newer and the `.bak` loads, Continue loads the `.bak` and the next save replaces the newer `save.json` (follow-up: a version check in `continue_game()`). Test on the emulator with `bmgr` and the local transport, with no account (OIN-162 PR). The app must not be force-stopped before `bmgr backupnow`, or Android answers "Backup is not allowed".
+**`user://tutorial.json` (OIN-180)** says which first-day tips the player has seen: `{"version", "status": "active|done|skipped", "done": {step id: day}, "window_day", "replay", "worked"}`. It is apart from the save because it must outlive it: a new career after finishing or skipping shows no tips. `Tutorial` writes it through `Game.write_file()`, the same checked write as the settings, when a career starts, when a tip ends, and on Skip and Replay. A missing, damaged or newer file means no tips and never an error, so an old career sees none. With `Game.saving_enabled` off (`--autoplay`, `--shots`, tests), nothing reads or writes it unless a test sets its own `Game.tutorial_path`.
+
+**Android backup.** `user_data_backup/allow=true` in the Android preset sets `android:allowBackup="true"`, so Android Auto Backup copies the app's `files/` folder (`user://`): `save.json`, `save.json.bak`, `settings.json`, `tutorial.json`, `play_log.json` (when the game was opened, OIN-164) and Godot's `shader_cache/` (about 1.5 MB). The non-Gradle export can't add backup-rules XML to exclude the cache. Godot checks restored cache entries and recompiles any that don't match the device ("Failed to load cached shader, recompiling" in logcat), so restoring it is harmless. A restored save from a newer game version is refused by `load_save()` like any other newer save. When both files are newer, the title shows "Save could not be loaded" and neither file is touched. When only `save.json` is newer and the `.bak` loads, Continue loads the `.bak` and the next save replaces the newer `save.json` (follow-up: a version check in `continue_game()`). Test on the emulator with `bmgr` and the local transport, with no account (OIN-162 PR). The app must not be force-stopped before `bmgr backupnow`, or Android answers "Backup is not allowed".
 
 **Shape:** the save *is* `Sim.st`, written verbatim by `Sim.to_save()`:
 ```json
@@ -210,7 +216,7 @@ godot --headless --script res://tools/validate_events.gd                 # schem
 godot --headless --script res://tools/tests/event_validator_test.gd      # each validator rule against a broken event
 godot --headless --script res://tools/run_tests.gd                       # unit and integration checks, save round-trip
 godot --headless --path . res://tools/tests/save_safety_test.tscn        # atomic save, .bak fallback, failed writes
-godot --headless --path . res://tools/tests/<touch|resize|text_fit|next_step>_test.tscn  # layout, touch and text fit on real UI
+godot --headless --path . res://tools/tests/<touch|resize|text_fit|next_step|tutorial>_test.tscn  # layout, touch and text fit on real UI
 godot --path . res://tools/tests/sharp_present_test.tscn                 # sharp fractional scaling, read back from the GPU; needs a window (CI: Xvfb)
 godot --headless --path . res://tools/tests/sound_test.tscn              # one sound per tap, priorities, music, volume, every sound file exists
 godot --headless --script res://tools/run_bot.gd -- --seeds 10 --days 120 --roundtrip
@@ -263,6 +269,7 @@ A behaviour change needs a check in `run_tests.gd`. A UI layout or touch fix nee
 | Job market | `scripts/core/job_market.gd` (`JobMarket`) | Postings, interview odds and modifiers, the Job Board, interviews, offers, counter-offers and the employer switch. |
 | Action tray | `scripts/core/action_tray.gd` (`ActionTray`) | Which day/evening/weekend actions are offered (`available_actions`) and what each does (`act`). |
 | Events and content | `scripts/core/event_engine.gd`, `data/events/*.json`, `tools/validate_events.gd`, `tools/event_validator.gd` | Separable today. |
+| First-day tutorial | `data/tutorial/first_day.json`, `scripts/core/tutorial_progress.gd` (`TutorialProgress`), `scripts/ui/tutorial.gd` (`Tutorial`), `scripts/ui/coach_bubble.gd` (`CoachBubble`), `tools/tutorial_validator.gd` | OIN-180. `TutorialProgress` only reads `Sim` and uses no RNG, so bots play the same game with or without tips. `Tutorial` is a node owned by `Hub`, not an autoload: it only matters while the hub exists, and the file carries its state between hubs. `Hub` and `ModalLayer` name what a tip can point at and say what the player did; they know nothing about the tips. |
 | Balance and economy | `data/balance.json`, `data/shop.json`, `data/employers.json`, `scripts/bot/`, `tools/run_bot.gd` | Data-only changes rarely conflict. Edit only your section of `balance.json`. |
 | Hub and sheets | `scripts/ui/hub.gd`, `scripts/ui/modal_layer.gd`, `scripts/ui/ui_kit.gd` | `modal_layer.gd` draws every sheet (775 lines). New sheets go in their own script. |
 | Sound | `scripts/ui/sound.gd`, `data/audio.json`; the Music Director owns `audio/` | Changing or adding a sound is a data change. A new kind of moment needs a `UIKit.sound()` call. |

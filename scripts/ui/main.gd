@@ -135,6 +135,7 @@ func _show_avatar_creator() -> void:
 	var start := UIKit.button(Data.s("avatar.start"), Vector2(180, 36))
 	start.pressed.connect(func():
 		var n := name_edit.text.strip_edges()
+		Tutorial.start_new_game()
 		Game.new_game(n if n != "" else Data.s("avatar.default_name"), avatar))
 	col.add_child(start)
 
