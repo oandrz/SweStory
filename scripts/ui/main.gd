@@ -3,6 +3,9 @@ extends Control
 
 var title_screen: Control
 var hub: Hub
+var _back_at := -100000  # msec of the last Back press in the hub, for press-twice-to-quit
+
+const BACK_AGAIN_MS := 2000
 
 
 func _ready() -> void:
@@ -28,6 +31,26 @@ func _ready() -> void:
 		Game.new_game("Bot", {"skin": 0, "hair": 0, "shirt": 0})
 		return
 	_show_title()
+
+
+## OIN-247: Android Back (project setting quit_on_go_back is off). In the hub it closes the open
+## sheet; with nothing to close, a second press within 2 s saves and quits. Elsewhere it quits.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		handle_back()
+
+
+func handle_back() -> void:
+	if hub != null and is_instance_valid(hub):
+		if hub.handle_back():
+			return
+		var now := Time.get_ticks_msec()
+		if now - _back_at > BACK_AGAIN_MS:
+			_back_at = now
+			Game.toast.emit(Data.s("system.back_again"))
+			return
+	Game.save_game()
+	get_tree().quit()
 
 
 func _clear() -> void:

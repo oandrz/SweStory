@@ -238,7 +238,7 @@
   "sprint_review": {
     "title": "Sprint Review",
     "delivered": "Delivered",
-    "points": "%.1f of %d points done - %d%%",
+    "points": "%.1f of %.1f points done - %d%%",
     "pay": "[i:coin] Paycheck: %s",
     "mentor_note": "Odessa's mentoring: +%d %s XP"
   },
@@ -464,7 +464,7 @@
     "no_rest": "Weekends of Rest bring stress down a lot. Walks help during the day.",
     "generic": "Stress comes from workload, not only habits. Walks and evenings off help it fall."
   },
-  "system": {"save_failed": "Couldn't save. Free up phone storage."},
+  "system": {"save_failed": "Couldn't save. Free up phone storage.", "back_again": "Press Back again to quit."},
   "feedback": {
     "menu": "Send feedback",
     "title": "Send feedback",

@@ -475,9 +475,13 @@ func _end_of_day(m: Dictionary) -> void:
 
 func _sprint_review(m: Dictionary) -> void:
 	_title(Data.s("sprint_review.title"), "marisol")
-	var ratio := float(m.ratio)
-	_bar_row(Data.s("sprint_review.delivered"), minf(ratio * 100.0, 150.0), 150.0)
-	_line(Data.s("sprint_review.points") % [float(m.delivered), roundi(float(m.committed)), int(ratio * 100)])
+	# OIN-247: the % is worked out from the points as shown (one decimal each), so the bar and
+	# the text agree and 13.0 of 13.0 reads 100%. Reputation still uses the Sim's exact ratio.
+	var done := snappedf(float(m.delivered), 0.1)
+	var planned := snappedf(float(m.committed), 0.1)
+	var pct := roundi(100.0 * done / planned) if planned > 0.0 else 100
+	_bar_row(Data.s("sprint_review.delivered"), minf(pct, 150.0), 150.0)
+	_line(Data.s("sprint_review.points") % [done, planned, pct])
 	_line(Data.s("common.reputation") % UIKit.signed(float(m.rep)), "LabelBold")
 	_text(Data.s("sprint_review.pay") % Data.money(float(m.pay)))
 	if String(m.note) != "":
@@ -786,9 +790,8 @@ func _tasks_sheet() -> void:
 	var active := sim.active_task()
 	for t in sim.st.sprint.tasks:
 		var label := Data.s("tasks.row") % [Data.s("tasks.done") if t.done else (Data.s("tasks.now") if not active.is_empty() and int(t.id) == int(active.id) else "-"),
-			Data.s("task_types." + String(t.type)), String(t.title).left(18), float(t.progress), int(t.points)]
-		var b := UIKit.button(label, Vector2(INNER_W, 36))
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			Data.s("task_types." + String(t.type)), String(t.title), float(t.progress), int(t.points)]
+		var b := _task_button(label)
 		b.disabled = t.done
 		var tid := int(t.id)
 		b.pressed.connect(func():
@@ -798,14 +801,21 @@ func _tasks_sheet() -> void:
 	if not sim.st.sprint.backlog.is_empty():
 		_line(Data.s("tasks.backlog"), "LabelBold")
 		for c in sim.st.sprint.backlog:
-			var b := UIKit.button(Data.s("tasks.backlog_row") % [int(c.points), Data.s("task_types." + String(c.type)), String(c.title).left(20)], Vector2(INNER_W, 36))
-			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			var b := _task_button(Data.s("tasks.backlog_row") % [int(c.points), Data.s("task_types." + String(c.type)), String(c.title)])
 			var cid := int(c.id)
 			b.pressed.connect(func():
 				sim.pull_card(cid)
 				_draw_sheet())
 			body.add_child(b)
 	_back_button()
+
+
+## OIN-247: a task row shows the whole title, on a second line when it is long.
+func _task_button(label: String) -> Button:
+	var b := UIKit.button(label, Vector2(INNER_W, 36))
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return b
 
 
 func _skill_picker() -> void:

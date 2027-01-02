@@ -1,0 +1,109 @@
+## Small UI fixes from the 0.2.0 QA pass (OIN-247): full task titles in the Tasks sheet, a
+## Sprint Review % that matches the points shown, Auto at the start of a day, and Android Back
+## closing the open sheet. Runs as a scene so the real autoloads are used:
+##   godot --headless --path . res://tools/tests/small_ui_test.tscn
+extends Node
+
+var failures: Array = []
+var passed := 0
+
+
+func check(cond: bool, msg: String) -> void:
+	if cond:
+		passed += 1
+	else:
+		failures.append(msg)
+
+
+func _ready() -> void:
+	Game.saving_enabled = false
+	Game.new_game("Test", {"skin": 0, "hair": 0, "shirt": 0}, 7)
+	var hub := Hub.new()
+	add_child(hub)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var bot := BalancedBot.new(Game.sim, "balanced", 1)
+	for i in 20:
+		var m: Dictionary = Game.sim.current_modal()
+		if m.is_empty():
+			break
+		if not Game.sim.resolve_modal(bot.answer_for(m)):
+			Game.sim.resolve_modal(bot.fallback_answer(m))
+	await get_tree().process_frame
+	check(Game.sim.current_modal().is_empty(), "a Sim modal is still open")
+	_check_task_titles(hub)
+	_check_sprint_review(hub)
+	await _check_back(hub)
+	await _check_auto(hub)
+
+	for f in failures:
+		printerr("FAIL: ", f)
+	print("small ui: %d checks passed, %d failed" % [passed, failures.size()])
+	QuietQuit.quit(get_tree(), 1 if failures.size() > 0 else 0)
+
+
+func _check_task_titles(hub: Hub) -> void:
+	var tasks: Array = Game.sim.st.sprint.tasks
+	check(not tasks.is_empty(), "the sprint has no tasks")
+	hub.modals.open_sheet("tasks")
+	var texts := _button_texts(hub.modals.body)
+	for t in tasks:
+		check(texts.any(func(s: String) -> bool: return s.contains(String(t.title))),
+			"Tasks sheet cuts off '%s'" % t.title)
+	hub.modals.close_sheet()
+
+
+func _check_sprint_review(hub: Hub) -> void:
+	# [delivered, planned after days away, expected line]
+	for c in [[13.0, 12.96, "13.0 of 13.0 points done - 100%"], [12.0, 14.0, "12.0 of 14.0 points done - 86%"],
+			[13.0, 12.6, "13.0 of 12.6 points done - 103%"], [0.0, 0.0, "0.0 of 0.0 points done - 100%"]]:
+		hub.modals._clear()
+		hub.modals._sprint_review({"delivered": c[0], "committed": c[1], "ratio": c[0] / maxf(c[1], 0.01), "rep": 0.0, "pay": 0.0, "note": ""})
+		var labels := _label_texts(hub.modals.body)
+		check(labels.has(c[2]), "Sprint Review for %s of %s reads %s, expected '%s'" % [c[0], c[1], labels, c[2]])
+		var pct: String = String(c[2]).get_slice(" - ", 1).trim_suffix("%")
+		var bar_value: String = labels[labels.find(Data.s("sprint_review.delivered")) + 1]
+		check(bar_value == pct, "Sprint Review bar shows %s, the text %s%%" % [bar_value, pct])
+	hub.modals._clear()
+	hub.modals._hide()
+
+
+func _check_back(hub: Hub) -> void:
+	var main = preload("res://scripts/ui/main.gd").new()
+	main.hub = hub  # not added to the tree: only its Back handling is used
+	hub.modals.open_sheet("tasks")
+	main.handle_back()
+	check(hub.modals.sheet == "", "Back didn't close the Tasks sheet")
+	var toasts: Array = []
+	var grab := func(t: String): toasts.append(t)
+	Game.toast.connect(grab)
+	main.handle_back()
+	Game.toast.disconnect(grab)
+	check(toasts.has(Data.s("system.back_again")), "Back with nothing open didn't warn before quitting")
+	check(hub.modals.sheet == "", "Back with nothing open opened something")
+	main.free()
+
+
+func _check_auto(hub: Hub) -> void:
+	var sim: Sim = Game.sim
+	check(sim.st.stage == "block_action" and sim.st.day_state.block_kind == "work",
+		"expected a work block, got %s/%s" % [sim.st.stage, sim.st.day_state.block_kind])
+	check(String(sim.st.day_state.last_action) == "", "expected no action yet today")
+	hub.auto_btn.button_pressed = true
+	await get_tree().create_timer(0.6).timeout
+	check(String(sim.st.day_state.last_action) == "code", "Auto at the start of the day didn't Code (last: '%s')" % sim.st.day_state.last_action)
+	hub.auto_btn.button_pressed = false
+
+
+func _button_texts(root: Node) -> Array:
+	var out: Array = []
+	for c in root.find_children("*", "Button", true, false):
+		out.append(c.text)
+	return out
+
+
+func _label_texts(root: Node) -> Array:
+	var out: Array = []
+	for c in root.find_children("*", "Label", true, false):
+		out.append(c.text)
+	return out

@@ -628,6 +628,19 @@ func _sim_act(id: String, params := {}) -> void:
 		tutorial.acted(id, stage)
 
 
+## OIN-247: Android Back closes the feedback form or the open sheet. False when there is
+## nothing Back can close (Sim cards need an answer, so Back leaves them up).
+func handle_back() -> bool:
+	for c in modals.get_children():
+		if c is FeedbackSheet and not c.is_queued_for_deletion():
+			c.close()
+			return true
+	if modals.sheet != "":
+		modals.close_sheet()
+		return true
+	return false
+
+
 func act_with_params(id: String, params: Dictionary) -> void:
 	_act(id, params)
 
@@ -642,7 +655,9 @@ func _maybe_auto() -> void:
 	if tutorial.holds_auto():  # after the Evening check: Auto goes off there, also under a tip
 		return
 	var last: String = sim.st.day_state.get("last_action", "")
-	if last == "" or not sim.action_enabled(last) or last in ["learn"]:
+	if last == "":  # OIN-247: nothing to repeat yet at the start of a day, so Auto codes
+		last = "code"
+	if not sim.action_enabled(last) or last in ["learn"]:
 		auto_btn.button_pressed = false
 		return
 	_auto_pending = true
