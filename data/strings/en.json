@@ -442,7 +442,7 @@
   "events": {
     "sharing_ask_title": "Benji's sharing ask",
     "mentor_toast": "Odessa is now your mentor.",
-    "buddy_toast": "Onboarding buddy done!"
+    "buddy_toast": "Help sessions done!"
   },
   "blocks": ["Morning", "Midday", "Afternoon", "Evening"],
   "weekdays": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],

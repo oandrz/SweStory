@@ -615,10 +615,18 @@ func _become_unemployed() -> void:
 	st.job.pip = {"active": false, "extensions": 0}
 	st.job.oncall_this_week = false
 	st.job.meeting_slots = []
+	_clear_booked_sessions()
 	st.sprint = sim._empty_sprint()
 	st.day_state.skip_rest = true
 	st.day_state.block_used = true
 	sim._refresh_postings()
+
+
+## OIN-216: help sessions an event booked, and the reward waiting for them, belong to the job they
+## were booked in. Without this they happened while unemployed, or at the next employer.
+func _clear_booked_sessions() -> void:
+	st.forced_blocks = []
+	st.forced_rewards = []
 
 
 func _fresh_start() -> void:
@@ -675,6 +683,7 @@ func _start_job(employer_id: String, lvl: int, salary: float, first: bool) -> vo
 		"joined_day": int(st.get("day", 0)), "pip": {"active": false, "extensions": 0}, "low_streak": 0, "bug_chance_next": 0.0,
 		"extra_oncall_week": -1,
 	}
+	_clear_booked_sessions()
 	st.employment.status = "employed"
 	st.career.last_level = lvl
 	if not first:
