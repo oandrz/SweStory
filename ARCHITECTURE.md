@@ -296,3 +296,189 @@ A behaviour change needs a check in `run_tests.gd`. A UI layout or touch fix nee
 - **Inside a model**, call another area through `sim` (`sim.employed()`, `sim.add_rep()`, a forwarder such as `sim.on_call()`), or `sim.<model>._private()` when there's no forwarder.
 - **RNG order is behaviour.** Moving code between models is free; reordering `rng` calls is a balance change, and the bot diff will show it.
 - **Two engineers in parallel:** each owns a model file. `sim.gd` changes only when you add a forwarder or touch the day pipeline itself, so announce those.
+- **Planned next:** §11 separates career rules from shared ones. Until it is built, avoid adding new `employed()` checks to shared code.
+
+## 11. Planned: separate the career from the shared rules (OIN-252)
+
+> **Not built yet.** No class, function or test in this section exists on `main`, except where it says "today". It is built after the 0.2.1 test build and the OIN-186 stories. The last PR below rewrites this section as a description of the code.
+
+**Why.** Shared code often asks "is the player employed?", and today "no" always means "between jobs". A second way to play, such as running a company, would also answer "no". It would then get unemployment weeks, job postings and Fresh Start. After this split, shared code asks the current **path** what it needs, and the career is the only path.
+
+**Tried out.** All 22 functions below were built in a throwaway copy of `main` at e946b89, without the file moves in PR 2. All 16,274 `run_tests` checks passed. `run_bot` printed the same output for 550 careers in all five styles. A second bot run played 90 careers of up to 360 days, 60 of them set to lose the job, and **the save was identical after each of 290,388 steps**. That included 32 Fresh Starts.
+
+### 11.1 The boundary
+
+| Shared | Career |
+|---|---|
+| Calendar: days, turns, evenings, weekends, and the 10-day and 30-day counts | Sprints, tasks, planning and the Sprint Review |
+| Energy, Stress, burnout, days away | Light days after a burnout, leave check-ins |
+| Money, and when weekly expenses are paid | Salary, how large weekly expenses are, overdraft weeks |
+| Skills, XP, Clout, Desk Shop | Level, Reputation, Tech Debt, promotion, performance review and plan |
+| Events: choosing, showing, limits, flags, chains | Employer, meetings, on-call, standup |
+| Saves, cards, toasts | Job Board, interviews, offers, layoffs, the next-step strip |
+
+Today there are 70 `employed()` calls in 12 files under `scripts/`, plus 4 in `tools/run_bot.gd`, which only plays the career. Each call is one of three kinds:
+
+| File | Shared rule that should ask the path (24) | Really about being between jobs (13) | Career rule (33) |
+|---|---|---|---|
+| `sim.gd` (15) | `_day_start` 2, `_quarter_start` 1, `_block_start` 2, `_end_of_block_checks` 1, `_day_end` 2, `_eod_notable` 1 | | the six `debug_*` hooks |
+| `week_cycle.gd` (5) | `_week_start` 1 | `_weekend_end` 1, `_settle_week` 1 (overdraft) | `_oncall_for_week` 1, `on_call` 1 |
+| `event_engine.gd` (13) | `on_block_start` 1, `_random_roll` 1, `pick_random` 1 (tag weights), `_due_today` 1, `_cond` 6, `_hook_condition` 1 | `pick_random` 1 (only `home` events) | `_add_task` 1 |
+| `career_model.gd` (7) | `burnout_tip` 2 | | `_quarter_end`, `_count_away_today`, `_start_light_days`, `on_performance_plan`, `pip_banner` |
+| `job_market.gd` (6) | | `_hopper_penalty_applies` 1, `_refresh_postings` 1 | `add_recruiter_posting`, `can_counter_offer`, `accept_switch`, `_do_switch` |
+| `next_step.gd` (4) | | `_state` 2 | `next_promotion_step` 2 |
+| `sprint_model.gd` (1) | | | `add_committed_task` |
+| `office_view.gd` (1) | `update_state` 1 (office or home) | | |
+| `hub.gd` (7) | | `refresh` 1, `_refresh_task_card` 1 | `_refresh_task_card` 3, `_refresh_tray` 1, `more_actions` 1 |
+| `modal_layer.gd` (3) | | `_profile` 1 | `_offer`, `_tasks_sheet` |
+| `debug_menu.gd` (4) | | | all 4 |
+| `balanced_bot.gd` (4) | | `job_board_answer`, `offer_decision`, `choose_action` | `_shop` |
+
+**Career rules in shared code that a search for `employed()` misses.** They move too:
+- `_day_start`: the job switch, and the end of light days.
+- `_day_end`: the on-call roll, the quarter end and offer expiry.
+- `_weekend_start` and `_settle_week`: the on-call week.
+- `weekly_expenses()`: reads the salary.
+- `ActionTray`: picks its list from the turn kind `"unemployed"`.
+
+One goes the other way. `CareerModel._quarter_end()` resets `quarter_counters` and the quarter's treats, which are shared. A path that never ran it would never reset its burnout count.
+
+**The rule afterwards:** `employed()` keeps its name and meaning ("has a job right now"), but only career code may call it. Career code runs only on the career path, so there `not employed()` really does mean between jobs.
+
+### 11.2 How a path plugs in
+
+Two new files in `scripts/core/`. `PathModel` (`path_model.gd`) extends `SimModel` and holds the 22 functions below, with defaults that do nothing. `CareerPath` (`career_path.gd`) extends it, and mostly calls `CareerModel`, `SprintModel`, `WorkWeek` and `JobMarket`. It decides what is due with the calendar helpers (`weekday()`, `sprint_day()`, `quarter_day()`), so there is one hook per stage and none per sprint or quarter.
+
+```gdscript
+# Day stages: things the path does
+func start_day() -> void                  # job switch, light days end, week start, sprint start, new postings
+func start_work() -> void                 # days at employer, light day, Welcome back card, standup
+func end_day() -> void                    # on-call roll, Reputation drift, Sprint Review, quarter end, offer expiry
+func start_weekend() -> void              # on-call roll
+func settle_week() -> String              # quiet on-call week, overdraft weeks; returns the card's note
+func day_away(kind: String) -> void       # count the day away for the targets
+func back_from_leave(kind: String) -> void  # start the light days
+
+# Questions: things shared rules ask
+func turn_kind(booked: String) -> String  # "work", "meeting", "interview", "unemployed", or `booked` (a help session)
+func actions(stage: String) -> Array      # action ids for the tray. The day and weekend lists need at least one
+                                          # action that is always enabled, or the player is stuck. Evenings: §11.8
+func weekly_expenses() -> float
+func needs_fresh_start() -> bool
+func burnout_tip() -> String              # "" = use the shared tips
+func burnout_warning() -> String          # event id, "" = no warning
+func is_big_day() -> bool                 # show the full End of Day sheet
+func planned_events() -> Array            # ids to try on the day's first turn
+func rolls_events_today() -> bool         # false in the first days of a job
+func allows_event(e: Dictionary) -> bool  # may this event be picked at random
+func event_tag_weights() -> Dictionary
+func event_condition(key: String, value) -> bool  # §11.4
+func works_from_home() -> bool            # which scene the office view shows
+func calendar_note() -> String            # replaces the date on the hub, "" = show the date
+func next_step() -> Dictionary            # the next-step strip
+```
+
+| Shared code | Calls, in order |
+|---|---|
+| `_day_start()` | Clear yesterday, expire timed things, `WeekCycle._week_start()` on Mondays (only its three shared resets) → **`start_day()`** → morning Energy, snapshot, missed help sessions → on a day away: Stress step, away card, **`day_away()`**; otherwise **`start_work()`** |
+| `_block_start()` | Find a booked help session → **`turn_kind()`** → `EventEngine.on_block_start()` (**`planned_events()`**, **`rolls_events_today()`**, **`allows_event()`**, **`event_tag_weights()`**, **`event_condition()`**) |
+| `_end_of_block_checks()` | Burnout (**`burnout_tip()`**, **`day_away()`**), or **`burnout_warning()`** |
+| `_day_end()` | End of Day card (**`is_big_day()`**) → **`end_day()`** → on day 30, the shared counter reset → **`needs_fresh_start()`** → days away count down (**`back_from_leave()`**) → autosave |
+| Weekend | **`start_weekend()`** → **`weekly_expenses()`** and item Stress → **`settle_week()`** → Weekend card; after the last turn, **`needs_fresh_start()`** |
+
+- **Callers still only talk to `Sim`.** `sim.path` is for `scripts/core/`. The screens get one-line forwarders: `sim.at_home()` (weekend, day away or `works_from_home()`), `sim.calendar_note()`, and today's `sim.next_promotion_step()`.
+- **A path holds no state**, like every model. `Sim._pick_path()` chooses it in `_init_state()` and `load_save()`. Until there is a second path, it always returns `CareerPath`.
+- **Keep two weekend hooks.** An old mid-weekend save settles the week in `_weekend_end()`, and must not roll on-call again.
+- **Three things change order, with no effect on play:**
+  - The on-call roll comes after the End of Day card is queued. Its card still goes in front.
+  - An offer expires before the Fresh Start check instead of after.
+  - `_day_end()` also checks overdraft weeks. They change only at the weekend, which has already checked them.
+
+### 11.3 Saves: no change now
+
+**`SAVE_VERSION` stays as it is, and no PR here adds, renames or removes a saved key.** Every save made before a second path exists is a career save, so nothing is lost by waiting. The PR that adds the second path adds one key for the path and a migration step that sets it to `"career"` in every older save. `_pick_path()` then reads that key. Doing it now would add a migration and a fixture for a value that can only be `"career"`.
+
+Saved names stay even where they no longer fit. `employment.skip_days_left` and `career.stress_warned` are shared rules with career names, and a tidier name isn't worth a migration.
+
+### 11.4 Events on a path with no employer
+
+- **The path chooses first.** `allows_event()` filters the random pool, and `planned_events()` lists the planned cards. The default allows none, so no career event can appear at random on another path.
+- **The engine answers only the 11 shared conditions:** `weekday`, `weekday_in`, `block`, `quarter_day`, `stress_gte`, `energy_lt`, `clout_gte`, `skill_gte`, `flags_all`, `flags_none` and `days_since_flag_gte`.
+- **The other 20 go to `event_condition()`**, and only `CareerPath` knows them. On any other path **they are false, whatever value they ask for**: `tier`, `days_at_employer_gte`, and also `on_call: false` and `level_max: 4`. A missing job must never make an event eligible. In an if/else, the `else` outcome is used.
+- **Between jobs, nothing changes.** `CareerPath` keeps today's answers: `tier` and `days_at_employer_gte` are false, `level_min` and `rep_gte` read the last job, and `on_call: false` is true.
+- **Chained cards skip the pool filter.** Of today's 28 chained events, 26 have a career condition and would drop themselves. `EV_LRN_EARLY_EXPERT` and `EV_ONCALL_POSTMORTEM` have none and would show up on the new path. The PR that adds a second path must clear `event_state.chains` when the player changes path.
+- **Effects stay in the engine.** An effect only runs from a card that was shown. The first path with its own effects adds the hook for them.
+- The validator and the key lists don't change. For a new condition, §6.2 step 2 becomes: put a shared one in `_cond()`, a career one in `CareerPath.event_condition()`.
+
+### 11.5 Order of work
+
+Five PRs, one engineer, in this order, because most of them touch `sim.gd`. Event and balance PRs can continue alongside. Each PR leaves career play identical and includes the proof in §11.6. Tests may change which object they call, never what they expect.
+
+| PR | What | Files |
+|---|---|---|
+| 1. Proof tool | `run_bot` gets `--hash` (per seed, one hash covering the save after every step) and `--force-let-go DAY`, and exits 1 on an option it doesn't know. Today it ignores one, so a mistyped option looks like a pass. Ordinary bot runs rarely lose a job: 3 of 550 careers ended unemployed. | `tools/run_bot.gd` |
+| 2. Moves only | No logic edits. On-call, meetings and the standup helpers go to `work_week.gd` (`WorkWeek`, career). Burnout and days away go to `time_off.gd` (`TimeOff`, shared). `EventEngine._add_task()` goes to `SprintModel`. | new `work_week.gd`, `time_off.gd`; `sim.gd`, `week_cycle.gd`, `career_model.gd`, `sprint_model.gd`, `event_engine.gd`; callers in `tools/` |
+| 3. Day, week and money | `PathModel` and `CareerPath` with every function except the event, tray and screen ones. Shared counter reset moves to `Sim`. | new `path_model.gd`, `career_path.gd`; `sim.gd`, `week_cycle.gd`, `time_off.gd`, `career_model.gd` |
+| 4. Events | §11.4. | `event_engine.gd`, both path files, `docs/EVENTS.md` (line references) |
+| 5. Tray, screens and guards | `actions()`, `works_from_home()`, `calendar_note()`, `next_step()`, and the two tests below. §2, §6.2, §10 and this section describe the result. | `action_tray.gd`, `sim.gd`, both path files, `hub.gd`, `office_view.gd`, `run_tests.gd`, `ARCHITECTURE.md`, `README.md` |
+
+The two tests in PR 5 keep the split in place:
+1. **No new checks.** `run_tests` fails if `employed()` appears in `sim.gd` (outside its definition and the `debug_*` hooks), `week_cycle.gd`, `time_off.gd`, `event_engine.gd`, `action_tray.gd` or `office_view.gd`, or if anything outside `scripts/core/` uses `sim.path`.
+2. **An empty path works.** A plain `PathModel` plays 130 days from the middle of a career without getting stuck, and `st.job`, `st.career`, `st.sprint` and `st.job_market` don't change. This passed in the throwaway copy.
+
+### 11.6 Proof that career play is unchanged
+
+Run from the PR's checkout. `BEFORE` is a second checkout of the commit the branch started from.
+
+```bash
+BEFORE=../swestory-before
+git worktree add --detach "$BEFORE" "$(git merge-base origin/main HEAD)"
+
+bots() {  # $1 = checkout, $2 = output file
+  ( cd "$1" && godot --headless --editor --quit >/dev/null 2>&1
+    for s in balanced steady grinder lazy random; do
+      godot --headless --script res://tools/run_bot.gd -- --style $s --seeds 100 --days 360 --roundtrip --ratings --verbose "${HASH[@]}"
+      godot --headless --script res://tools/run_bot.gd -- --style $s --seeds 20 --days 360 --roundtrip --verbose "${HASH[@]}" "${LOSE[@]}"
+    done
+    godot --headless --script res://tools/run_bot.gd -- --seeds 50 --days 360 --roundtrip --treats --force-pip 40 --force-burnout 70,80 --verbose "${HASH[@]}"
+  ) > "$2" 2>&1
+}
+HASH=(--hash); LOSE=(--force-let-go 45)   # arrays, because zsh passes an unquoted "$LOSE" as one argument
+bots "$BEFORE" /tmp/before.txt; bots . /tmp/after.txt
+cmp /tmp/before.txt /tmp/after.txt && echo SAME
+grep -c '^failures: 0$' /tmp/after.txt              # 11: every run finished
+grep -c '^careers let go 20/20;' /tmp/after.txt     # 5: every career in the five LOSE runs lost the job
+
+godot --headless --script res://tools/run_tests.gd
+godot --headless --script res://tools/validate_events.gd
+godot --headless --script res://tools/tests/event_validator_test.gd
+```
+
+- `cmp` must print nothing, then `SAME`, and the two counts must be 11 and 5. CI must be green, including the scene tests.
+- **PR 1 adds the two options, so `BEFORE` doesn't have them.** Compare with `HASH=(); LOSE=()`, where the second count is 0. Then set both as above and run `bots . /tmp/after.txt` again: the counts must be 11 and 5.
+- **The hash also proves the random order.** The save holds `rng_state`, so one extra, missing or reordered draw changes every hash after it. Swapping two calls in the throwaway copy changed the hash of every seed.
+- The order that matters: in `start_day()`, job switch, on-call week, meetings, sprint cards, postings; in `end_day()`, on-call roll, review, promotion, layoff.
+- PR 5 also needs captures of the hub at work, between jobs and at the weekend, before and after.
+
+### 11.7 What we leave alone
+
+- **`career_model.gd`, `job_market.gd`, `next_step.gd` and `sprint_model.gd` keep their own `employed()` checks.** They are career code, where the question has one meaning.
+- **Career screens:** the task card, the day tray layout, the Tasks sheet, the offer card and Profile. A second path brings its own, chosen in one place in `hub.gd`. Hiding career widgets behind more questions would grow the interface for no gain.
+- **The bot and the debug menu.** They play and test the career. A second path gets its own bot.
+- **The `st.job.is_empty()` guards** (10). Losing a job keeps the job record, so they never trigger during play.
+- **End of Day and the event card** still list Reputation and Tech Debt. Lines with no change are already hidden.
+- **Save keys, event ids, effect code and balance numbers.**
+
+### 11.8 Questions about the company path
+
+None of these block the work. The defaults hold until the design says otherwise.
+
+| Question | Default |
+|---|---|
+| Is the job record kept while the player runs a company? | Yes, kept and paused, as after a layoff. Progress at the level isn't lost. |
+| Does `employment.status` get a new value? | No. The path is its own key. Status says `"unemployed"`, so a check we missed finds no job. |
+| What happens to waiting career things when the path changes? | Cleared in one function: chains, booked help sessions, interviews, the offer, the pending switch, meeting changes, light days, booked days away (`skip_days_left`). |
+| Do burnout, days away and the weekend work the same? | Yes, they are shared. The path supplies its own warning and tip. |
+| Does it use the 10-day and 30-day periods? | Yes. Shared counters still reset every 30 days. |
+| Is there an evening turn? | The company design decides. If it has none, the PR that adds the path lets an empty `actions("evening")` go straight to the day end, with no new hook. The career never returns an empty list, so nothing changes for it. Until that PR, the evening list needs an always-enabled action too. |
+| Can Fresh Start happen during a company? | No. The company ends first, and the player returns to the career. |
