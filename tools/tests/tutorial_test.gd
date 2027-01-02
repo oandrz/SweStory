@@ -239,6 +239,34 @@ func _check_sheets_and_auto() -> void:
 	await _tap_control(hub.tutorial.bubble.got_it_btn)
 	await get_tree().create_timer(0.6).timeout
 	check(sim.st.block > turn or sim.st.stage == "evening", "Auto didn't go on after Got it")
+	# Auto takes the day's last turn: it goes off in the Evening, also under the evening tip, and the
+	# next day is the player's own.
+	await _go_to("hub_bars")
+	await _tap_control(hub.tutorial.bubble.got_it_btn)
+	sim.st.block = 2
+	sim.st.day_state.block_kind = "work"
+	sim.st.day_state.last_action = "review"
+	sim.st.stats.energy = 100.0
+	sim.st.stats.stress = 0.0
+	await _changed()
+	hub.auto_btn.button_pressed = true
+	await get_tree().create_timer(0.6).timeout
+	check(sim.st.stage == "evening" and _tip() == "evening", "after Auto's last turn: %s, tip '%s'" % [sim.st.stage, _tip()])
+	check(not hub.auto_on and not hub.auto_btn.button_pressed, "Auto stays on in the Evening under the tip")
+	while _tip() != "day_done":
+		await _do_what_it_says()
+	hub._act("review", {})
+	await _frames(4)
+	await _tap_control(hub.tutorial.bubble.got_it_btn)
+	turn = sim.st.block
+	await get_tree().create_timer(0.8).timeout
+	check(sim.st.block == turn, "Auto took turn %d of the next day by itself" % turn)
+	# Replay while a tip is up.
+	await _go_to("hub_bars")
+	hub.tutorial.replay()
+	check(not hub.tutorial.visible, "a tip is still up after Replay")
+	await _frames(4)
+	await _go_to("hub_bars")
 	# Without tips it runs as before.
 	await _tap_control(hub.tutorial.bubble.skip_btn)
 	check(not hub.tutorial.holds_auto(), "Auto waits after Skip")

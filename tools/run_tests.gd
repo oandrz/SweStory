@@ -81,6 +81,7 @@ func _init() -> void:
 	test_oin180_planning_ends_together()
 	test_oin180_bars_in_the_evening()
 	test_oin180_windows()
+	test_oin180_day_offset()
 	test_oin180_replay()
 	test_oin180_file()
 	for f in failures:
@@ -2106,6 +2107,22 @@ func test_oin180_windows() -> void:
 	check(not p.close_if_over(0) and not p.note_work(0), "OIN-180 a replay that hasn't begun is over")
 	check(p.begin_window(20) and not p.begin_window(21) and p.window_day == 20, "OIN-180 a replay began on day %d" % p.window_day)
 	check(not p.close_if_over(29) and p.close_if_over(0), "OIN-180 a replay goes on into New Game+")
+
+
+## day_offset counts from the day the "after" step ended, not from the first day of the window.
+func test_oin180_day_offset() -> void:
+	var when := {"no_modal": true}
+	var p := TutorialProgress.new({"window_days": 9, "replay_window_days": 9, "steps": [
+		{"id": "first", "when": when, "ends": ["got_it"]},
+		{"id": "later", "after": "first", "when": {"no_modal": true, "day_offset": 2}, "ends": ["got_it"]}]})
+	var sim: Sim = fresh()[0]
+	sim.st.modals = []
+	p.restart(0, false)
+	sim.st.day = 3
+	p.finish(p.due(sim), ["got_it"], 3)
+	for row in [[3, ""], [4, ""], [5, "later"], [6, "later"]]:
+		sim.st.day = row[0]
+		check(p.due(sim).get("id", "") == row[1], "OIN-180 first ended on day 3, on day %d the tip is '%s'" % [row[0], p.due(sim).get("id", "")])
 
 
 ## A replay waits for a Sprint Planning, counts its ten days from there, and ends the morning after.

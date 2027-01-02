@@ -113,6 +113,7 @@ func replay() -> void:
 	progress.restart(TutorialProgress.NOT_STARTED, true)
 	_save(progress)
 	tip = {}
+	_hide()
 	hub.show_toast_on_top(Data.s("tutorial.replay_toast"))
 	update_soon()
 

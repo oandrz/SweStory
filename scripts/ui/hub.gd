@@ -633,11 +633,13 @@ func act_with_params(id: String, params: Dictionary) -> void:
 
 
 func _maybe_auto() -> void:
-	if not auto_on or _auto_pending or tutorial.holds_auto():
+	if not auto_on or _auto_pending:
 		return
 	if sim.st.stage != "block_action" or not sim.current_modal().is_empty() or sim.st.day_state.block_kind != "work":
 		if sim.st.stage == "evening":
 			auto_btn.button_pressed = false
+		return
+	if tutorial.holds_auto():  # after the Evening check: Auto goes off there, also under a tip
 		return
 	var last: String = sim.st.day_state.get("last_action", "")
 	if last == "" or not sim.action_enabled(last) or last in ["learn"]:
