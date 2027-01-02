@@ -897,6 +897,11 @@ func standup_badges() -> String: return work_week.standup_badges()
 
 # ---- PathModel forwarders (bodies in the current path, scripts/core/career_path.gd) ----
 func weekly_expenses() -> float: return path.weekly_expenses()
+func calendar_note() -> String: return path.calendar_note()
+func next_promotion_step() -> Dictionary: return path.next_step()
+## The office view shows home: the weekend, a day away, or a path that works from home.
+func at_home() -> bool:
+	return st.stage in ["weekend_action", "weekend_end"] or bool(st.day_state.get("skipped", false)) or path.works_from_home()
 
 
 # ---- TimeOff forwarders (bodies in scripts/core/time_off.gd) ----
@@ -940,7 +945,6 @@ func quarter_share() -> float: return career_model.quarter_share()
 func rating_info(id: String) -> Dictionary: return career_model.rating_info(id)
 func promotion_requirements() -> Array: return career_model.promotion_requirements()
 func promotion_checklist() -> Array: return career_model.promotion_checklist()
-func next_promotion_step() -> Dictionary: return next_step.next_promotion_step()
 func _promotion_check() -> bool: return career_model._promotion_check()
 func promotion_committee_chance(extra_q := 0) -> float: return career_model.promotion_committee_chance(extra_q)
 func promotion_committee_row() -> float: return career_model.promotion_committee_row()

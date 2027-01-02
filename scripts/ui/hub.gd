@@ -384,9 +384,8 @@ func _place_banners(bottom: bool) -> void:
 func refresh() -> void:
 	if sim == null or sim.st.is_empty():
 		return
-	calendar_label.text = sim.calendar_label()
-	if not sim.employed():
-		calendar_label.text = Data.s("hub.calendar_unemployed") % maxi(1, int(sim.st.employment.unemployed_weeks))
+	var note := sim.calendar_note()
+	calendar_label.text = note if note != "" else sim.calendar_label()
 	var blk := int(sim.st.block)
 	for i in 4:
 		pips[i].color = UIKit.BUTTER if i == blk and not sim.st.stage.begins_with("weekend") else (UIKit.TEAL if i < blk else UIKit.MUTED)

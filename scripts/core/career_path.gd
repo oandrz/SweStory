@@ -209,3 +209,31 @@ func _hook_condition(name: String) -> bool:
 				return false
 			return not sim.on_call() and not sim._oncall_for_week(sim.week_abs() + 1)
 	return false
+
+
+# ---- tray and screens ------------------------------------------------------------------------
+## Between jobs the day tray is the job hunt's; at work it is the day tray order (GDD 6.2). Read from
+## the turn kind set at the turn's start, so the list never changes in the middle of a turn.
+func actions(stage: String) -> Array:
+	match stage:
+		"day":
+			if String(st.day_state.block_kind) == "unemployed":
+				return ["job_search", "learn", "side_project", "rest", "walk"]
+			return sim.day_tray_order()
+		"evening": return ["go_home", "overtime", "study", "hang_out", "job_search"]
+		"weekend": return ["rest", "study", "social", "side_project", "blog_post", "job_search", "treat"]
+	return []
+
+
+func works_from_home() -> bool:
+	return not sim.employed()
+
+
+func calendar_note() -> String:
+	if sim.employed():
+		return ""
+	return D.s("hub.calendar_unemployed") % maxi(1, int(st.employment.unemployed_weeks))
+
+
+func next_step() -> Dictionary:
+	return sim.next_step.next_promotion_step()

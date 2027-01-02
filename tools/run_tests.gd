@@ -97,6 +97,8 @@ func _init() -> void:
 	test_oin180_day_offset()
 	test_oin180_replay()
 	test_oin180_file()
+	test_oin253_no_new_employment_checks()
+	test_oin253_empty_path()
 	for f in failures:
 		printerr("FAIL: ", f)
 	print("%d checks passed, %d failed" % [passed, failures.size()])
@@ -3251,3 +3253,65 @@ func test_oin178_pip_review_fixes() -> void:
 		q.st.sprint.pip_escapes_start = start
 		q.st.quarter_counters.escaped_bugs = start + 1.5
 		check(q.career_model.pip_escapes() == 1, "1.5 bugs from %.1f counted as %d" % [start, q.career_model.pip_escapes()])
+
+
+# =====================================================================================
+# OIN-253: the career behind one boundary (ARCHITECTURE.md §11)
+# =====================================================================================
+## Shared code asks the path, never "is the player employed?". employed() is for career code: sim.gd
+## keeps it only in its definition and the debug hooks. And only scripts/core/ talks to the path.
+func test_oin253_no_new_employment_checks() -> void:
+	var call := RegEx.create_from_string("(?<![A-Za-z_])employed\\(\\)")  # not unemployed()
+	for f in ["scripts/core/sim.gd", "scripts/core/week_cycle.gd", "scripts/core/time_off.gd", "scripts/core/event_engine.gd",
+			"scripts/core/action_tray.gd", "scripts/ui/office_view.gd"]:
+		var fn := ""
+		var found: Array = []
+		var lines := FileAccess.get_file_as_string("res://" + f).split("\n")
+		for i in lines.size():
+			var line := lines[i]
+			if line.begins_with("func ") or line.begins_with("static func "):
+				fn = line.trim_prefix("static ").trim_prefix("func ").get_slice("(", 0)
+			if call.search(line) == null:
+				continue
+			if f == "scripts/core/sim.gd" and (fn == "employed" or fn.begins_with("debug_")):
+				continue
+			found.append("%s:%d" % [f, i + 1])
+		check(found.is_empty(), "OIN-253: employed() in shared code, ask the path instead (ARCHITECTURE.md §11): %s" % ", ".join(found))
+	var re := RegEx.create_from_string("sim\\s*\\.\\s*path\\b")
+	var files := _script_files()
+	for dir in ["res://tools/", "res://tools/tests/", "res://tools/dev/"]:
+		for f in DirAccess.get_files_at(dir):
+			if f.ends_with(".gd") and dir + f != "res://tools/run_tests.gd":
+				files.append(dir + f)
+	for f: String in files:
+		if f.begins_with("res://scripts/core/"):
+			continue
+		check(re.search(FileAccess.get_file_as_string(f)) == null, "OIN-253: %s uses sim.path; only scripts/core/ may, screens use Sim's forwarders" % f)
+
+
+## A path that does nothing still plays: from the middle of a career, a plain PathModel plays 130 days
+## without getting stuck, and leaves the career's state alone.
+func test_oin253_empty_path() -> void:
+	var a: Array = fresh(253)
+	var sim: Sim = a[0]
+	var bot: BalancedBot = a[1]
+	check(play_days(sim, bot, 60), "OIN-253 empty path: the career got stuck before the switch")
+	var guard := 0
+	while (not sim.current_modal().is_empty() or String(sim.st.stage) != "block_action") and guard < 1000:
+		guard += 1
+		bot.step()
+	sim.path = PathModel.new(sim)
+	# Changing path clears the career's chained cards (ARCHITECTURE.md §11.4).
+	sim.st.event_state.chains = []
+	var before := {}
+	for k in ["job", "career", "sprint", "job_market"]:
+		before[k] = JSON.stringify(Sim.normalize(sim.st[k]), "", true)
+	var day0 := int(sim.st.day)
+	var rb := BalancedBot.new(sim, "random", 253)
+	var ok := rb.play_until_day(day0 + 130) >= 0
+	check(ok and int(sim.st.day) >= day0 + 130, "OIN-253 empty path: stuck at day %d stage %s" % [int(sim.st.day), sim.st.stage])
+	for k in before:
+		check(JSON.stringify(Sim.normalize(sim.st[k]), "", true) == before[k], "OIN-253 empty path: st.%s changed" % k)
+	check(sim.at_home() and sim.calendar_note() == "" and sim.next_promotion_step().text == "", "OIN-253 empty path: screen defaults wrong")
+	check(sim.available_actions().size() >= 1, "OIN-253 empty path: empty tray")
+

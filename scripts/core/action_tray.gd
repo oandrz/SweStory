@@ -5,6 +5,8 @@ extends SimModel
 
 
 ## Returns the tray for the current stage: [{id, label, enabled, reason, energy, stress, money, mode}].
+## A booked turn (meeting, interview, help session) offers its one action; otherwise the current
+## path lists the actions (PathModel.actions(), ARCHITECTURE.md §11).
 func available_actions() -> Array:
 	var out: Array = []
 	if not st.modals.is_empty():
@@ -18,11 +20,8 @@ func available_actions() -> Array:
 				out.append(_act_entry("interview", true, "", "meeting"))
 			elif kind.begins_with("forced_"):
 				out.append(_act_entry(kind.trim_prefix("forced_"), true, "", "meeting"))
-			elif kind == "unemployed":
-				for id in ["job_search", "learn", "side_project", "rest", "walk"]:
-					out.append(_day_entry(id))
 			else:
-				for id in day_tray_order():
+				for id in sim.path.actions("day"):
 					out.append(_day_entry(id))
 		"evening":
 			var fe = st.day_state.forced_evening
@@ -30,10 +29,10 @@ func available_actions() -> Array:
 				var fid: String = fe if fe is String else String(fe.action)
 				out.append(_act_entry("forced_evening", true, "", "evening", fid))
 			else:
-				for id in ["go_home", "overtime", "study", "hang_out", "job_search"]:
+				for id in sim.path.actions("evening"):
 					out.append(_evening_entry(id))
 		"weekend_action":
-			for id in ["rest", "study", "social", "side_project", "blog_post", "job_search", "treat"]:
+			for id in sim.path.actions("weekend"):
 				out.append(_weekend_entry(id))
 	return out
 

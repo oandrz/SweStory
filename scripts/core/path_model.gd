@@ -95,3 +95,31 @@ func event_tag_weights() -> Dictionary:
 ## value it asks for: a missing job must never make an event eligible.
 func event_condition(_key: String, _value) -> bool:
 	return false
+
+
+# ---- tray and screens ------------------------------------------------------------------------
+## Action ids for the tray: `stage` is "day", "evening" or "weekend". The day and weekend lists
+## need at least one action that is always enabled, or the player is stuck. The evening list needs
+## one too, until a path with no evening turn lets an empty list go straight to the day end (§11.8).
+func actions(stage: String) -> Array:
+	match stage:
+		"day": return ["rest"]
+		"evening": return ["go_home"]
+		"weekend": return ["rest"]
+	return []
+
+
+## True when the office view shows home on a workday.
+func works_from_home() -> bool:
+	return true
+
+
+## Shown on the hub instead of the date, or "" for the date.
+func calendar_note() -> String:
+	return ""
+
+
+## The hub's next-step strip, in NextStep.next_promotion_step()'s shape. Empty text hides nothing
+## and shows nothing.
+func next_step() -> Dictionary:
+	return {"key": "", "text": "", "how": "", "tap": "", "goal": "", "done": "", "met": [], "job": ""}

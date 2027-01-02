@@ -343,7 +343,7 @@ func rows() -> int:
 func update_state(sim: Sim) -> void:
 	if sim == null or sim.st.is_empty():
 		return
-	var at_home: bool = sim.st.stage in ["weekend_action", "weekend_end"] or not sim.employed() or sim.st.day_state.get("skipped", false)
+	var at_home: bool = sim.at_home()
 	office.visible = not at_home
 	home.visible = at_home
 	var evening: bool = sim.st.stage in ["evening", "day_end", "day_rollover", "weekend_start"] or int(sim.st.block) >= 3
