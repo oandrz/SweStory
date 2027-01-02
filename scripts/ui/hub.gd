@@ -394,10 +394,9 @@ func _refresh_banners() -> void:
 	var list: Array = []
 	if sim.overdrawn():
 		list.append([Data.s("hub.banner_overdrawn"), UIKit.CORAL])
-	if sim.on_performance_plan():
-		list.append([Data.s("hub.banner_pip_now"), UIKit.CORAL])
-	elif sim.employed() and sim.st.job.pip.active:
-		list.append([Data.s("hub.banner_pip_next"), UIKit.CORAL])
+	var pip := sim.pip_banner()
+	if pip != "":
+		list.append([pip, UIKit.CORAL])
 	if sim.on_call():
 		list.append([Data.s("hub.banner_oncall"), UIKit.AMBER])
 	for b in list.slice(0, 2):

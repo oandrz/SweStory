@@ -403,8 +403,9 @@ func _check_task_done_and_payday() -> void:
 func _check_bad_news() -> void:
 	var career := func() -> CareerModel: return sim.career_model
 	var cases := {
-		"Performance Plan": func():
+		"Performance plan": func():
 			sim.st.job.rep = 1.0
+			sim.st.job.low_streak = 1
 			sim.st.job.sprints_this_quarter_here = 3
 			sim.st.quarter_counters.committed_points = 50.0
 			career.call()._quarter_end(),
@@ -412,8 +413,8 @@ func _check_bad_news() -> void:
 		"Extended leave": func():
 			sim.st.quarter_counters.burnouts = 1
 			career.call()._start_burnout(),
-		"Let Go": func(): career.call()._let_go(),
-		"Laid Off": func(): career.call().layoff(),
+		"Let go": func(): career.call()._let_go(),
+		"Laid off": func(): career.call().layoff(),
 		"fresh_start": func(): career.call()._fresh_start(),
 	}
 	check(cases.keys() == Data.audio.music.dip.cards, "the dip cards in data/audio.json are not the ones tested")
@@ -448,7 +449,7 @@ func _check_bad_news() -> void:
 	sim.career_model._let_go()
 	sim.changed.emit()
 	await _step()
-	check(Sound._dipped, "the music did not dip for Let Go")
+	check(Sound._dipped, "the music did not dip for Let go")
 	main.hub.save_and_quit()
 	await _frames(2)
 	check(not Sound._dipped, "the music stayed dipped on the title screen")
@@ -466,7 +467,7 @@ func _check_bad_news() -> void:
 	check(absf(linear_to_db(fading._music.volume_linear) - float(dip.db)) < 0.1, "a dip during the fade-in ended at %.2f" % fading._music.volume_linear)
 	fading.free()
 
-	# A failed PIP sprint: the review pays, but Let Go is next, so no payday. A passed one pays.
+	# A failed plan sprint: the review pays, but Let go is next, so no payday. A passed one pays.
 	for passed_pip in [false, true]:
 		await _new_day()
 		sim.st.sprint.pip_sprint = true
@@ -483,7 +484,7 @@ func _check_bad_news() -> void:
 		check(not Sound._dipped, "the music dipped for a Sprint Review")
 		sim.resolve_modal({})
 		await _step()
-		check(sim.current_modal().get("title", "") == ("PIP passed" if passed_pip else "Let Go"), "no PIP result card")
+		check(sim.current_modal().get("title", "") == (Data.s("career.pip_pass_title") if passed_pip else Data.s("career.let_go_title")), "no PIP result card")
 		_expect(["card"], "the PIP result")
 		check(Sound._dipped == not passed_pip, "wrong music level for the PIP result")
 	await _new_day()

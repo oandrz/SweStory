@@ -251,6 +251,30 @@ static func _migrate_2_to_3(d: Dictionary) -> Dictionary:
 	for m in d.get("modals", []):
 		if m is Dictionary and String(m.get("type", "")) == "info" and not m.has("tip_label"):
 			m.tip_label = ""
+	# OIN-178 performance plan: low_streak counts Needs Improvement ratings in a row, so an old save
+	# starts from the ones at the end of its rating history. A plan already running carries on
+	# under the new goals, with its one extension still unused. The old goal list goes.
+	if d.get("job") is Dictionary and not d.job.is_empty():
+		var pip = d.job.get("pip")
+		if not pip is Dictionary:
+			pip = {"active": false}
+			d.job.pip = pip
+		if not d.job.has("low_streak"):
+			var n := 0
+			var hist = d.job.get("rating_history", [])
+			if hist is Array:
+				for i in range(hist.size() - 1, -1, -1):
+					if String(hist[i]) != "ni":
+						break
+					n += 1
+			# Under the old rules two low reviews in a row always started a plan, so two or more
+			# with no plan running means that plan was passed: the run starts again.
+			if n >= 2 and not bool(pip.get("active", false)):
+				n = 0
+			d.job.low_streak = n
+		pip.erase("goals")
+		if not pip.has("extensions"):
+			pip.extensions = 0
 	# OIN-203: leave and sick days (check-in) and first-burnout days (quarter target). Leave
 	# before the update counts as zero.
 	for k in ["leave_days", "burnout_days"]:
@@ -889,8 +913,9 @@ func sprint_target() -> float: return sprint_model.sprint_target()
 func committed_target() -> float: return sprint_model.committed_target()
 func quality_scaled_text(breakdown: Dictionary) -> String: return career_model.quality_scaled_text(breakdown)
 func pip_standup_line() -> String: return career_model.pip_standup_line()
+func pip_banner() -> String: return career_model.pip_banner()
 func on_performance_plan() -> bool: return career_model.on_performance_plan()
-func pip_points_goal() -> float: return career_model.pip_points_goal()
+func pip_goal() -> int: return career_model.pip_goal()
 func planning_targets(m: Dictionary) -> Dictionary: return sprint_model.planning_targets(m)
 func planning_valid(m: Dictionary, chosen_count: int, total: float) -> bool: return sprint_model.planning_valid(m, chosen_count, total)
 func take_home_per_sprint() -> float: return sprint_model.take_home_per_sprint()
@@ -984,7 +1009,7 @@ func debug_burnout() -> void:
 
 func debug_pip() -> void:
 	if employed():
-		st.job.pip = {"active": true, "goals": ["Deliver 100% of capacity", "50% of points are features", "At most 1 escaped bug"]}
+		st.job.pip = {"active": true, "extensions": 0}
 		changed.emit()
 
 

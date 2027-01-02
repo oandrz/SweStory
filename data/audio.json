@@ -10,10 +10,10 @@
 			"db": -10.0,
 			"down_seconds": 0.6,
 			"up_seconds": 1.5,
-			"cards": ["Performance Plan", "Burnout", "Extended leave", "Let Go", "Laid Off", "fresh_start"]
+			"cards": ["Performance plan", "Burnout", "Extended leave", "Let go", "Laid off", "fresh_start"]
 		}
 	},
-	"payday_not_before": ["Let Go"],
+	"payday_not_before": ["Let go"],
 	"priority_window_ms": 150,
 	"sounds": {
 		"tap": {"files": ["res://audio/sfx/sfx_ui_tap.wav"], "priority": 1},

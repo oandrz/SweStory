@@ -55,7 +55,7 @@ func _state(out: Dictionary) -> bool:
 		out.tap = "job_board"
 	elif sim.on_performance_plan():
 		out.key = "pip_now"
-		out.text = D.s("next_step.pip_now") % [int(float(st.sprint.delivered) + 0.001), int(ceil(sim.pip_points_goal() - 0.001))]
+		out.text = D.s("next_step.pip_now") % [int(float(st.sprint.delivered) + 0.001), sim.pip_goal()]
 		out.tap = "tasks"
 	elif st.job.pip.active:
 		out.key = "pip_next"

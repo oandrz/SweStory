@@ -9,7 +9,7 @@ A cozy pixel-art management sim about a software engineer's career, built in **G
 - **Stats** (GDD 2): energy, stress, money, reputation, clout and team debt, plus five skills that level up on the 50·n² XP curve.
 - **Work loop** (GDD 3.2): Sprint Planning (plan 50-150% of what the team expects), tasks, bugs and hotfixes, tech debt, Sprint Reviews and pay.
 - **Career** (GDD 3.4-3.7): quarterly performance reviews, promotions from L1 Junior to L4 Staff (with the Staff Project), on-call weeks, and job switching between Pebblebyte, Harborline and Omnistack (job board, interviews, offers, counter-offers).
-- **Failure states** (GDD 3.9): burnout and extended leave, PIP, Let Go, layoff, unemployment, overdraft, and Fresh Start leading to New Game+.
+- **Failure states** (GDD 3.9): burnout and extended leave, performance plan (after two low reviews in a row), Let go, layoff, unemployment, overdraft, and Fresh Start leading to New Game+.
 - **All 41 events** from the GDD catalogue, loaded from JSON, with skill checks, chained events and the CI validator.
 - **Desk Shop**, books, courses and treats (GDD 5.2).
 - **Save/load**: a single JSON slot including the RNG state. Autosaves every day and after reviews. Writes are atomic, and the previous save is kept as `save.json.bak` for recovery.
