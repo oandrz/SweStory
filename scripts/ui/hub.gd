@@ -513,6 +513,8 @@ func _maybe_auto() -> void:
 # Toasts, tooltips, debug
 # =====================================================================================
 func _queue_toast(t: String) -> void:
+	if not is_inside_tree():
+		return  # engine shutting down (a save failing at exit): nothing can be shown
 	_toasts.append(t)
 	if not _toast_busy:
 		_next_toast()
