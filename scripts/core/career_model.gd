@@ -46,9 +46,7 @@ func _quarter_end() -> void:
 		if not promoted and not on_leave_now() \
 				and rng.randf() < float(sim.employer().get("layoff_chance", 0.0)):
 			events.try_scheduled("EV_TEAM_LAYOFF")
-	# 7.6 Quarterly counters reset.
-	st.quarter_counters = sim._empty_quarter_counters()
-	st.inventory.treats_used_quarter = 0
+	# 7.6 Quarterly counters reset. The shared ones are reset by Sim._reset_quarter_counters().
 	if not st.job.is_empty():
 		st.job.level_sprints_q = 0
 		st.job.sprints_this_quarter_here = 0

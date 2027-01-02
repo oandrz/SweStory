@@ -64,7 +64,7 @@ CI (`.github/workflows/ci.yml`) runs the validator, the test suite and a 10-seed
 | Path | What |
 |---|---|
 | `data/` | **All designer-tunable content.** `balance.json` (every constant from GDD 1-5), `events/*.json` (96 events), `employers.json`, `shop.json`, `tasks.json` (task titles), `audio.json` (which sound plays when), `strings/en.json` (UI text), `cosmetics.json` (empty schema, GDD 8.4). |
-| `scripts/core/` | `sim.gd`: the rules engine (pure logic, no nodes, no file IO): state, calendar, day pipeline and public API, with the rules split into `week_cycle.gd`, `work_week.gd`, `time_off.gd`, `sprint_model.gd`, `career_model.gd`, `next_step.gd`, `job_market.gd` and `action_tray.gd` (ARCHITECTURE.md §10). `event_engine.gd`: conditions, selection and effects. `data.gd` (autoload `Data`) and `game.gd` (autoload `Game`: save file and settings). |
+| `scripts/core/` | `sim.gd`: the rules engine (pure logic, no nodes, no file IO): state, calendar, day pipeline and public API, with the rules split into `week_cycle.gd`, `work_week.gd`, `time_off.gd`, `path_model.gd` and `career_path.gd` (what the current way of playing does, §11), `sprint_model.gd`, `career_model.gd`, `next_step.gd`, `job_market.gd` and `action_tray.gd` (ARCHITECTURE.md §10). `event_engine.gd`: conditions, selection and effects. `data.gd` (autoload `Data`) and `game.gd` (autoload `Game`: save file and settings). |
 | `scripts/ui/` | Office Hub, office scene, modal layer, debug menu, title and avatar creator. The UI is built in code with the art pack theme. |
 | `scripts/bot/` | Auto-play bot used by tests, balance runs and the debug menu. |
 | `tools/` | Headless validator, tests, bot runner and the art resource builders. |

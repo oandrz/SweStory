@@ -10,7 +10,8 @@
 ## Sim owns the state, the calendar, the day pipeline (advance()) and the public API. The game
 ## rules live in helper models that work on the same `st` (ARCHITECTURE.md §10): WeekCycle,
 ## WorkWeek, TimeOff, SprintModel, CareerModel, JobMarket and ActionTray, plus EventEngine for events. Their
-## public methods are forwarded below, so callers only ever talk to Sim.
+## public methods are forwarded below, so callers only ever talk to Sim. Where a shared rule needs
+## to know what the player is doing, it asks `path` (PathModel; today always CareerPath, §11).
 class_name Sim
 extends RefCounted
 
@@ -39,6 +40,8 @@ var career_model: CareerModel
 var next_step: NextStep
 var job_market_model: JobMarket
 var action_tray: ActionTray
+## The current path (ARCHITECTURE.md §11). For scripts/core/ only; screens use Sim's forwarders.
+var path: PathModel
 var _day_snapshot: Dictionary = {}
 
 
@@ -53,6 +56,7 @@ func _init(data) -> void:
 	next_step = NextStep.new(self)
 	job_market_model = JobMarket.new(self)
 	action_tray = ActionTray.new(self)
+	path = _pick_path()
 
 
 # =====================================================================================
@@ -101,8 +105,14 @@ func _init_state(player_name: String, avatar: Dictionary, seed_value: int) -> vo
 	}
 	for s in SKILLS:
 		st.skills[s] = {"lvl": 1, "xp": 0}
+	path = _pick_path()
 	career_model._start_job(String(start.employer), int(start.level), -1.0, true)
 	st.job.rep = float(start.rep)
+
+
+## Which path the state is on. Always the career until a second path exists (ARCHITECTURE.md §11.3).
+func _pick_path() -> PathModel:
+	return CareerPath.new(self)
 
 
 func _empty_sprint() -> Dictionary:
@@ -152,6 +162,7 @@ func load_save(d: Dictionary) -> bool:
 	if m.is_empty():
 		return false
 	st = Sim.normalize(m)
+	path = _pick_path()
 	rng.seed = int(String(st.seed))
 	rng.state = int(String(st.rng_state))
 	events.drop_deleted_event_cards()
@@ -654,22 +665,9 @@ func _day_start() -> void:
 	st.block = 0
 	st.event_state.random_event_today = false
 	_expire_timed()
-
-	if sprint_day() == 1:
-		var ps = st.job_market.pending_switch
-		if ps != null and int(ps.start_day) <= int(st.day):
-			st.job_market.pending_switch = null
-			job_market_model._do_switch(ps.offer)
-	# OIN-213: light days that ran out yesterday end before this week's meetings are placed. Not at
-	# day end, so the last light day can still be given back if it becomes a day away.
-	if int(st.employment.light_days_left) <= 0 and String(st.employment.light_kind) != "":
-		career_model._end_light_days()
 	if weekday() == 0:
 		week_cycle._week_start()
-	if employed() and sprint_day() == 1:
-		sprint_model._sprint_start()
-	if quarter_day() == 1:
-		_quarter_start()
+	path.start_day()
 
 	# Morning energy (GDD 2.3) - the only place the overtime penalty applies.
 	var e := float(D.b("energy.morning_base")) - float(D.b("energy.morning_stress_factor")) * stress()
@@ -699,20 +697,11 @@ func _day_start() -> void:
 			time_off._recovery_stress_step(kind)
 			shown = roundi(stress())
 		push_modal({"type": "away", "kind": kind, "n": n, "total": total, "tip": st.employment.get("tip", ""), "stress": shown})
-		career_model._count_away_today(kind)
+		path.day_away(kind)
 		st.stage = "day_end"
 		return
-	if employed():
-		st.job.days_at_employer = int(st.job.days_at_employer) + 1
-		career_model._count_light_today()
-		career_model._welcome_back_card()
-		push_modal({"type": "standup", "must_show": work_week._standup_must_show(), "badges": standup_badges()})
+	path.start_work()
 	st.stage = "block_start"
-
-
-func _quarter_start() -> void:
-	if employed():
-		job_market_model._refresh_postings()
 
 
 func _block_start() -> void:
@@ -722,15 +711,11 @@ func _block_start() -> void:
 		return
 	ds.block_used = false
 	var key := "%d:%d" % [int(st.day), int(st.block)]
-	ds.block_kind = "work" if employed() else "unemployed"
-	if employed() and st.job.get("meeting_slots", []).has(key):
-		ds.block_kind = "meeting"
+	var booked := ""
 	for fb in st.forced_blocks:
 		if fb.key == key:
-			ds.block_kind = "forced_" + String(fb.action)
-	for iv in st.job_market.interviews:
-		if iv.key == key:
-			ds.block_kind = "interview"
+			booked = "forced_" + String(fb.action)
+	ds.block_kind = path.turn_kind(booked)
 	events.on_block_start()
 	st.stage = "block_action"
 
@@ -752,8 +737,8 @@ func _block_end() -> void:
 func _end_of_block_checks() -> void:
 	if stress() >= float(D.b("stress.burnout_at")):
 		time_off._start_burnout()
-	elif stress() >= float(D.b("stress.warning_at")) and employed() and not bool(st.career.stress_warned):
-		if events.try_scheduled("EV_WB_BURNOUT_WARNING"):
+	elif stress() >= float(D.b("stress.warning_at")) and path.burnout_warning() != "" and not bool(st.career.stress_warned):
+		if events.try_scheduled(path.burnout_warning()):
 			st.day_state.burnout_warned = true
 			st.career.stress_warned = true
 	_rearm_burnout_warning()
@@ -767,9 +752,6 @@ func _rearm_burnout_warning() -> void:
 
 func _day_end() -> void:
 	var ds: Dictionary = st.day_state
-	# 4. On-call night roll.
-	if on_call() and not ds.skipped and not ds.skip_rest and int(st.employment.skip_days_left) == 0:
-		work_week._oncall_roll()
 	# 5. End-of-Day summary.
 	var snap: Dictionary = ds.get("snapshot", _snapshot())
 	var now := _snapshot()
@@ -780,27 +762,18 @@ func _day_end() -> void:
 			"tomorrow_meetings": meetings_on_day(int(st.day) + 1) if weekday() < 4 else 0, "skipped": ds.skipped,
 			"levelups": int(st.quarter_counters.skill_levelups) - int(snap.levelups),
 			"notable": _eod_notable(snap)})
-	# Rep drift (GDD 3.3).
-	if employed() and rep() > float(D.b("rep.drift_above")):
-		add_rep(float(D.b("rep.drift_per_day")))
-	# 6. Sprint Review on day 10/20/30.
-	if employed() and sprint_day() == 10 and st.sprint.active:
-		sprint_model._sprint_review()
-	# 7. Quarter end on day 30.
+	# 4., 6., 7. The path's day end: on-call roll, Sprint Review, quarter end, offer expiry.
+	path.end_day()
+	# 7.6 Quarterly counters reset.
 	if quarter_day() == 30:
-		career_model._quarter_end()
-	if money() < float(D.b("fresh_start.money_floor")):
+		_reset_quarter_counters()
+	if path.needs_fresh_start():
 		career_model._fresh_start()
 	# Skipped-day bookkeeping.
 	if ds.skipped and int(st.employment.skip_days_left) > 0:
 		st.employment.skip_days_left = int(st.employment.skip_days_left) - 1
 		if int(st.employment.skip_days_left) == 0:
 			time_off._end_skip()
-	# Offer expiry.
-	var offer = st.job_market.offer
-	if offer != null and int(offer.expires_day) <= int(st.day):
-		st.job_market.offer = null
-		_toast(D.s("toasts.offer_expired"))
 	ds.overtime_streak = int(ds.overtime_streak) + (1 if ds.overtime_tonight else 0)
 	# OIN-33 N1: the day number moves on in its own stage, after the End of Day sheet is
 	# resolved, so the HUD still shows today while the ribbon or sheet is up.
@@ -812,6 +785,12 @@ func _day_end() -> void:
 	_autosave()
 
 
+## Shared counters, reset every 30 days on every path, after the path's own quarter end.
+func _reset_quarter_counters() -> void:
+	st.quarter_counters = _empty_quarter_counters()
+	st.inventory.treats_used_quarter = 0
+
+
 func _day_rollover() -> void:
 	st.day = int(st.day) + 1
 	st.stage = "day_start"
@@ -821,9 +800,7 @@ func _day_rollover() -> void:
 func _eod_notable(snap: Dictionary) -> bool:
 	if weekday() == 4 or quarter_day() == 30:
 		return true
-	if employed() and sprint_day() == 10 and st.sprint.active:
-		return true
-	if st.job_market.offer != null or bool(st.day_state.burnout_warned):
+	if path.is_big_day() or bool(st.day_state.burnout_warned):
 		return true
 	return int(st.quarter_counters.skill_levelups) > int(snap.levelups)
 
@@ -906,7 +883,6 @@ func item_effect_xp(skill_id: String) -> float:
 # =====================================================================================
 # ---- WeekCycle forwarders (bodies in scripts/core/week_cycle.gd) ----
 func _weekend_end() -> void: week_cycle._weekend_end()
-func weekly_expenses() -> float: return week_cycle.weekly_expenses()
 
 
 # ---- WorkWeek forwarders (bodies in scripts/core/work_week.gd) ----
@@ -917,6 +893,10 @@ func meetings_on_day(d: int) -> int: return work_week.meetings_on_day(d)
 func oncall_incident_chance() -> float: return work_week.oncall_incident_chance()
 func standup_meetings() -> int: return work_week.standup_meetings()
 func standup_badges() -> String: return work_week.standup_badges()
+
+
+# ---- PathModel forwarders (bodies in the current path, scripts/core/career_path.gd) ----
+func weekly_expenses() -> float: return path.weekly_expenses()
 
 
 # ---- TimeOff forwarders (bodies in scripts/core/time_off.gd) ----

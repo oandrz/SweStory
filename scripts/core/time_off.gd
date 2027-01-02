@@ -21,7 +21,7 @@ func _start_burnout() -> void:
 	# OIN-178: the day of the burnout counts as away if it costs a work turn. The leave days
 	# that follow count one by one as they are taken, in the sprint they fall in.
 	if _work_turns_left():
-		sim.career_model._count_away_today(String(st.employment.skip_kind))
+		sim.path.day_away(String(st.employment.skip_kind))
 	# OIN-213: light days still to come belong to the last leave; this one brings its own. After
 	# the count above, which gives today's light day back if today became a day away.
 	sim.career_model._end_light_days()
@@ -34,13 +34,11 @@ func _start_burnout() -> void:
 
 
 ## OIN-178: the burnout card's tip names the likeliest cause. The first match wins, and three of
-## the four name the workload, not the player's habits.
+## the four name the workload, not the player's habits. The path's tips come first.
 func burnout_tip() -> String:
-	if sim.employed() and (sim.on_call() or sim._oncall_for_week(sim.week_abs() - 1)):
-		return D.s("tips.oncall")
-	if sim.employed() and bool(st.sprint.active) and float(st.sprint.committed) > float(st.sprint.capacity) + 0.001:
-		# "Plan about %d points next time": a normal sprint's estimate, not this one's after days away.
-		return D.s("tips.overcommit") % roundi(float(st.sprint.capacity))
+	var tip := sim.path.burnout_tip()
+	if tip != "":
+		return tip
 	var streak := int(st.day_state.overtime_streak) + (1 if st.day_state.overtime_tonight else 0)
 	if streak >= 2:
 		return D.s("tips.overtime") % streak
@@ -51,7 +49,7 @@ func skip_days(n: int, start_today: bool, kind: String) -> void:
 	if start_today:
 		# OIN-178: today is already one of the n days. It counts as away if it costs a work turn.
 		if _work_turns_left():
-			sim.career_model._count_away_today(kind)
+			sim.path.day_away(kind)
 		st.day_state.skip_rest = true
 		st.day_state.block_used = true
 		n -= 1
@@ -85,7 +83,7 @@ func _end_skip() -> void:
 	st.employment.skip_kind = ""
 	st.employment.erase("tip")
 	if kind == "burnout" or kind == "extended":
-		sim.career_model._start_light_days(kind)
+		sim.path.back_from_leave(kind)
 
 
 ## OIN-213: Stress after a burnout or extended leave.
