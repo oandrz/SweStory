@@ -1,5 +1,5 @@
 ## Headless bot runs (GDD 7.3 acceptance 1, 2, 4, 6).
-##   godot --headless --script res://tools/run_bot.gd -- [--seeds 20] [--days 120] [--style balanced] [--treats] [--roundtrip] [--ratings] [--no-leave] [--force-pip DAY]
+##   godot --headless --script res://tools/run_bot.gd -- [--seeds 20] [--days 120] [--style balanced] [--treats] [--roundtrip] [--ratings] [--no-leave] [--ignore-warning] [--force-pip DAY]
 ## Prints one line per seed and a summary. Exit code 1 on a stuck game or save mismatch.
 ## --ratings adds a "ratings seed N: ..." line per seed (each review in order, and whether the
 ## career had any leave), for comparing two builds seed by seed (OIN-178). --no-leave makes the
@@ -24,6 +24,7 @@ func _init() -> void:
 	var show_ratings := args.has("--ratings")
 	var no_leave := args.has("--no-leave")
 	var force_pip := _arg(args, "--force-pip", -1)
+	var ignore_warning := args.has("--ignore-warning")
 	data = DataScript.new()
 	if not data.load_errors.is_empty():
 		printerr("data errors: ", data.load_errors)
@@ -36,6 +37,8 @@ func _init() -> void:
 	var min_reviews := 999
 	var all_seen := {}
 	var ratings := {}
+	var score_sum := 0.0
+	var score_n := 0
 	var burnouts := 0
 	var steps_total := 0
 	# OIN-178: career outcomes, counted from the cards shown (works on older builds too).
@@ -51,6 +54,7 @@ func _init() -> void:
 		var bot := BalancedBot.new(sim, style, seed_value)
 		bot.buy_treats = treats
 		bot.avoid_leave = no_leave
+		bot.ignore_warning = ignore_warning
 		var promo_day := {}
 		var modal_types := {}
 		var burn := 0
@@ -78,6 +82,8 @@ func _init() -> void:
 				if m.type == "perf_review":
 					var r: String = m.breakdown.rating
 					ratings[r] = int(ratings.get(r, 0)) + 1
+					score_sum += float(m.breakdown.get("score", 0))
+					score_n += 1
 					rating_seq.append(r)
 				elif m.type == "away":
 					away_cards += 1
@@ -171,7 +177,7 @@ func _init() -> void:
 		var med := "-" if arr.is_empty() else "Q%.1f" % (arr[arr.size() / 2])
 		print("L%d reached in %d/%d runs, median %s" % [l, arr.size(), seeds, med])
 	print("distinct events per run: avg %.1f min %d; distinct overall %d/%d" % [float(total_events) / seeds, min_events, all_seen.size(), data.events.size()])
-	print("perf reviews per run min %d; ratings %s; burnouts total %d" % [min_reviews, str(ratings), burnouts])
+	print("perf reviews per run min %d; ratings %s; burnouts total %d; mean review score %.1f" % [min_reviews, str(ratings), burnouts, score_sum / maxf(score_n, 1)])
 	print("careers let go %d/%d; cards: %s; away-day cards %d; days away counted %d (%.1f per career)" % [
 		careers_let_go, seeds, str(outcome), away_cards, away_days_total, float(away_days_total) / seeds])
 	var never: Array = []

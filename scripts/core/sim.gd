@@ -34,6 +34,7 @@ var log_lines: Array = []  # debug event/roll log, not saved
 var week_cycle: WeekCycle
 var sprint_model: SprintModel
 var career_model: CareerModel
+var next_step: NextStep
 var job_market_model: JobMarket
 var action_tray: ActionTray
 var _day_snapshot: Dictionary = {}
@@ -45,6 +46,7 @@ func _init(data) -> void:
 	week_cycle = WeekCycle.new(self)
 	sprint_model = SprintModel.new(self)
 	career_model = CareerModel.new(self)
+	next_step = NextStep.new(self)
 	job_market_model = JobMarket.new(self)
 	action_tray = ActionTray.new(self)
 
@@ -107,7 +109,7 @@ func _empty_sprint() -> Dictionary:
 func _empty_quarter_counters() -> Dictionary:
 	return {"delivered_points": 0.0, "feature_points_delivered": 0.0, "committed_points": 0.0, "escaped_bugs": 0.0,
 		"incidents_caused": 0, "reviews": 0, "helps": 0, "learn_blocks": 0, "skill_levelups": 0, "debt_tasks_done": 0,
-		"collab_event_points": 0, "burnouts": 0, "perf_bonus": 0, "away_days": 0}
+		"collab_event_points": 0, "burnouts": 0, "perf_bonus": 0, "away_days": 0, "leave_days": 0, "burnout_days": 0}
 
 
 func _empty_day_state() -> Dictionary:
@@ -223,7 +225,7 @@ static func _migrate_1_to_2(d: Dictionary) -> Dictionary:
 ## points for all its days (the old rule), so those days must not lower the sprint target again:
 ## `away_precut` holds how many of them are left. An empty sprint (unemployed) gets the keys too.
 static func _migrate_2_to_3(d: Dictionary) -> Dictionary:
-	for k in ["sprint", "quarter_counters", "day_state", "employment"]:
+	for k in ["sprint", "quarter_counters", "day_state", "employment", "career", "event_state"]:
 		if not d.get(k) is Dictionary:
 			return {}
 	if not d.sprint.has("away_days"):
@@ -238,10 +240,13 @@ static func _migrate_2_to_3(d: Dictionary) -> Dictionary:
 	# already shown this quarter counts as shown for the current climb, so it doesn't repeat
 	# until Stress drops below the line.
 	d.quarter_counters.erase("extended_leave")
-	if not d.get("career") is Dictionary or not d.get("event_state") is Dictionary:
-		return {}
 	if not d.career.has("stress_warned"):
-		d.career.stress_warned = d.event_state.get("limits", {}).has("EV_WB_BURNOUT_WARNING")
+		var rec = d.event_state.get("limits", {}).get("EV_WB_BURNOUT_WARNING")
+		d.career.stress_warned = rec is Dictionary and String(rec.get("period", "")) == "q%d" % (int(d.get("day", 0)) / 30)
+	# "Push through" no longer costs anything and nothing reads its flag, which has no expiry:
+	# the quarter-end clear that used to remove it is gone, so remove it here.
+	if d.get("flags") is Dictionary:
+		d.flags.erase("ignored_warning")
 	# Cards gained a tip_label (the label in front of the tip; empty means "Tip").
 	for m in d.get("modals", []):
 		if m is Dictionary and String(m.get("type", "")) == "info" and not m.has("tip_label"):
@@ -250,6 +255,10 @@ static func _migrate_2_to_3(d: Dictionary) -> Dictionary:
 	# starts from the ones at the end of its rating history. A plan already running carries on
 	# under the new goals, with its one extension still unused. The old goal list goes.
 	if d.get("job") is Dictionary and not d.job.is_empty():
+		var pip = d.job.get("pip")
+		if not pip is Dictionary:
+			pip = {"active": false}
+			d.job.pip = pip
 		if not d.job.has("low_streak"):
 			var n := 0
 			var hist = d.job.get("rating_history", [])
@@ -258,17 +267,45 @@ static func _migrate_2_to_3(d: Dictionary) -> Dictionary:
 					if String(hist[i]) != "ni":
 						break
 					n += 1
+			# Under the old rules two low reviews in a row always started a plan, so two or more
+			# with no plan running means that plan was passed: the run starts again.
+			if n >= 2 and not bool(pip.get("active", false)):
+				n = 0
 			d.job.low_streak = n
-		var pip = d.job.get("pip")
-		if not pip is Dictionary:
-			pip = {"active": false}
-			d.job.pip = pip
 		pip.erase("goals")
 		if not pip.has("extensions"):
 			pip.extensions = 0
+	# OIN-203: leave and sick days (check-in) and first-burnout days (quarter target). Leave
+	# before the update counts as zero.
+	for k in ["leave_days", "burnout_days"]:
+		if not d.quarter_counters.has(k):
+			d.quarter_counters[k] = 0
+	# The sprint and quarter review cards gained these fields; old queued cards get "none away".
+	for m in d.get("modals", []):
+		if not m is Dictionary:
+			continue
+		match String(m.get("type", "")):
+			"sprint_review":
+				if not m.has("away_days"):
+					m.away_days = 0
+			"perf_review":
+				var b = m.get("breakdown")
+				if b is Dictionary:
+					if not b.has("away_days"):
+						b.away_days = 0
+					if not b.has("share"):
+						b.share = 1.0
+	# A burnout running in an old save already cut this sprint's planned points (the old rule), so
+	# its remaining days mustn't cut them again. Only if it began in this sprint: a burnout from
+	# the previous sprint cut that sprint, and this one was planned in full afterwards. With the
+	# away card open (stage day_end), today's leave day has started and won't be counted again.
 	var left := int(d.employment.get("skip_days_left", 0))
-	if bool(d.sprint.get("active", false)) and left > 0 and String(d.employment.get("skip_kind", "")) in ["burnout", "extended"]:
-		d.sprint.away_precut = left
+	var total := int(d.employment.get("skip_total", left))
+	var started := 1 if bool(d.day_state.get("skipped", false)) and String(d.get("stage", "")) == "day_end" else 0
+	var burnout_day := int(d.get("day", 0)) - (total - left + started)
+	if bool(d.sprint.get("active", false)) and left > 0 and String(d.employment.get("skip_kind", "")) in ["burnout", "extended"] \
+			and burnout_day / SPRINT_DAYS == int(d.get("day", 0)) / SPRINT_DAYS:
+		d.sprint.away_precut = maxi(left - started, 0)
 	return d
 
 
@@ -603,7 +640,7 @@ func _day_start() -> void:
 		var total := int(st.employment.get("skip_total", st.employment.skip_days_left))
 		var n := total - int(st.employment.skip_days_left) + 1
 		push_modal({"type": "away", "kind": kind, "n": n, "total": total, "tip": st.employment.get("tip", "")})
-		career_model._count_away_today()
+		career_model._count_away_today(kind)
 		st.stage = "day_end"
 		return
 	if employed():
@@ -877,6 +914,8 @@ func committed_target() -> float: return sprint_model.committed_target()
 func quality_scaled_text(breakdown: Dictionary) -> String: return career_model.quality_scaled_text(breakdown)
 func pip_standup_line() -> String: return career_model.pip_standup_line()
 func pip_banner() -> String: return career_model.pip_banner()
+func on_performance_plan() -> bool: return career_model.on_performance_plan()
+func pip_goal() -> int: return career_model.pip_goal()
 func planning_targets(m: Dictionary) -> Dictionary: return sprint_model.planning_targets(m)
 func planning_valid(m: Dictionary, chosen_count: int, total: float) -> bool: return sprint_model.planning_valid(m, chosen_count, total)
 func take_home_per_sprint() -> float: return sprint_model.take_home_per_sprint()
@@ -886,7 +925,9 @@ func take_home_per_sprint() -> float: return sprint_model.take_home_per_sprint()
 func perf_review_breakdown() -> Dictionary: return career_model.perf_review_breakdown()
 func quarter_share() -> float: return career_model.quarter_share()
 func rating_info(id: String) -> Dictionary: return career_model.rating_info(id)
+func promotion_requirements() -> Array: return career_model.promotion_requirements()
 func promotion_checklist() -> Array: return career_model.promotion_checklist()
+func next_promotion_step() -> Dictionary: return next_step.next_promotion_step()
 func _promotion_check() -> bool: return career_model._promotion_check()
 func promotion_committee_chance(extra_q := 0) -> float: return career_model.promotion_committee_chance(extra_q)
 func promotion_committee_row() -> float: return career_model.promotion_committee_row()

@@ -63,6 +63,15 @@ func _init() -> void:
 	test_oin168_keys_built_in_code()
 	test_oin168_no_text_in_code()
 	test_oin168_old_words_are_gone()
+	test_oin177_states()
+	test_oin177_level_1()
+	test_oin177_level_2()
+	test_oin177_level_3()
+	test_oin177_order_and_ties()
+	test_oin177_countdown()
+	test_oin177_time_at_level()
+	test_oin177_checklist_rows()
+	test_oin177_reads_only()
 	test_frame_stats()
 	test_oin164_feedback_report()
 	test_oin164_feedback_log()
@@ -848,6 +857,8 @@ func test_save_v2_from_0_1_8() -> void:
 	want.sprint.away_days = 0
 	want.sprint.away_precut = 0
 	want.quarter_counters.away_days = 0
+	want.quarter_counters.leave_days = 0
+	want.quarter_counters.burnout_days = 0
 	want.day_state.away_counted = false
 	want.quarter_counters.erase("extended_leave")
 	want.career.stress_warned = false
@@ -855,6 +866,7 @@ func test_save_v2_from_0_1_8() -> void:
 	want.job.pip = {"active": false, "extensions": 0}
 	check(Sim.save_json(sim.to_save()) == Sim.save_json(Sim.normalize(want)), "save_v2: load -> save changed more than the v3 step adds")
 	check(sim.current_modal().get("type") == "event" and sim.current_modal().get("id") == "EV_DL_SCOPE_CREEP", "save_v2: open event card lost")
+	_check_step(sim, "Next: raise Communication to 3 - now 2", "save_v2")
 	var day0 := int(sim.st.day)
 	var bot := BalancedBot.new(sim, "balanced", 1078)
 	check(play_days(sim, bot, 15), "save_v2: bot got stuck")
@@ -871,25 +883,65 @@ func test_oin178_migrate_2_to_3() -> void:
 	check(sim.load_save(d), "v3: save_v2 did not load")
 	check(int(sim.st.version) == 3 and int(sim.st.sprint.away_days) == 0 and int(sim.st.quarter_counters.away_days) == 0
 		and not bool(sim.st.day_state.away_counted) and int(sim.st.sprint.away_precut) == 0, "v3: wrong new fields")
-	var b := d.duplicate(true)
-	b.employment.skip_days_left = 2
-	b.employment.skip_total = 3
-	b.employment.skip_kind = "burnout"
-	var sb := Sim.new(data)
-	check(sb.load_save(b), "v3: mid-burnout save did not load")
-	check(int(sb.st.sprint.away_precut) == 2, "v3: old burnout cut not remembered")
-	for i in 3:
-		sb.st.day_state.away_counted = false
-		sb.career_model._count_away_today()
-	check(int(sb.st.sprint.away_days) == 1 and int(sb.st.quarter_counters.away_days) == 3, "v3: old burnout days counted twice in the sprint")
-	check_roundtrip(sb, "v3 mid-burnout")
-	# Burnout: a warning already used this quarter counts as shown; queued cards get tip_label.
+	# A burnout running in an old save: the old rule already cut this sprint's plan for its
+	# remaining days (away_precut), only if it began in this sprint, and not twice for a day
+	# that has started with the away card open. away_days counts every day either way.
+	var start := (int(d.day) / Sim.SPRINT_DAYS) * Sim.SPRINT_DAYS
+	var cases := [
+		["same sprint", start + 5, 3, 2, false, 2],
+		["previous sprint", start + 1, 10, 4, false, 0],
+		["away card open", start + 5, 3, 2, true, 1],
+	]
+	for c in cases:
+		var b := d.duplicate(true)
+		b.day = int(c[1])
+		b.sprint.active = true
+		b.sprint.committed = 9.0
+		b.sprint.capacity = 9.1
+		b.employment.skip_total = int(c[2])
+		b.employment.skip_days_left = int(c[3])
+		b.employment.skip_kind = "extended"
+		if bool(c[4]):
+			b.stage = "day_end"
+			b.day_state.skipped = true
+		var sb := Sim.new(data)
+		check(sb.load_save(b), "v3 %s: save did not load" % c[0])
+		check(int(sb.st.sprint.away_precut) == int(c[5]), "v3 %s: away_precut %d, want %d" % [c[0], int(sb.st.sprint.away_precut), int(c[5])])
+		for i in 3:
+			sb.st.day_state.away_counted = false
+			sb.career_model._count_away_today("extended")
+		check(int(sb.st.sprint.away_days) == 3, "v3 %s: away_days %d, want 3" % [c[0], int(sb.st.sprint.away_days)])
+		check(absf(sb.sprint_target() - 9.1 * 0.7) < 0.001, "v3 %s: sprint target %.2f, want 6.37" % [c[0], sb.sprint_target()])
+		var want_c := 9.0 * float(10 - maxi(3 - int(c[5]), 0)) / 10.0
+		check(absf(sb.committed_target() - want_c) < 0.001, "v3 %s: plan target %.2f, want %.2f" % [c[0], sb.committed_target(), want_c])
+		check_roundtrip(sb, "v3 %s" % c[0])
+	# Queued review cards get the fields this step added to them.
+	var q := d.duplicate(true)
+	q.modals.append({"type": "sprint_review", "delivered": 5.0, "committed": 5.0, "capacity": 5.0, "ratio": 1.0, "rep": 0.0, "pay": 100.0, "note": ""})
+	q.modals.append({"type": "perf_review", "breakdown": {"rating": "meets", "score": 60}, "rating_name": "Meets", "raise": 0.01, "bonus": 0.0, "rep": 0.0})
+	var sq := Sim.new(data)
+	check(sq.load_save(q), "v3: save with queued review cards did not load")
+	var sr: Array = sq.st.modals.filter(func(m): return m.type == "sprint_review")
+	var pr: Array = sq.st.modals.filter(func(m): return m.type == "perf_review")
+	check(sr.size() == 1 and int(sr[0].get("away_days", -1)) == 0, "v3: queued Sprint Review has no away_days")
+	check(pr.size() == 1 and int(pr[0].breakdown.get("away_days", -1)) == 0 and float(pr[0].breakdown.get("share", -1.0)) == 1.0,
+		"v3: queued review breakdown has no away_days or share")
+	check(int(sq.st.quarter_counters.leave_days) == 0 and int(sq.st.quarter_counters.burnout_days) == 0, "v3: no leave_days or burnout_days")
+	# Burnout: a warning used this quarter counts as shown for the current climb (one from an
+	# earlier quarter doesn't); queued cards get tip_label; the old "Push through" flag goes.
 	var w := d.duplicate(true)
-	w.event_state.limits["EV_WB_BURNOUT_WARNING"] = {"count": 1, "period": "q1"}
+	var period := "q%d" % (int(w.day) / 30)
+	w.event_state.limits["EV_WB_BURNOUT_WARNING"] = {"count": 1, "period": period}
 	w.modals.append({"type": "info", "title": "Burnout", "text": "x", "tip": "y"})
+	w.flags["ignored_warning"] = -1
 	var sw := Sim.new(data)
 	check(sw.load_save(w) and bool(sw.st.career.stress_warned) and String(sw.st.modals[-1].tip_label) == "", "v3: warning or tip_label not migrated")
 	check(not sw.st.quarter_counters.has("extended_leave"), "v3: extended_leave kept")
+	check(not sw.st.flags.has("ignored_warning"), "v3: the ignored_warning flag was kept")
+	var w2 := d.duplicate(true)
+	w2.event_state.limits["EV_WB_BURNOUT_WARNING"] = {"count": 1, "period": "q%d" % (int(w2.day) / 30 - 1)}
+	var sw2 := Sim.new(data)
+	check(sw2.load_save(w2) and not bool(sw2.st.career.stress_warned), "v3: a warning from an earlier quarter counted as shown")
 	# A v3 save loads as it is.
 	var again := Sim.new(data)
 	check(again.load_save(JSON.parse_string(Sim.save_json(sim.to_save()))) and int(again.st.version) == 3, "v3: a v3 save did not load")
@@ -918,7 +970,7 @@ func test_oin178_away_day_counting() -> void:
 	sim.st.stats.stress = 100.0
 	sim._end_of_block_checks()
 	check(int(sim.st.sprint.away_days) == 1 and int(sim.st.quarter_counters.away_days) == 1, "burnout in turn 1: day not counted")
-	sim.career_model._count_away_today()
+	sim.career_model._count_away_today("burnout")
 	check(int(sim.st.quarter_counters.away_days) == 1, "a day was counted twice")
 	# Burnout after the third turn costs only the evening.
 	sim = _at_turn(52, 2, "block_end")
@@ -996,14 +1048,14 @@ func test_oin178_lowered_targets() -> void:
 	qc.helps = 1
 	qc.learn_blocks = 3
 	qc.skill_levelups = 0
-	qc.away_days = 0
+	qc.leave_days = 0
 	var b0 := sim.perf_review_breakdown()
-	qc.away_days = 10
+	qc.leave_days = 10
 	var b1 := sim.perf_review_breakdown()
 	check(is_equal_approx(float(b1.share), 20.0 / 30.0), "quarter share wrong")
 	check(is_equal_approx(float(b1.delivery), minf(float(data.b("perf.delivery_cap")), float(b0.delivery) * 1.5)), "Delivery target not lowered")
 	check(is_equal_approx(float(b1.collab), minf(100.0, float(b0.collab) * 1.5)) and is_equal_approx(float(b1.growth), minf(100.0, float(b0.growth) * 1.5)), "Teamwork/Growth not divided by the share")
-	qc.away_days = 0
+	qc.leave_days = 0
 	var b2 := sim.perf_review_breakdown()
 	check(b2.score == b0.score and b2.rating == b0.rating, "no leave changed the review")
 
@@ -1013,7 +1065,7 @@ func test_oin178_leave_check_in() -> void:
 	var sim := _at_turn(71, 0, "day_end")
 	sim.st.job.sprints_this_quarter_here = 3
 	sim.st.job.level_sprints_q = 1
-	sim.st.quarter_counters.away_days = 15
+	sim.st.quarter_counters.leave_days = 15
 	var hist: Array = sim.st.job.rating_history.duplicate()
 	var salary := float(sim.st.job.salary)
 	var q_at := int(sim.st.job.quarters_at_level)
@@ -1028,9 +1080,38 @@ func test_oin178_leave_check_in() -> void:
 	# One day fewer gets a normal review.
 	sim = _at_turn(72, 0, "day_end")
 	sim.st.job.sprints_this_quarter_here = 3
-	sim.st.quarter_counters.away_days = 14
+	sim.st.quarter_counters.leave_days = 14
 	sim.career_model._quarter_end()
 	check(sim.st.modals.filter(func(m): return m.type == "perf_review").size() == 1, "14 days away did not get a review")
+	# OIN-203: burnout isn't leave. 14 days of leave plus burnout days still gets a review, and
+	# the quarter target counts the first burnout's days but not extended leave.
+	sim = _at_turn(73, 0, "day_end")
+	sim.st.job.sprints_this_quarter_here = 3
+	var qc: Dictionary = sim.st.quarter_counters
+	qc.leave_days = 14
+	qc.burnout_days = 4
+	qc.away_days = 29
+	check(not sim.career_model.leave_check_in_due(), "burnout days counted towards the check-in")
+	check(is_equal_approx(sim.quarter_share(), 12.0 / 30.0), "quarter share %.3f, want leave + first-burnout days only" % sim.quarter_share())
+	for kind in ["burnout", "extended", "pto"]:
+		sim.st.day_state.away_counted = false
+		sim.career_model._count_away_today(kind)
+	check(int(qc.leave_days) == 15 and int(qc.burnout_days) == 5 and int(qc.away_days) == 32, "days not split by kind: %s" % str(qc))
+	# A leave check-in still runs the promotion check, unless a plan is on. An L1 who meets
+	# every requirement is promoted at a leave check-in (the quarter counts as time at level).
+	for pip_on in [false, true]:
+		sim = _at_turn(74, 0, "day_end")
+		sim.st.job.sprints_this_quarter_here = 3
+		sim.st.quarter_counters.leave_days = 15
+		sim.st.skills.cod.lvl = 5
+		sim.st.skills.dbg.lvl = 5
+		sim.st.job.rep = 80.0
+		sim.st.job.rating_history = ["exceeds"]
+		sim.st.job.quarters_at_level = 5
+		sim.st.job.pip = {"active": pip_on}
+		var lvl := sim.level()
+		sim.career_model._quarter_end()
+		check((sim.level() == lvl + 1) != pip_on, "leave check-in promotion with plan %s: level %d -> %d" % [pip_on, lvl, sim.level()])
 
 
 ## OIN-178 (CPO): no quarter-end layoff roll while the player is on leave that day. The check
@@ -1039,15 +1120,20 @@ func test_oin178_no_layoff_roll_on_leave() -> void:
 	var emp: Dictionary = data.employers[String(fresh(81)[0].st.job.employer_id)]
 	var old_chance = emp.get("layoff_chance", 0.0)
 	emp.layoff_chance = 1.0
-	for away in [true, false]:
+	# "burnout": a burnout on the last turn of the day costs no work turn, so today isn't a day
+	# away, but the player is on leave from tomorrow.
+	for away in [true, false, "burnout"]:
 		var sim := _at_turn(81, 0, "day_end")
 		sim.st.job.sprints_this_quarter_here = 0  # new-starter check-in: no other draws
-		sim.st.day_state.away_counted = away
+		sim.st.day_state.away_counted = away is bool and away
+		if away is String:
+			sim.st.employment.skip_days_left = 3
+			sim.st.employment.skip_kind = "burnout"
 		var state := sim.rng.state
 		sim.career_model._quarter_end()
 		var laid_off: bool = not sim.st.modals.filter(func(m): return m.type == "event" and m.id == "EV_TEAM_LAYOFF").is_empty()
-		if away:
-			check(not laid_off and sim.rng.state == state, "layoff rolled while on leave")
+		if not (away is bool and not away):
+			check(not laid_off and sim.rng.state == state, "layoff rolled while on leave (%s)" % str(away))
 		else:
 			check(laid_off, "layoff did not roll at work")
 	emp.layoff_chance = old_chance
@@ -1111,7 +1197,7 @@ func test_oin178_burnout_tips() -> void:
 	sim.st.sprint.committed = 13.0
 	sim.st.sprint.away_days = 1
 	if not oncall_last:
-		check(sim.career_model.burnout_tip() == data.s("tips.overcommit") % 9, "overcommit tip wrong: %s" % sim.career_model.burnout_tip())
+		check(sim.career_model.burnout_tip() == data.s("tips.overcommit") % 10, "overcommit tip (a normal sprint's 10, not 9 after a day away): %s" % sim.career_model.burnout_tip())
 		sim.st.sprint.committed = 10.0
 		sim.st.day_state.overtime_streak = 2
 		check(sim.career_model.burnout_tip() == data.s("tips.overtime") % 2, "overtime tip wrong")
@@ -1438,6 +1524,286 @@ func _repeated_title(sim: Sim, used_up := {}) -> String:
 	return ""
 
 
+# ---------------------------------------------------------------- OIN-177: the next-step strip
+## A game at `level` on day 1, with everything for the next level met except time at level.
+func _at_level(level: int) -> Sim:
+	var sim: Sim = fresh(177)[0]
+	sim.st.modals = []
+	sim.st.job.level = level
+	sim.st.job.rep = 90.0
+	for s in Sim.SKILLS:
+		sim.st.skills[s] = {"lvl": 8, "xp": 0.0}
+	sim.st.job.rating_history = ["exceeds", "exceeds", "exceeds"]
+	sim.st.career.oncall_weeks = 1
+	sim.st.career.staff_project_done = true
+	sim.st.job.quarters_at_level = int(data.level_info(level).min_quarters)
+	return sim
+
+
+func _check_step(sim: Sim, text: String, where: String, tap := "profile") -> void:
+	var step := sim.next_promotion_step()
+	check(step.text == text, "%s: the strip says '%s', not '%s'" % [where, step.text, text])
+	check(step.tap == tap, "%s: a tap opens %s, not %s" % [where, step.tap, tap])
+	check(step.goal == "" or step.how != "" and step.done != "", "%s: no how line or toast name" % where)
+
+
+func test_oin177_states() -> void:
+	var sim := _at_level(1)
+	# Days off booked for tomorrow don't count while the player is still at work.
+	sim.skip_days(3, false, "conference")
+	_check_step(sim, "All set! Promotion chat in 6 weeks", "conference tomorrow")
+	sim.st.day_state.skip_rest = true
+	_check_step(sim, "Resting up - back in 3 days", "away")
+	sim.st.employment.skip_days_left = 1
+	_check_step(sim, "Resting up - back in 1 day", "away, last day")
+	sim.st.employment.skip_days_left = 0
+	# The performance plan: about to start, running, and over. pip_sprint stays true after it.
+	sim.debug_pip()
+	_check_step(sim, "Next: a performance plan starts soon", "plan next sprint")
+	sim.st.sprint.pip_sprint = true
+	sim.st.sprint.capacity = 11.5
+	sim.st.sprint.delivered = 4.9
+	var goal := int(ceil(11.5 * float(data.b("pip.deliver_ratio")) - 0.001))
+	_check_step(sim, "Next: performance plan - 4 of %d done" % goal, "plan sprint", "tasks")
+	check(sim.pip_standup_line().contains("4 of %d points" % goal), "the standup's target isn't the strip's: " + sim.pip_standup_line())
+	check(sim.pip_goal() == goal, "pip_goal is %d" % sim.pip_goal())
+	sim.st.sprint.feature_delivered = 11.5
+	sim.st.sprint.delivered = 11.5
+	sim.career_model._pip_review()
+	check(sim.employed(), "the review failed a plan that reached the goal")
+	sim.st.sprint.active = false
+	check(sim.next_promotion_step().key == "ready", "the plan is still on the strip after its review")
+	sim.st.job.pip.active = true  # the quarter's review starts a new plan the same day
+	_check_step(sim, "Next: a performance plan starts soon", "a second plan, right after the first")
+	sim.st.job.pip.active = false
+	# Out of work, then an offer. Time off comes first.
+	sim.st.modals = []
+	sim.debug_let_go()
+	sim.st.modals = []
+	_check_step(sim, "Next: find a job on the Job Board", "let go", "job_board")
+	sim.debug_offer("harborline", 1)
+	_check_step(sim, "Next: a job offer is waiting!", "offer", "offer")
+	sim.st.employment.skip_days_left = 2
+	sim.st.day_state.skip_rest = true
+	_check_step(sim, "Resting up - back in 2 days", "away with an offer")
+	# An offer doesn't replace the step while the player has a job.
+	var l4 := _at_level(4)
+	l4.st.job_market.offer = {"employer_id": "omnistack", "level": 4, "salary": 1.0, "expires_day": 9}
+	_check_step(l4, "Top of the ladder! Staff Engineer", "L4")
+	check(l4.promotion_requirements().is_empty(), "L4 has requirements")
+	for how in [["burnout", "away_plural"], ["layoff", "unemployed"]]:
+		var s := _at_level(1)
+		if how[0] == "burnout":
+			s.debug_burnout()
+		else:
+			s.career_model.layoff()
+		check(s.next_promotion_step().key == how[1], "%s: the strip shows %s" % [how[0], s.next_promotion_step().key])
+
+
+func test_oin177_level_1() -> void:
+	var day_one: Sim = fresh(1771)[0]
+	_check_step(day_one, "Next: raise Debugging to 2 - now 1", "day one")
+	var sim := _at_level(1)
+	sim.st.skills.cod.lvl = 2
+	_check_step(sim, "Next: raise Coding to 3 - now 2", "L1 Coding")
+	sim.st.skills.cod.lvl = 3
+	sim.st.job.rep = 39.9
+	_check_step(sim, "Next: grow Reputation to 40 - now 39", "L1 Reputation")
+	check(sim.next_promotion_step().done == "Reputation 40", "L1 Reputation toast: " + sim.next_promotion_step().done)
+	sim.st.job.rep = 40.0
+	sim.st.job.rating_history = ["exceeds", "ni"]
+	_check_step(sim, "Next: Meets or better at your review", "L1 rating")
+	sim.st.job.rating_history = []
+	sim.st.day = 20
+	_check_step(sim, "Next: settle in - first rating next review", "L1, one sprint at a new job")
+	sim.st.job.rating_history = ["meets"]
+	sim.st.day = 0
+	sim.st.job.quarters_at_level = 0
+	_check_step(sim, "Next: keep it up - eligible in 2 reviews", "L1 time")
+	sim.st.job.quarters_at_level = 1
+	_check_step(sim, "All set! Promotion chat in 6 weeks", "L1, time is up at this review")
+
+
+func test_oin177_level_2() -> void:
+	var sim := _at_level(2)
+	for row in [["cod", 5, "Coding"], ["dbg", 4, "Debugging"], ["arc", 3, "Architecture"], ["com", 3, "Communication"]]:
+		sim.st.skills[row[0]].lvl = int(row[1]) - 1
+		_check_step(sim, "Next: raise %s to %d - now %d" % [row[2], row[1], int(row[1]) - 1], "L2 " + row[2])
+		sim.st.skills[row[0]].lvl = int(row[1])
+	sim.st.job.rep = 54.0
+	_check_step(sim, "Next: grow Reputation to 55 - now 54", "L2 Reputation")
+	sim.st.job.rep = 55.0
+	sim.st.job.rating_history = ["exceeds", "exceeds", "meets", "meets"]
+	_check_step(sim, "Next: earn Exceeds in 2 of 3 reviews", "L2 rating")
+	sim.st.job.rating_history = ["meets", "outstanding", "exceeds"]
+	sim.st.career.oncall_weeks = 0
+	_check_step(sim, "Next: finish an on-call week", "L2 on-call")
+	sim.st.job.oncall_this_week = true
+	_check_step(sim, "Next: get through this on-call week", "L2 on call now")
+	sim.st.career.oncall_weeks = 1
+	sim.st.job.quarters_at_level = 0
+	_check_step(sim, "Next: keep it up - eligible in 3 reviews", "L2 time")
+
+
+func test_oin177_level_3() -> void:
+	var sim := _at_level(3)
+	sim.st.career.staff_project_done = false
+	_check_step(sim, "Next: plan the Staff Project next sprint", "L3 Staff Project")
+	var t := sim.make_task("design", 8, "Staff Project: New Platform")
+	t.staff_project = true
+	t.progress = 2.9
+	sim.st.sprint.tasks.append(t)
+	_check_step(sim, "Next: ship the Staff Project - 2 of 8", "L3 Staff Project in the sprint")
+	sim.st.career.staff_project_done = true
+	for row in [["cod", 6, "Coding"], ["arc", 5, "Architecture"], ["com", 5, "Communication"], ["ldr", 3, "Leadership"]]:
+		sim.st.skills[row[0]].lvl = int(row[1]) - 1
+		_check_step(sim, "Next: raise %s to %d - now %d" % [row[2], row[1], int(row[1]) - 1], "L3 " + row[2])
+		sim.st.skills[row[0]].lvl = int(row[1])
+	sim.st.job.rep = 59.0
+	_check_step(sim, "Next: grow Reputation to 60 - now 59", "L3 Reputation")
+	sim.st.job.rep = 60.0
+	sim.st.job.rating_history = ["exceeds"]
+	_check_step(sim, "Next: earn Exceeds in 2 of 3 reviews", "L3 rating")
+	sim.st.job.rating_history = ["exceeds", "exceeds"]
+	sim.st.job.quarters_at_level = 0
+	_check_step(sim, "Next: keep it up - eligible in 4 reviews", "L3 time")
+
+
+## Everything unmet, then met one by one: the strip follows the order in balance.json.
+func test_oin177_order_and_ties() -> void:
+	var order: Array = data.b("next_step_priority")
+	var known := ["skill", "staff_now", "rep", "ratings", "staff_plan", "oncall", "quarters"]
+	for k in known:
+		check(order.count(k) == 1, "next_step_priority lists '%s' %d times" % [k, order.count(k)])
+	check(order.size() == known.size(), "next_step_priority has an entry the strip doesn't know: %s" % [order])
+	# The plan's order, with the Staff Project first planned and then not.
+	for in_sprint in [true, false]:
+		var sim := _at_level(3)
+		sim.st.career.staff_project_done = false
+		sim.st.job.rep = 10.0
+		sim.st.job.rating_history = ["meets"]
+		sim.st.job.quarters_at_level = 0
+		sim.st.skills.ldr.lvl = 1
+		if in_sprint:
+			var t := sim.make_task("design", 8)
+			t.staff_project = true
+			sim.st.sprint.tasks.append(t)
+		var seen: Array = []
+		for i in 5:
+			seen.append(sim.next_promotion_step().key)
+			match seen[-1]:
+				"skill": sim.st.skills.ldr.lvl = 3
+				"staff_now", "staff_plan": sim.st.career.staff_project_done = true
+				"rep": sim.st.job.rep = 90.0
+				"rating_many": sim.st.job.rating_history = ["exceeds", "exceeds"]
+		check(seen == (["skill", "staff_now", "rep", "rating_many", "time"] if in_sprint else ["skill", "rep", "rating_many", "staff_plan", "time"]),
+			"the order with the Staff Project %s is %s" % ["in the sprint" if in_sprint else "not planned", seen])
+	# The skill closest to done, by XP over every level in between, not by levels.
+	var l2 := _at_level(2)
+	l2.st.skills.cod = {"lvl": 4, "xp": 0.0}  # 800 XP to go
+	l2.st.skills.com = {"lvl": 1, "xp": 0.0}  # 50 + 200 to go
+	check(l2.next_promotion_step().goal == "skill com", "the closest skill is %s" % l2.next_promotion_step().goal)
+	l2.st.skills.cod.xp = 560.0  # 240 to go
+	check(l2.next_promotion_step().goal == "skill cod", "XP already earned isn't counted: %s" % l2.next_promotion_step().goal)
+	l2.st.skills.cod.xp = 550.0  # 250, a tie: the first on the checklist
+	check(l2.next_promotion_step().goal == "skill cod", "a tie goes to %s" % l2.next_promotion_step().goal)
+	l2.st.skills.cod.lvl = 5
+	l2.st.skills.arc = {"lvl": 1, "xp": 0.0}
+	check(l2.next_promotion_step().goal == "skill arc", "a tie between later skills goes to %s" % l2.next_promotion_step().goal)
+
+
+func test_oin177_countdown() -> void:
+	var sim := _at_level(1)
+	for row in [[0, "in 6 weeks"], [4, "in 6 weeks"], [5, "in 5 weeks"], [19, "in 3 weeks"], [24, "in 2 weeks"], [25, "in 5 days"], [28, "in 2 days"], [29, "today"]]:
+		sim.st.day = row[0]
+		_check_step(sim, "All set! Promotion chat " + row[1], "day %d" % (row[0] + 1))
+	# The weekend after a Friday counts from Monday. After day 30 that is the next quarter.
+	sim.st.stage = "weekend_action"
+	sim.st.day = 24
+	_check_step(sim, "All set! Promotion chat in 5 days", "the weekend before the last week")
+	sim.st.day = 29
+	sim.st.sprint.active = false
+	_check_step(sim, "All set! Promotion chat in 6 weeks", "the weekend after a review")
+	# A committee, if one is ever configured. This quarter's time at level is in the odds.
+	sim.st.stage = "block_action"
+	sim.st.sprint.active = true
+	sim.st.day = 0
+	sim.st.job.quarters_at_level = 2
+	data.balance.promotion["chance"] = {"base": {"1": 0.5}, "per_outstanding": 0.0, "per_extra_quarter": 0.1}
+	_check_step(sim, "All set! Committee in 6 weeks: 60% odds", "committee")
+	sim.st.day = 29
+	sim.st.job.level_sprints_q = 2
+	_check_step(sim, "All set! Committee today: 60% odds", "committee today")
+	data.balance.promotion.erase("chance")
+
+
+## "Eligible in %d reviews" and "All set!" keep their word: play on with every other requirement met
+## and count the reviews to the promotion. Starting late in a quarter, that quarter doesn't count.
+func test_oin177_time_at_level() -> void:
+	for start_day: int in [0, 10, 20]:
+		for have: int in [0, 1]:
+			var sim := _at_level(1)
+			sim.st.day = start_day
+			sim.st.job.quarters_at_level = have
+			var step := sim.next_promotion_step()
+			var said := 1 if step.key == "ready" else int(step.text)
+			if step.key == "time":
+				said = int(step.text.get_slice("eligible in ", 1))
+			var reviews := 0
+			while sim.level() == 1 and reviews < 6:
+				var left := 3 - (start_day / 10 if reviews == 0 else 0)
+				sim.st.day = 29
+				sim.st.job.level_sprints_q = left
+				sim.st.job.sprints_this_quarter_here = 2
+				sim.st.quarter_counters.delivered_points = 200.0
+				sim.career_model._quarter_end()
+				reviews += 1
+			check(said == reviews, "day %d with %d: the strip said %d reviews, it took %d ('%s')" % [start_day + 1, have, said, reviews, step.text])
+
+
+## The review card keeps the checklist rows in the save, so their fields must not change (§7).
+func test_oin177_checklist_rows() -> void:
+	var sim := _at_level(2)
+	sim.st.job.quarters_at_level = 1
+	sim.st.job.rating_history = ["meets", "exceeds"]
+	sim.st.career.oncall_weeks = 0
+	var labels: Array = []
+	for row in sim.promotion_checklist():
+		check(row.keys() == ["key", "label", "met"], "a saved checklist row has %s" % [row.keys()])
+		labels.append(row.label)
+	check(labels == ["Time at level: 3 reviews - you: 1", "Coding 5 - you: 8", "Debugging 4 - you: 8", "Architecture 3 - you: 8", "Communication 3 - you: 8",
+		"2 Exceeds in your last 3 reviews - you: 1", "Reputation 55 - you: 90", "Finish an on-call week"], "L2 checklist: %s" % [labels])
+	labels = _at_level(1).promotion_checklist().map(func(r: Dictionary) -> String: return r.label)
+	check(labels.has("Last review: Meets or better"), "L1 checklist: %s" % [labels])
+	check(_at_level(3).promotion_checklist()[-1].label == "Ship the Staff Project", "L3 checklist has no Staff Project")
+	# Pebblebyte asks for one review less.
+	var small := _at_level(1)
+	small.st.job.employer_id = "pebblebyte"
+	check(small.promotion_checklist()[0].label == "Time at level: 1 review - you: 2", "Pebblebyte: " + small.promotion_checklist()[0].label)
+
+
+## Asking for the step changes nothing and rolls no dice, in every state a bot year reaches.
+func test_oin177_reads_only() -> void:
+	var p := fresh(1777)
+	var sim: Sim = p[0]
+	var bot: BalancedBot = p[1]
+	var keys := {}
+	for i in 1500:
+		if i % 5 == 0:
+			var before := Sim.save_json(sim.to_save())
+			var step := sim.next_promotion_step()
+			keys[step.key] = true
+			if Sim.save_json(sim.to_save()) != before:
+				check(false, "the strip changed the game on day %d" % int(sim.st.day))
+				break
+			if step.text == "" or step.text.contains("%") or step.text.contains("next_step."):
+				check(false, "day %d: the strip says '%s'" % [int(sim.st.day), step.text])
+				break
+		if not bot.step():
+			break
+	check(keys.size() >= 4, "a bot year only showed %s" % [keys.keys()])
+
+
 # OIN-35: FPS overlay numbers (worst frame / lowest 1 s fps over 5 s, slow-frame count).
 func test_frame_stats() -> void:
 	var fs := FrameStats.new()
@@ -1719,7 +2085,9 @@ func test_oin168_keys_built_in_code() -> void:
 		["avatar", ["skin", "hair", "shirt"]], ["settings", ["auto_dismiss_standup", "reduce_motion", "music", "sfx"]],
 		["skill_picker.title", ["learn", "study"]], ["away", ["burnout", "extended", "other"] + EventEngine.SKIP_KINDS],
 		["planning.verdict", ["add_more", "light", "just_right", "stretch", "too_much", "over_limit"]],
-		["skills", Sim.SKILLS], ["skills_short", Sim.SKILLS], ["task_types", task_types]]:
+		["skills", Sim.SKILLS], ["skills_short", Sim.SKILLS], ["task_types", task_types],
+		["promo.checklist", ["oncall", "staff"]], ["next_step.done", ["skill", "rep", "ratings", "oncall", "staff", "quarters"]],
+		["next_step.how", ["skill", "rep", "ratings", "rating_checkin", "oncall", "staff_now", "staff_plan", "quarters"]]]:
 		for name: String in group[1]:
 			check(_string_at(group[0] + "." + name) is String, "strings/en.json has no %s.%s" % [group[0], name])
 	for part in ["skin", "hair", "shirt"]:
@@ -1849,7 +2217,7 @@ func test_oin178_pip_start() -> void:
 	# A leave check-in leaves the run as it is.
 	sim.st.job.low_streak = 1
 	sim.st.job.pip = {"active": false, "extensions": 0}
-	sim.st.quarter_counters.away_days = int(sim.D.b("leave.checkin_away_days"))
+	sim.st.quarter_counters.leave_days = int(sim.D.b("leave.checkin_away_days"))
 	sim.st.job.sprints_this_quarter_here = 3
 	cm._quarter_end()
 	check(int(sim.st.job.low_streak) == 1, "a leave check-in changed low_streak to %d" % int(sim.st.job.low_streak))

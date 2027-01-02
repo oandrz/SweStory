@@ -9,6 +9,7 @@ const INNER_W := 248
 const RIBBON_ITEMS := 3
 const RIBBON_TEXT_W := INNER_W - 8  # the button style's own margins
 const LINE_H := 13
+const LIT_SECONDS := 1.5  # how long Profile lights up the row the next-step strip is about
 const RIBBON_TOP := 84  # below the HUD and the toast row (toast sits at 58)
 
 var hub: Hub
@@ -22,6 +23,7 @@ var footer: VBoxContainer  # pinned under the scroll area (primary buttons stay 
 var shown_modal = null  # the Sim modal Dictionary currently drawn
 var sheet := ""  # UI sheet kind, "" when none
 var sheet_data := {}
+var _scroll_to: Control  # what the sheet opens scrolled to, null for its top
 var ribbon: Button  # OIN-27 5b: non-blocking End of Day ribbon
 var _ribbon_for = null  # the end_of_day modal the ribbon is showing
 var _expanded_eod = null  # an end_of_day modal the player tapped open into the full sheet
@@ -90,6 +92,10 @@ func _show() -> void:
 		return
 	_layout_panel()
 	scroll.scroll_vertical = 0
+	if _scroll_to != null:
+		await get_tree().process_frame  # the scroll range follows the new size a frame later
+		if _scroll_to != null:
+			scroll.scroll_vertical = int(_scroll_to.position.y)
 
 
 ## Bottom-anchored panel, placed explicitly from the viewport size.
@@ -152,6 +158,7 @@ func _expand_ribbon() -> void:
 
 
 func _clear() -> void:
+	_scroll_to = null
 	for box in [header, body, footer]:
 		for c in box.get_children():
 			box.remove_child(c)
@@ -488,11 +495,41 @@ func _perf_review(m: Dictionary) -> void:
 	var cl: Array = m.checklist
 	if not cl.is_empty():
 		_line(Data.s("promo.next"), "LabelBold")
-		for c in cl:
-			var l := _line(Data.s("promo.met" if c.met else "promo.unmet") + "  " + String(c.label))
-			l.add_theme_color_override("font_color", UIKit.GREEN if c.met else UIKit.CORAL)
+		_checklist(cl)
 		_committee_row(float(m.committee))
 	_continue()
+
+
+## The promotion requirements, on the review card and in Profile. Opened from the next-step strip,
+## Profile explains the row the strip is about and lights it up for a moment.
+func _checklist(rows: Array) -> void:
+	var goals := sim.promotion_requirements().map(func(r: Dictionary) -> String: return r.goal)
+	var mine: int = goals.find(sheet_data.goal) if sheet == "profile" and sheet_data.has("goal") else -1
+	for i in rows.size():
+		var l := _line(Data.s("promo.met" if rows[i].met else "promo.unmet") + "  " + String(rows[i].label))
+		l.add_theme_color_override("font_color", UIKit.GREEN if rows[i].met else UIKit.CORAL)
+		if i == mine:
+			if sheet_data.lit:
+				_light_up(l)
+			_line(sheet_data.how).add_theme_color_override("font_color", UIKit.MUTED)
+
+
+func _light_up(l: Label) -> void:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = UIKit.BUTTER
+	l.add_theme_stylebox_override("normal", sb)
+	var color := l.get_theme_color("font_color")
+	l.add_theme_color_override("font_color", UIKit.INK)  # the red is hard to read on yellow
+	if Game.settings.get("reduce_motion", false):
+		return
+	var data := sheet_data
+	var id := l.get_instance_id()  # not the row itself: a redraw may free it first
+	get_tree().create_timer(LIT_SECONDS).timeout.connect(func():
+		data.lit = false  # a redraw of this sheet doesn't light it up again
+		var row := instance_from_id(id) as Label
+		if row != null:
+			row.remove_theme_stylebox_override("normal")
+			row.add_theme_color_override("font_color", color))
 
 
 ## OIN-25: the gate of a perf rating from balance.json, or {} if it has none.
@@ -838,10 +875,10 @@ func _profile() -> void:
 		_bar_row("%s %d" % [Data.s("skills_short." + s), int(sk.lvl)], float(sk.xp), float(sim.xp_to_next(int(sk.lvl))), "BarSkill")
 	var cl := sim.promotion_checklist()
 	if not cl.is_empty():
-		_line(Data.s("promo.next"), "LabelBold")
-		for c in cl:
-			var l := _line(Data.s("promo.met" if c.met else "promo.unmet") + "  " + String(c.label))
-			l.add_theme_color_override("font_color", UIKit.GREEN if c.met else UIKit.CORAL)
+		var top := _line(Data.s("promo.next"), "LabelBold")
+		if sheet_data.has("goal"):
+			_scroll_to = top
+		_checklist(cl)
 		_committee_row(sim.promotion_committee_row())
 	if sim.level() >= 3:
 		_line(Data.s("profile.manager_track")).add_theme_color_override("font_color", UIKit.MUTED)

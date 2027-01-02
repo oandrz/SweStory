@@ -17,6 +17,7 @@ var apply_jobs := true
 var searched_day := -1
 var buy_treats := false
 var avoid_leave := false  # run_bot --no-leave: never pick an event choice that can start days off (OIN-178)
+var ignore_warning := false  # run_bot --ignore-warning: never take the burnout warning's days off (OIN-203)
 const TREAT_STRESS_AT := 50.0
 const TREAT_CASH_CUSHION := 3000.0
 
@@ -62,7 +63,7 @@ func answer_for(m: Dictionary) -> Dictionary:
 	match m.type:
 		"event":
 			var pick := rng.randi_range(0, m.choices.size() - 1)
-			if avoid_leave and _gives_leave(m, pick):
+			if (avoid_leave or (ignore_warning and String(m.get("id", "")) == "EV_WB_BURNOUT_WARNING")) and _gives_leave(m, pick):
 				for i in m.choices.size():
 					if not _gives_leave(m, i):
 						pick = i

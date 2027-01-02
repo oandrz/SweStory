@@ -253,8 +253,14 @@ func sprint_target() -> float:
 
 
 ## OIN-178: the planned points the Sprint Review measures against, lowered for days away.
+## A burnout running in a v2 save already cut `committed` for its remaining days (away_precut, see
+## Sim._migrate_2_to_3), so those days lower only the sprint target here, never the plan twice.
+## Leave that runs into a new sprint lowers it on sprint day 1 too: planning already shows the
+## lowered estimate, and the review measures the plan against that day as well. That is the
+## approved rule (committed_eff = committed x (10 - a_s) / 10); it is in the player's favour.
 func committed_target() -> float:
-	return float(st.sprint.committed) * sprint_share()
+	var away := maxi(int(st.sprint.away_days) - int(st.sprint.away_precut), 0)
+	return float(st.sprint.committed) * clampf(float(Sim.SPRINT_DAYS - away) / Sim.SPRINT_DAYS, 0.0, 1.0)
 
 
 func _sprint_start() -> void:
