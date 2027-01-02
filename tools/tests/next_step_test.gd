@@ -31,6 +31,7 @@ func _ready() -> void:
 	await _check_review_card()
 	await _check_long_press()
 	await _check_other_taps()
+	await _check_ribbon()
 	await _check_banner()
 	await _check_toast()
 	await _check_debug_menu()
@@ -192,6 +193,35 @@ func _check_other_taps() -> void:
 	await _tap(hub.next_panel.get_global_rect().get_center())
 	check(sim.current_modal().get("type", "") == "offer", "offer: a tap opened %s" % [sim.current_modal()])
 	sim.st.modals = []
+	await _new_game()
+
+
+## The end-of-day ribbon lets taps through, but its card is still pending, so nothing can open: a tap
+## does nothing and sends no signal, in work or out of it.
+func _check_ribbon() -> void:
+	for out_of_work in [false, true]:
+		if out_of_work:
+			sim.debug_let_go()
+			_play_to(2)
+		var who := "out of work" if out_of_work else "in work"
+		sim.push_modal({"type": "end_of_day", "day": 2, "notable": false, "deltas": {}})
+		await _changed()
+		check(hub.modals.ribbon.visible, "%s: the ribbon isn't showing" % who)
+		var before := taps
+		await _tap(hub.next_panel.get_global_rect().get_center())
+		check(hub.modals.ribbon.visible, "%s: the ribbon went away before the check" % who)
+		check(taps == before, "%s, ribbon: a tap that opens nothing sent a signal" % who)
+		check(not hub.tooltip.visible, "%s, ribbon: a tap shows '%s'" % [who, hub.tooltip_label.text])
+		check(hub.modals.sheet == "" and sim.st.modals.size() == 1, "%s, ribbon: a tap opened '%s', cards %s" % [who, hub.modals.sheet, sim.st.modals])
+		# Once the day has ended, the same tap works.
+		sim.resolve_modal({})
+		await _changed()
+		sim.st.modals = []
+		await _changed()
+		await _tap(hub.next_panel.get_global_rect().get_center())
+		check(taps == before + 1, "%s: after the ribbon, a tap sent %d signals" % [who, taps - before])
+		hub.modals.close_sheet()
+		sim.st.modals = []
 	await _new_game()
 
 

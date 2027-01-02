@@ -437,6 +437,9 @@ func _write_next_step(text: String) -> void:
 
 
 func _tap_next_step() -> void:
+	# A card is waiting behind the end-of-day ribbon, which lets taps through: nothing could open.
+	if not sim.current_modal().is_empty():
+		return
 	match next_step.tap:
 		"offer":
 			sim.push_modal({"type": "offer"}, true)
