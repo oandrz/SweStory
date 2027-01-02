@@ -299,7 +299,7 @@
       "salary_mult": [0.9, 1.15],
       "threshold_mod": [1, 8],
       "expires_days": [1, 90],
-      "chain.delay_days": [1, 20]
+      "chain.delay_days": [1, 25]
     }
   },
   "text_caps": {"body": 140, "choice": 28, "outcome": 100, "task_title": 30, "title": 40}

@@ -272,6 +272,8 @@ A chain makes another event appear later:
 - **First card:** a random event (`scheduled: false`, weight 25) with `"limit": {"per": "game", "count": 1}`. It waits for the story clock: every outcome of `EV_STY_PLANT_ARRIVES` sets the flag `sty_clock`, and later stories start with `"days_since_flag_gte": {"sty_clock": N}`.
 - **Later cards:** `scheduled: true`, reached by `chain`. Each one has `days_at_employer_gte` set to **all the story's chain delays so far + 1**. For delays of 7 and then 20 days, that's 8 and then 28. If the player loses or changes their job, the chain is dropped and the story ends quietly.
 - **The plant story is the exception.** Its cards weigh 60 and 30, and its second card (`EV_STY_PLANT_NOTE`) is a random card that waits for `sty_clock`, not a chained one.
+- **Odessa's photo is the other exception.** `EV_STY_ODE_PHOTO` has no `days_at_employer_gte`, so it reaches the player at a new job or with no job. A card like that can't use `rep`, `add_task` or `force_evening`.
+- **A story about the next level** needs `"level_max": 3` on every card, not only the first, because the player can reach level 4 partway (`EV_STY_PACKET_*`).
 - **Time in card text:** chain delays and `days_since_flag_gte` count workdays, and a game week is 5 of them. So 5 is a week and about 20 is a month. If a card's text mentions time, it has to match.
 - **Days away** delay a due card until the player is back. They don't count as days at the employer, so a story that starts in someone's first days at a job can be dropped after a long leave.
 - **Earlier choices:** a card's body can't change with a flag. Set a flag, then read it in the next card's if/else outcomes, or chain to a separate card for each choice (`EV_STY_HACK_DEMO_*`, `EV_STY_MIG_LEAD` / `_SUPPORT` / `_WAIT`). Separate cards are also the way to go when a choice needs a random chance that depends on an earlier choice, because one branch can't mix `chance` with `if`/`else` (`EV_STY_VISIT_DAY` and `EV_STY_VISIT_DAY_BACKUP`).
@@ -386,9 +388,9 @@ Every number in `effects` must be inside its limit, so an event can't pay $50,00
 |---|---|---|---|---|---|
 | `energy` | -15 to 10 | -15 to 5 | `skip_blocks` | 1 | 1 |
 | `stress` | -30 to 20 | -25 to 15 | `skip_days.n` | 1 to 3 | 1 to 2 |
-| `money` | -450 to 450 | -40 to 200 | `consume_weekend_block` | 1 to 2 | 1 |
+| `money` | -450 to 450 | -60 to 200 | `consume_weekend_block` | 1 to 2 | 1 |
 | `rep` | -12 to 8 | -10 to 6 | `force_evening.xp` | 5 to 35 | 25 |
-| `clout` | -5 to 10 | 1 to 8 | `forced_blocks.count` | 1 to 4 | 1 to 3 |
+| `clout` | -5 to 10 | 1 to 8 | `forced_blocks.count` | 1 to 4 | 1 to 4 |
 | `debt` | -12 to 8 | -8 to 6 | `forced_blocks.within_days` | 1 to 15 | 5 to 10 |
 | `later.debt` | -20 to 8 | -15 | `meeting_also_code` | 0.25 to 0.75 | 0.5 |
 | `xp`, per skill | 1 to 50 | 5 to 40 | `meetings_per_week_delta.value` | -2 to 2 | -1 |
@@ -402,10 +404,10 @@ Every number in `effects` must be inside its limit, so an event can't pay $50,00
 | `add_task.delivery_mult` | 0.5 to 2 | 1.5 | `salary_mult` | 0.9 to 1.15 | 1.1 |
 | `bonus_blocks.count` | 1 to 3 | 2 | `threshold_mod` | 1 to 8 | 5 |
 | `bonus_blocks.eff_mult` | 0.5 to 1 | 0.8 | `expires_days` | 1 to 90 | 60 |
-| `modifier.mult` | 0.5 to 1.2 | 0.6 to 1.1 | `chain.delay_days` | 1 to 20 | 1 to 20 |
+| `modifier.mult` | 0.5 to 1.2 | 0.6 to 1.1 | `chain.delay_days` | 1 to 25 | 1 to 25 |
 | `modifier.days` | 1 to 15 | 1 to 10 | | | |
 
-"Used today" was measured in the 80 events after batch 2 of OIN-186. If this table and `balance.json` disagree, `balance.json` is right.
+"Used today" was measured in the 96 events after OIN-186. If this table and `balance.json` disagree, `balance.json` is right.
 
 **Where the `money` limit comes from.** Take-home pay is salary ÷ 52 × `pay.take_home` a week. The lowest is $942 (L1 at Pebblebyte: $80,000 × 0.85 ÷ 52 × 0.72), and $450 is about half of it. So one event can't be worth a week of normal work at any level or employer. `test_money_limit_against_pay` fails if the limit ever goes above a full week of the lowest pay.
 
@@ -434,7 +436,7 @@ Flags are named story markers in the save. Each records the day it was set, plus
 | `shortcut_taken` | `EV_DL_SHORTCUT` | `EV_DEBT_COMES_DUE` (`days_since_flag_gte` 14) |
 | `theo_owes` | `EV_ONCALL_SWAP` | `EV_TEAM_FAVOR_RETURNED` (`flags_all`) |
 | `sty_clock` | Every outcome of `EV_STY_PLANT_ARRIVES` | The first card of every later story (`days_since_flag_gte`, §6.1) |
-| `sty_plant_*`, `sty_rin_*`, `sty_mentee_soft`, `sty_letters_*`, `sty_hack_*`, `sty_null_search`, `sty_bakery_*`, `sty_mig_*`, `sty_bet_small`, `sty_g_ask` | A choice in that story | That story's next cards (`flags_all` in if/else outcomes) |
+| `sty_plant_*`, `sty_rin_*`, `sty_mentee_soft`, `sty_letters_*`, `sty_hack_*`, `sty_null_search`, `sty_bakery_*`, `sty_mig_*`, `sty_bet_small`, `sty_g_ask`, `sty_a11y_*`, `sty_callum_*`, `sty_ode_*`, `sty_packet_help`, `sty_hacker_*` | A choice in that story | That story's next cards (`flags_all` in if/else outcomes) |
 
 The validator checks that every flag that's read is set somewhere, and the other way round (`validator:77-88`). The first four rows, which code reads or sets, are listed in `EventEngine.CODE_FLAGS` (`engine:43-49`). Names in `clear_flags` aren't cross-checked (gap G26).
 

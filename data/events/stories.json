@@ -1,5 +1,5 @@
 {
- "_doc": "Event stories (OIN-159 plan, batch 1 in OIN-183, batch 2 in OIN-186). IDs EV_STY_<STORY>_<STEP>, flags sty_<story>_<word>. Every outcome of EV_STY_PLANT_ARRIVES sets sty_clock, and later openers wait for it with days_since_flag_gte. Each later step has days_at_employer_gte = all the story's chain delays so far + 1, so a story ends quietly if the player changed or lost the job it began in.",
+ "_doc": "Event stories (OIN-159 plan, batch 1 in OIN-183, batches 2 and 3 in OIN-186). IDs EV_STY_<STORY>_<STEP>, flags sty_<story>_<word>. Every outcome of EV_STY_PLANT_ARRIVES sets sty_clock, and later openers wait for it with days_since_flag_gte. Each later step has days_at_employer_gte = all the story's chain delays so far + 1, so a story ends quietly if the player changed or lost the job it began in. EV_STY_ODE_PHOTO is the exception: it follows the player anywhere, so it uses no rep, tasks or evenings.",
  "events": [
   {
    "id": "EV_STY_PLANT_ARRIVES",
@@ -3539,6 +3539,1658 @@
        "effects": {
         "rep": 2,
         "stress": -5
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_STY_READER_EMAIL",
+   "category": "bug",
+   "tags": [],
+   "title": "Where Is the Button?",
+   "text": "Nadia writes: 'I'm blind and use a screen reader. I can't find your checkout button. I'd like to buy things. Is there one?'",
+   "portrait": "?",
+   "weight": 25,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": {
+    "per": "game",
+    "count": 1
+   },
+   "scheduled": false,
+   "conditions": {
+    "days_since_flag_gte": {
+     "sty_clock": 160
+    }
+   },
+   "choices": [
+    {
+     "text": "Fix it properly",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "You plan the whole checkout again, starting from what Nadia hears.",
+       "effects": {
+        "add_task": {
+         "type": "feature",
+         "points": 5,
+         "title_key": "Checkout for screen readers",
+         "committed": true
+        },
+        "set_flags": [
+         "sty_a11y_proper"
+        ],
+        "chain": {
+         "event_id": "EV_STY_READER_REPLY",
+         "delay_days": 15
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Add labels today",
+     "uses_block": true,
+     "outcomes": [
+      {
+       "text": "Now every button says its own name. You try it with a screen reader, and learn a lot.",
+       "effects": {
+        "xp": {
+         "cod": 15
+        },
+        "set_flags": [
+         "sty_a11y_quick"
+        ],
+        "chain": {
+         "event_id": "EV_STY_READER_REPLY",
+         "delay_days": 15
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Add it to the spare tasks",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "It joins the list. You write back to tell her so. It's a long list.",
+       "effects": {
+        "add_task": {
+         "type": "feature",
+         "points": 5,
+         "title_key": "Checkout for screen readers"
+        },
+        "chain": {
+         "event_id": "EV_STY_READER_REPLY",
+         "delay_days": 15
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_STY_READER_REPLY",
+   "category": "bug",
+   "tags": [],
+   "title": "Checkout, Part Two",
+   "text": "An email from Nadia, who uses a screen reader and couldn't find our checkout button. The subject line is: 'Checkout, part two.'",
+   "portrait": "?",
+   "weight": 0,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": null,
+   "scheduled": true,
+   "conditions": {
+    "days_at_employer_gte": 16
+   },
+   "choices": [
+    {
+     "text": "Test it properly with Rin",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "if": {
+        "flags_all": [
+         "sty_a11y_proper"
+        ]
+       },
+       "text": "'Checkout works first time now. Shall we talk about your search page?' Rin starts a list.",
+       "effects": {
+        "collab": 2,
+        "chain": {
+         "event_id": "EV_STY_READER_REVIEW",
+         "delay_days": 15
+        }
+       }
+      },
+      {
+       "if": {
+        "flags_all": [
+         "sty_a11y_quick"
+        ]
+       },
+       "text": "'Better. Two steps still don't work. List attached.' You and Rin work through every line.",
+       "effects": {
+        "collab": 2,
+        "chain": {
+         "event_id": "EV_STY_READER_REVIEW",
+         "delay_days": 15
+        }
+       }
+      },
+      {
+       "else": true,
+       "text": "'Still can't check out. Happy to show you why.' You and Rin find it, fix it and test it.",
+       "effects": {
+        "collab": 2,
+        "chain": {
+         "event_id": "EV_STY_READER_REVIEW",
+         "delay_days": 15
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Pay her to test with us",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "if": {
+        "flags_all": [
+         "sty_a11y_quick"
+        ]
+       },
+       "text": "'Better. Two steps still don't work. List attached.' She names her rate. She's worth more.",
+       "effects": {
+        "xp": {
+         "com": 20
+        },
+        "chain": {
+         "event_id": "EV_STY_READER_REVIEW",
+         "delay_days": 15
+        }
+       }
+      },
+      {
+       "if": {
+        "flags_all": [
+         "sty_a11y_proper"
+        ]
+       },
+       "text": "'Checkout works first time now. Your search page doesn't.' She names her rate. Benji says yes.",
+       "effects": {
+        "xp": {
+         "com": 20
+        },
+        "chain": {
+         "event_id": "EV_STY_READER_REVIEW",
+         "delay_days": 15
+        }
+       }
+      },
+      {
+       "else": true,
+       "text": "'Still can't check out. Happy to show you why.' She names her rate, and finds six more things.",
+       "effects": {
+        "xp": {
+         "com": 20
+        },
+        "chain": {
+         "event_id": "EV_STY_READER_REVIEW",
+         "delay_days": 15
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "We're on it",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "if": {
+        "flags_all": [
+         "sty_a11y_proper"
+        ]
+       },
+       "text": "'Checkout works first time now. Shall we talk about your search page?' It goes on the board.",
+       "effects": {}
+      },
+      {
+       "if": {
+        "flags_all": [
+         "sty_a11y_quick"
+        ]
+       },
+       "text": "'Better. Two steps still don't work. List attached.' The list goes on the board.",
+       "effects": {}
+      },
+      {
+       "else": true,
+       "text": "'Still can't check out. You were on it last time, too.' She's right. You move it to the top.",
+       "effects": {
+        "stress": 3
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_STY_READER_REVIEW",
+   "category": "review",
+   "tags": [],
+   "title": "Part of Every Review",
+   "text": "Benji: 'Every review now checks screen readers. Nadia taught us that, and she's happy to be named. Thank you both.'",
+   "portrait": "benji",
+   "weight": 0,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": null,
+   "scheduled": true,
+   "conditions": {
+    "days_at_employer_gte": 31
+   },
+   "choices": [
+    {
+     "text": "Share it with Nadia",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "'Good,' she writes. 'I told my friends the checkout works. Now, about your search page.'",
+       "effects": {
+        "rep": 5,
+        "reviews": 2
+       }
+      }
+     ]
+    },
+    {
+     "text": "It was mostly Nadia",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "'It was,' says Rin. 'But you answered her email.'",
+       "effects": {
+        "rep": 5,
+        "reviews": 2
+       }
+      }
+     ]
+    },
+    {
+     "text": "Do I get a trophy?",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "'You get the search page,' says Benji. Nadia has already sent a list.",
+       "effects": {
+        "rep": 5,
+        "reviews": 2
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_STY_CALLUM_ASKS",
+   "category": "team",
+   "tags": [],
+   "title": "Callum Asks for Help",
+   "text": "Callum waits until the room is empty. 'I'm on a performance plan. I wanted to tell you myself. Would you pair with me sometimes?'",
+   "portrait": "callum",
+   "weight": 25,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": {
+    "per": "game",
+    "count": 1
+   },
+   "scheduled": false,
+   "conditions": {
+    "days_since_flag_gte": {
+     "sty_clock": 165
+    }
+   },
+   "choices": [
+    {
+     "text": "Yes, twice a week",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Four sessions go on your calendar. He lets out a long breath. 'Thank you.'",
+       "effects": {
+        "forced_blocks": {
+         "action": "help",
+         "count": 4,
+         "within_days": 10,
+         "then": {
+          "xp": {
+           "ldr": 20
+          }
+         }
+        },
+        "set_flags": [
+         "sty_callum_pair"
+        ],
+        "chain": {
+         "event_id": "EV_STY_CALLUM_TALK",
+         "delay_days": 15
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "What would help most?",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "He thinks about it. 'Clearer task notes. I keep guessing.' That's something you can do.",
+       "effects": {
+        "xp": {
+         "com": 15
+        },
+        "set_flags": [
+         "sty_callum_ask"
+        ],
+        "chain": {
+         "event_id": "EV_STY_CALLUM_TALK",
+         "delay_days": 15
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "I can't right now",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "'That's okay. Thanks for being honest.' He means it. He asks Rin, and she says yes.",
+       "effects": {
+        "stress": -3,
+        "chain": {
+         "event_id": "EV_STY_CALLUM_TALK",
+         "delay_days": 15
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_STY_CALLUM_TALK",
+   "category": "team",
+   "tags": [],
+   "title": "A Quiet Word",
+   "text": "Callum stops by, three weeks after he told you about his performance plan. 'Five minutes?' He looks tired, but steady.",
+   "portrait": "callum",
+   "weight": 0,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": null,
+   "scheduled": true,
+   "conditions": {
+    "days_at_employer_gte": 16
+   },
+   "choices": [
+    {
+     "text": "'Marisol could help'",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "if": {
+        "flags_all": [
+         "sty_callum_pair"
+        ]
+       },
+       "text": "'My dad has been ill. Only you know.' His call, you say. Marisol pauses the plan for his leave.",
+       "effects": {
+        "xp": {
+         "com": 15
+        },
+        "chain": {
+         "event_id": "EV_STY_CALLUM_PASSED",
+         "delay_days": 15
+        }
+       }
+      },
+      {
+       "if": {
+        "flags_all": [
+         "sty_callum_ask"
+        ]
+       },
+       "text": "'The clearer notes help. It's still a lot.' His call, you say. He asks Marisol, and she helps.",
+       "effects": {
+        "xp": {
+         "com": 15
+        },
+        "chain": {
+         "event_id": "EV_STY_CALLUM_PASSED",
+         "delay_days": 15
+        }
+       }
+      },
+      {
+       "else": true,
+       "text": "'No hard feelings. Rin's been great. What would you do?' You tell him. He goes to ask Marisol.",
+       "effects": {
+        "xp": {
+         "com": 15
+        },
+        "chain": {
+         "event_id": "EV_STY_CALLUM_PASSED",
+         "delay_days": 15
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Offer an hour each week",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "if": {
+        "flags_all": [
+         "sty_callum_ask"
+        ]
+       },
+       "text": "'The clearer notes really help.' You make it a weekly hour, and write the next ones together.",
+       "effects": {
+        "stress": 3,
+        "xp": {
+         "ldr": 15
+        },
+        "chain": {
+         "event_id": "EV_STY_CALLUM_PASSED",
+         "delay_days": 15
+        }
+       }
+      },
+      {
+       "if": {
+        "flags_all": [
+         "sty_callum_pair"
+        ]
+       },
+       "text": "'My dad has been ill. Only you know.' You keep it that way, and keep an hour free each week.",
+       "effects": {
+        "stress": 3,
+        "xp": {
+         "ldr": 15
+        },
+        "chain": {
+         "event_id": "EV_STY_CALLUM_PASSED",
+         "delay_days": 15
+        }
+       }
+      },
+      {
+       "else": true,
+       "text": "'No hard feelings. Rin's been great. One quick opinion?' It takes an hour. You offer more.",
+       "effects": {
+        "stress": 3,
+        "xp": {
+         "ldr": 15
+        },
+        "chain": {
+         "event_id": "EV_STY_CALLUM_PASSED",
+         "delay_days": 15
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Give him space",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "if": {
+        "flags_all": [
+         "sty_callum_pair"
+        ]
+       },
+       "text": "'My dad has been ill. Only you know.' You thank him for telling you. You don't push.",
+       "effects": {
+        "chain": {
+         "event_id": "EV_STY_CALLUM_NEXT_DOOR",
+         "delay_days": 15
+        }
+       }
+      },
+      {
+       "if": {
+        "flags_all": [
+         "sty_callum_ask"
+        ]
+       },
+       "text": "'The clearer notes help. I wanted you to know.' You're glad, and you leave it there.",
+       "effects": {
+        "chain": {
+         "event_id": "EV_STY_CALLUM_NEXT_DOOR",
+         "delay_days": 15
+        }
+       }
+      },
+      {
+       "else": true,
+       "text": "'No hard feelings. Rin's been great. One quick opinion?' You give it, and leave it there.",
+       "effects": {
+        "chain": {
+         "event_id": "EV_STY_CALLUM_NEXT_DOOR",
+         "delay_days": 15
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_STY_CALLUM_PASSED",
+   "category": "team",
+   "tags": [],
+   "title": "Callum's Good News",
+   "text": "Callum finds you by the coffee machine. 'I passed. The performance plan is over.' He says it quietly. 'You helped. Thank you.'",
+   "portrait": "callum",
+   "weight": 0,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": null,
+   "scheduled": true,
+   "conditions": {
+    "days_at_employer_gte": 31
+   },
+   "choices": [
+    {
+     "text": "I'm really glad",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "'Me too,' he says. He stays for a second coffee. So do you.",
+       "effects": {
+        "rep": 3,
+        "xp": {
+         "ldr": 20
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "You did the work",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "'I did,' he says, as if he's trying the words on. They fit.",
+       "effects": {
+        "rep": 3,
+        "xp": {
+         "ldr": 20
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "So, lunch is on you?",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "'One lunch,' he says. He orders two desserts and slides one across to you.",
+       "effects": {
+        "rep": 3,
+        "xp": {
+         "ldr": 20
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_STY_CALLUM_NEXT_DOOR",
+   "category": "team",
+   "tags": [],
+   "title": "The Team Next Door",
+   "text": "Callum is joining the team next door. 'The work suits me better. I asked for it,' he says. 'I'll still come here for coffee.'",
+   "portrait": "callum",
+   "weight": 0,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": null,
+   "scheduled": true,
+   "conditions": {
+    "days_at_employer_gte": 31
+   },
+   "choices": [
+    {
+     "text": "They're lucky to have you",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "He doesn't know where to look. 'Thanks,' he says. On Monday he waves through the glass.",
+       "effects": {
+        "stress": -3
+       }
+      }
+     ]
+    },
+    {
+     "text": "It sounds like a good fit",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "It is. A week later he's at their whiteboard, explaining something, and everyone is nodding.",
+       "effects": {
+        "stress": -3
+       }
+      }
+     ]
+    },
+    {
+     "text": "Ours is the better coffee",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "'By far,' he says. He's back with an empty cup before ten.",
+       "effects": {
+        "stress": -3
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_STY_ODE_NEWS",
+   "category": "team",
+   "tags": [],
+   "title": "Odessa's Other Job",
+   "text": "Odessa is opening a coding school, so she'll be here three days a week. 'I'm not leaving,' she says. 'But who takes my big projects?'",
+   "portrait": "odessa",
+   "weight": 25,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": {
+    "per": "game",
+    "count": 1
+   },
+   "scheduled": false,
+   "conditions": {
+    "days_since_flag_gte": {
+     "sty_clock": 170
+    }
+   },
+   "choices": [
+    {
+     "text": "I'll take the big one",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "She slides a folder across the desk. It makes a sound when it lands.",
+       "effects": {
+        "xp": {
+         "arc": 15
+        },
+        "set_flags": [
+         "sty_ode_take"
+        ],
+        "chain": {
+         "event_id": "EV_STY_ODE_HANDOVER",
+         "delay_days": 10
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Let's split them up",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Everyone takes a piece. Odessa draws a map of who to ask about what.",
+       "effects": {
+        "collab": 2,
+        "chain": {
+         "event_id": "EV_STY_ODE_HANDOVER",
+         "delay_days": 10
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Plan a good-luck lunch",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "You book the nice place. Theo is writing a speech. So is Rin. So is Benji.",
+       "effects": {
+        "money": -60,
+        "rep": 3,
+        "set_flags": [
+         "sty_ode_party"
+        ],
+        "chain": {
+         "event_id": "EV_STY_ODE_HANDOVER",
+         "delay_days": 10
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_STY_ODE_HANDOVER",
+   "category": "learning",
+   "tags": [],
+   "title": "Handover Week",
+   "text": "Odessa's last full week, before her coding school opens and she's here three days a week. 'Anything you want from me first?'",
+   "portrait": "odessa",
+   "weight": 0,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": null,
+   "scheduled": true,
+   "conditions": {
+    "days_at_employer_gte": 11
+   },
+   "choices": [
+    {
+     "text": "Your best advice",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "if": {
+        "flags_all": [
+         "sty_ode_take"
+        ]
+       },
+       "text": "'Write down what scares you. It gets smaller.' She leaves you her notes, and one scary system.",
+       "effects": {
+        "add_task": {
+         "type": "debt",
+         "points": 3,
+         "title_key": "Odessa's scary system",
+         "committed": true
+        },
+        "xp": {
+         "arc": 35
+        },
+        "chain": {
+         "event_id": "EV_STY_ODE_PHOTO",
+         "delay_days": 25
+        }
+       }
+      },
+      {
+       "if": {
+        "flags_all": [
+         "sty_ode_party"
+        ]
+       },
+       "text": "After lunch and six speeches, she leans over. 'Keep it simple. Then go home.'",
+       "effects": {
+        "xp": {
+         "arc": 35
+        },
+        "chain": {
+         "event_id": "EV_STY_ODE_PHOTO",
+         "delay_days": 25
+        }
+       }
+      },
+      {
+       "else": true,
+       "text": "'Keep it simple. Then go home.' You write it on the map of who does what.",
+       "effects": {
+        "xp": {
+         "arc": 35
+        },
+        "chain": {
+         "event_id": "EV_STY_ODE_PHOTO",
+         "delay_days": 25
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Could you introduce me?",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "if": {
+        "flags_all": [
+         "sty_ode_party"
+        ]
+       },
+       "text": "Lunch has too many speeches. Between them, she walks you around and introduces you to everyone.",
+       "effects": {
+        "set_flags": [
+         "sty_ode_ref"
+        ],
+        "chain": {
+         "event_id": "EV_STY_ODE_PHOTO",
+         "delay_days": 25
+        }
+       }
+      },
+      {
+       "if": {
+        "flags_all": [
+         "sty_ode_take"
+        ]
+       },
+       "text": "'I know just the people.' She also leaves you a stack of notes, and one scary system.",
+       "effects": {
+        "add_task": {
+         "type": "debt",
+         "points": 3,
+         "title_key": "Odessa's scary system",
+         "committed": true
+        },
+        "set_flags": [
+         "sty_ode_ref"
+        ],
+        "chain": {
+         "event_id": "EV_STY_ODE_PHOTO",
+         "delay_days": 25
+        }
+       }
+      },
+      {
+       "else": true,
+       "text": "'I know just the people,' she says, and adds three names to the map.",
+       "effects": {
+        "set_flags": [
+         "sty_ode_ref"
+        ],
+        "chain": {
+         "event_id": "EV_STY_ODE_PHOTO",
+         "delay_days": 25
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Just say thanks",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "if": {
+        "flags_all": [
+         "sty_ode_take"
+        ]
+       },
+       "text": "'You'll be fine,' she says, and hands you her notes and one scary system. You believe her.",
+       "effects": {
+        "add_task": {
+         "type": "debt",
+         "points": 3,
+         "title_key": "Odessa's scary system",
+         "committed": true
+        },
+        "stress": -6
+       }
+      },
+      {
+       "if": {
+        "flags_all": [
+         "sty_ode_party"
+        ]
+       },
+       "text": "Lunch has too many speeches. Yours is two words long. It's the one she remembers.",
+       "effects": {
+        "stress": -6
+       }
+      },
+      {
+       "else": true,
+       "text": "It comes out a bit wobbly. 'I'll see you on Tuesday,' she laughs. She's a bit wobbly too.",
+       "effects": {
+        "stress": -6
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_STY_ODE_PHOTO",
+   "category": "learning",
+   "tags": [],
+   "title": "The First Evening Class",
+   "text": "A message from Odessa: a photo of the first evening class at her coding school. Ten people, ten laptops, one cake. 'Look at them!'",
+   "portrait": "odessa",
+   "weight": 0,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": null,
+   "scheduled": true,
+   "conditions": {},
+   "choices": [
+    {
+     "text": "I'm so proud of you",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "if": {
+        "flags_all": [
+         "sty_ode_ref"
+        ]
+       },
+       "text": "'Thank you! I also told a recruiter I trust about you. Expect a message.'",
+       "effects": {
+        "threshold_mod": 5
+       }
+      },
+      {
+       "else": true,
+       "text": "'Then come and teach one evening!' You do. Ten people write down what you say.",
+       "effects": {
+        "clout": 3,
+        "xp": {
+         "com": 20
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "You make it look easy",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "if": {
+        "flags_all": [
+         "sty_ode_ref"
+        ]
+       },
+       "text": "'It isn't! Oh, and I gave your name to a recruiter I trust.'",
+       "effects": {
+        "threshold_mod": 5
+       }
+      },
+      {
+       "else": true,
+       "text": "'It isn't! Come and see.' You teach one evening. It isn't easy. You'd do it again.",
+       "effects": {
+        "clout": 3,
+        "xp": {
+         "com": 20
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Did you save me some cake?",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "if": {
+        "flags_all": [
+         "sty_ode_ref"
+        ]
+       },
+       "text": "'No, but I found you a recruiter I trust.' That's nearly as good as cake.",
+       "effects": {
+        "threshold_mod": 5
+       }
+      },
+      {
+       "else": true,
+       "text": "'Teach one evening and there'll be more.' You do, and there is. Both go very well.",
+       "effects": {
+        "clout": 3,
+        "xp": {
+         "com": 20
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_STY_PACKET_ASK",
+   "category": "career",
+   "tags": [],
+   "title": "Write Your Case",
+   "text": "Marisol: 'Want to go for the next level? Write your case. One page: what you did, and why it mattered.'",
+   "portrait": "marisol",
+   "weight": 25,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": {
+    "per": "game",
+    "count": 1
+   },
+   "scheduled": false,
+   "conditions": {
+    "level_max": 3,
+    "days_since_flag_gte": {
+     "sty_clock": 175
+    }
+   },
+   "choices": [
+    {
+     "text": "Write it modestly",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "It begins: 'We did some things.' You change it to 'I did some things.' It's a start.",
+       "effects": {
+        "xp": {
+         "com": 10
+        },
+        "chain": {
+         "event_id": "EV_STY_PACKET_NOTE",
+         "delay_days": 15
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Write it boldly",
+     "uses_block": false,
+     "check": {
+      "skill": "com",
+      "difficulty": 3
+     },
+     "result": {
+      "success": [
+       {
+        "text": "You say what you did, plainly. Reading it back, you're a little impressed.",
+        "effects": {
+         "rep": 2,
+         "xp": {
+          "com": 15
+         },
+         "chain": {
+          "event_id": "EV_STY_PACKET_NOTE",
+          "delay_days": 15
+         }
+        }
+       }
+      ],
+      "fail": [
+       {
+        "text": "The word 'legendary' is in there twice. You take both out before you send it.",
+        "effects": {
+         "stress": 3,
+         "xp": {
+          "com": 5
+         },
+         "chain": {
+          "event_id": "EV_STY_PACKET_NOTE",
+          "delay_days": 15
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "text": "Ask Odessa to check it",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "She crosses out every 'just' and every 'only'. It's half as long and twice as good.",
+       "effects": {
+        "set_flags": [
+         "sty_packet_help"
+        ],
+        "chain": {
+         "event_id": "EV_STY_PACKET_NOTE",
+         "delay_days": 15
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_STY_PACKET_NOTE",
+   "category": "career",
+   "tags": [],
+   "title": "One Note from Marisol",
+   "text": "Marisol has read your case for the next level. 'It's good. Now show me more of what you changed outside our team.'",
+   "portrait": "marisol",
+   "weight": 0,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": null,
+   "scheduled": true,
+   "conditions": {
+    "level_max": 3,
+    "days_at_employer_gte": 16
+   },
+   "choices": [
+    {
+     "text": "Lead a fix across teams",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Two teams, one small problem. You run the first meeting, and it ends early. People notice.",
+       "effects": {
+        "add_task": {
+         "type": "feature",
+         "points": 3,
+         "title_key": "Fix for two teams",
+         "committed": true
+        },
+        "xp": {
+         "ldr": 15
+        },
+        "chain": {
+         "event_id": "EV_STY_PACKET_STRONG",
+         "delay_days": 10
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Ask teammates for quotes",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Theo sends a whole page. Callum sends one line. It's a very good line.",
+       "effects": {
+        "collab": 2,
+        "chain": {
+         "event_id": "EV_STY_PACKET_STRONG",
+         "delay_days": 10
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Take it as it is",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "'That's fine too,' says Marisol. You close the file, and your shoulders drop.",
+       "effects": {
+        "stress": -4
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_STY_PACKET_STRONG",
+   "category": "career",
+   "tags": [],
+   "title": "A Strong Case",
+   "text": "Marisol has your case for the next level. 'This is strong. The review still decides, but this will help you there.'",
+   "portrait": "marisol",
+   "weight": 0,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": null,
+   "scheduled": true,
+   "conditions": {
+    "level_max": 3,
+    "days_at_employer_gte": 26
+   },
+   "choices": [
+    {
+     "text": "Thank you for asking me",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "if": {
+        "flags_all": [
+         "sty_packet_help"
+        ]
+       },
+       "text": "'Thank Odessa, too,' she says. 'I'd know her red pen anywhere.'",
+       "effects": {
+        "perf_bonus": 6,
+        "rep": 2
+       }
+      },
+      {
+       "else": true,
+       "text": "'I asked because I knew the answer,' she says.",
+       "effects": {
+        "perf_bonus": 4,
+        "rep": 2
+       }
+      }
+     ]
+    },
+    {
+     "text": "I had good teammates",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "if": {
+        "flags_all": [
+         "sty_packet_help"
+        ]
+       },
+       "text": "'You did,' she says. 'Odessa says you needed less help than you think.'",
+       "effects": {
+        "perf_bonus": 6,
+        "rep": 2
+       }
+      },
+      {
+       "else": true,
+       "text": "'You did,' she says. 'They say the same about you.'",
+       "effects": {
+        "perf_bonus": 4,
+        "rep": 2
+       }
+      }
+     ]
+    },
+    {
+     "text": "Can I frame it?",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "if": {
+        "flags_all": [
+         "sty_packet_help"
+        ]
+       },
+       "text": "'Odessa already has,' says Marisol. You can't tell if she's joking.",
+       "effects": {
+        "perf_bonus": 6,
+        "rep": 2
+       }
+      },
+      {
+       "else": true,
+       "text": "'After the review,' says Marisol. You can't tell if she's joking.",
+       "effects": {
+        "perf_bonus": 4,
+        "rep": 2
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_STY_HACKER_EMAIL",
+   "category": "bug",
+   "tags": [],
+   "title": "A Very Polite Hacker",
+   "text": "A student writes: 'Hello! I found a way to see other people's orders in your app. I'm telling you first. Sorry to bother you!'",
+   "portrait": "?",
+   "weight": 25,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": {
+    "per": "game",
+    "count": 1
+   },
+   "scheduled": false,
+   "conditions": {
+    "days_since_flag_gte": {
+     "sty_clock": 180
+    }
+   },
+   "choices": [
+    {
+     "text": "Reply and fix it today",
+     "uses_block": true,
+     "outcomes": [
+      {
+       "text": "You say thank you, close the hole, and check that nobody else found it. Nobody did.",
+       "effects": {
+        "xp": {
+         "dbg": 20
+        },
+        "set_flags": [
+         "sty_hacker_thanks"
+        ],
+        "chain": {
+         "event_id": "EV_STY_HACKER_AGAIN",
+         "delay_days": 5
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Pass it to Rin's team",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Rin has a plan before you finish the sentence. Her team takes it from here.",
+       "effects": {
+        "collab": 1,
+        "chain": {
+         "event_id": "EV_STY_HACKER_AGAIN",
+         "delay_days": 5
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Ask for proof first",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "'Of course!' They send three careful pages. Meanwhile, the hole is still open.",
+       "effects": {
+        "xp": {
+         "com": 10
+        },
+        "set_flags": [
+         "sty_hacker_slow"
+        ],
+        "chain": {
+         "event_id": "EV_STY_HACKER_AGAIN",
+         "delay_days": 5
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_STY_HACKER_AGAIN",
+   "category": "bug",
+   "tags": [],
+   "title": "Hello Again!",
+   "text": "The polite student who found a way to see other people's orders writes again: 'Hello! May I ask how it's going?'",
+   "portrait": "?",
+   "weight": 0,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": null,
+   "scheduled": true,
+   "conditions": {
+    "days_at_employer_gte": 6
+   },
+   "choices": [
+    {
+     "text": "Thank them by name",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "if": {
+        "flags_all": [
+         "sty_hacker_thanks"
+        ]
+       },
+       "text": "You fixed it the same day, and they're thrilled. They say yes, so you thank them in public.",
+       "effects": {
+        "rep": 3,
+        "clout": 3,
+        "chain": {
+         "event_id": "EV_STY_HACKER_INTERN",
+         "delay_days": 12
+        }
+       }
+      },
+      {
+       "if": {
+        "flags_all": [
+         "sty_hacker_slow"
+        ]
+       },
+       "text": "They were nervous, and close to going public. You fix it, ask first, then thank them in public.",
+       "effects": {
+        "rep": 3,
+        "clout": 3,
+        "chain": {
+         "event_id": "EV_STY_HACKER_INTERN",
+         "delay_days": 12
+        }
+       }
+      },
+      {
+       "else": true,
+       "text": "'Rin's team was so kind!' They say yes, so you thank them in public, by name.",
+       "effects": {
+        "rep": 3,
+        "clout": 3,
+        "chain": {
+         "event_id": "EV_STY_HACKER_INTERN",
+         "delay_days": 12
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Ask Benji about a reward",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "if": {
+        "flags_all": [
+         "sty_hacker_slow"
+        ]
+       },
+       "text": "They were nervous, and close to going public. You fix it and say sorry. Benji agrees to a reward.",
+       "effects": {
+        "xp": {
+         "com": 10
+        },
+        "set_flags": [
+         "sty_hacker_reward"
+        ],
+        "chain": {
+         "event_id": "EV_STY_HACKER_INTERN",
+         "delay_days": 12
+        }
+       }
+      },
+      {
+       "if": {
+        "flags_all": [
+         "sty_hacker_thanks"
+        ]
+       },
+       "text": "You fixed it the same day, and they're thrilled. Benji says yes. Now they're more thrilled.",
+       "effects": {
+        "xp": {
+         "com": 10
+        },
+        "set_flags": [
+         "sty_hacker_reward"
+        ],
+        "chain": {
+         "event_id": "EV_STY_HACKER_INTERN",
+         "delay_days": 12
+        }
+       }
+      },
+      {
+       "else": true,
+       "text": "Rin's team closed it. Benji works out what it could have cost, sits down, and says yes.",
+       "effects": {
+        "xp": {
+         "com": 10
+        },
+        "set_flags": [
+         "sty_hacker_reward"
+        ],
+        "chain": {
+         "event_id": "EV_STY_HACKER_INTERN",
+         "delay_days": 12
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Ask for the full story",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "if": {
+        "flags_all": [
+         "sty_hacker_slow"
+        ]
+       },
+       "text": "They were nervous, and close to going public. You fix it and say sorry. Their write-up is superb.",
+       "effects": {
+        "xp": {
+         "arc": 15
+        }
+       }
+      },
+      {
+       "if": {
+        "flags_all": [
+         "sty_hacker_thanks"
+        ]
+       },
+       "text": "You fixed it the same day, and they're thrilled. They send eleven pages, with drawings.",
+       "effects": {
+        "xp": {
+         "arc": 15
+        }
+       }
+      },
+      {
+       "else": true,
+       "text": "They send eleven pages, with drawings. You and Rin read it twice.",
+       "effects": {
+        "xp": {
+         "arc": 15
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_STY_HACKER_INTERN",
+   "category": "career",
+   "tags": [],
+   "title": "A Familiar Name",
+   "text": "An internship application: it's the polite student who found the hole in our app. Your name is in the cover letter. Twice.",
+   "portrait": "?",
+   "weight": 0,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": null,
+   "scheduled": true,
+   "conditions": {
+    "days_at_employer_gte": 18
+   },
+   "choices": [
+    {
+     "text": "Recommend them",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "if": {
+        "flags_all": [
+         "sty_hacker_reward"
+        ]
+       },
+       "text": "You write one honest page. Theirs says the reward paid for a laptop that stays on.",
+       "effects": {
+        "rep": 3,
+        "xp": {
+         "ldr": 15
+        }
+       }
+      },
+      {
+       "else": true,
+       "text": "You write one honest page. It's the easiest page you've written all year.",
+       "effects": {
+        "rep": 3,
+        "xp": {
+         "ldr": 15
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Mentor their application",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "if": {
+        "flags_all": [
+         "sty_hacker_reward"
+        ]
+       },
+       "text": "You cut 'sorry to bother you' from the first line. The reward, they say, paid for books.",
+       "effects": {
+        "rep": 3,
+        "xp": {
+         "ldr": 15
+        }
+       }
+      },
+      {
+       "else": true,
+       "text": "You cut 'sorry to bother you' from the first line. And from the last one.",
+       "effects": {
+        "rep": 3,
+        "xp": {
+         "ldr": 15
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Wish them luck",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "if": {
+        "flags_all": [
+         "sty_hacker_reward"
+        ]
+       },
+       "text": "'Thank you! The reward paid for my exams!' You hope they get the desk by the window.",
+       "effects": {
+        "rep": 3,
+        "xp": {
+         "ldr": 15
+        }
+       }
+      },
+      {
+       "else": true,
+       "text": "'Thank you! Sorry to bother you!' You hope they get the desk by the window.",
+       "effects": {
+        "rep": 3,
+        "xp": {
+         "ldr": 15
+        }
        }
       }
      ]
