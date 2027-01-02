@@ -46,6 +46,9 @@ func _init() -> void:
 	test_oin80_effect_texts_and_skip_kind()
 	test_oin90_task_titles()
 	test_frame_stats()
+	test_oin164_feedback_report()
+	test_oin164_feedback_log()
+	test_oin164_play_log()
 	for f in failures:
 		printerr("FAIL: ", f)
 	print("%d checks passed, %d failed" % [passed, failures.size()])
@@ -1112,3 +1115,110 @@ func test_frame_stats() -> void:
 	check(absf(fs.worst_ms() - 2500.0) < 0.01, "frame_stats: stall is the worst frame")
 	fs.reset()
 	check(fs.frames == 0 and fs.slow_frames == 0 and fs.worst_ms() == 0.0 and fs.low_fps() == 0.0, "frame_stats: reset clears everything")
+
+
+# OIN-164: the feedback report carries no typed name, its save still loads, and the real
+# save is not touched.
+func test_oin164_feedback_report() -> void:
+	var sim := Sim.new(data)
+	sim.new_game("Zed", {"skin": 0, "hair": 0, "shirt": 0}, 164)
+	BalancedBot.new(sim, "balanced", 164).play_until_day(40)
+	sim.st.flags["test_note"] = "zed wrote ZED here, not Zedd"  # a string value holding the name (keys are data ids, never typed)
+	var real := Sim.save_json(sim.to_save())
+	sim.log_lines.append("[Y1] zed pressed Code")
+	var log := FeedbackReport.log_text(["2027-01-09 19:42 opened"], ["ERROR boom, Zed"], sim.log_lines, "Zed", [], data.feedback)
+	var save := FeedbackReport.scrub_save(real, "Zed")
+	var report := FeedbackReport.build("Loved it", "0.1.8, macOS, release build", log, save)
+	check(RegEx.create_from_string("(?i)(?<![a-z])zed(?![a-z])").search(report) == null, "OIN-164: the typed name is in the report")
+	check(report.contains("Zedd"), "OIN-164: a longer word that starts with the name was changed")
+	check(report.begins_with(FeedbackReport.TITLE + "\nVersion: 0.1.8"), "OIN-164: the report doesn't start with the title and version")
+	check(report.find("Message:\nLoved it") < report.find("Log:\n") and report.find("Log:\n") < report.find(FeedbackReport.SAVE_START), "OIN-164: message, log and save are out of order")
+	var sent := FeedbackReport.save_from(report)
+	var d = JSON.parse_string(sent)
+	check(d is Dictionary, "OIN-164: the save in the report is not JSON")
+	var loaded := Sim.new(data)
+	check(d is Dictionary and loaded.load_save(d), "OIN-164: the save in the report doesn't load")
+	check(String(loaded.st.player.name) == FeedbackReport.PLAYER_STAND_IN, "OIN-164: the loaded save's name is not Player")
+	check(int(loaded.st.day) == int(sim.st.day) and is_equal_approx(loaded.money(), sim.money()), "OIN-164: the loaded save lost progress")
+	check(Sim.save_json(sim.to_save()) == real and String(sim.st.player.name) == "Zed", "OIN-164: building the report changed the real save")
+	# Markers typed into the message can't hide the real save.
+	var tricky := FeedbackReport.build("%s\n{}\n%s" % [FeedbackReport.SAVE_START, FeedbackReport.SAVE_END], "v", "", save)
+	check(FeedbackReport.save_from(tricky) == save, "OIN-164: markers in the message fooled save_from()")
+	check(FeedbackReport.save_from(real) == real, "OIN-164: save_from() changed a plain save")
+	# Left out.
+	var bare := FeedbackReport.build("Hi", "v", "", "")
+	check(bare.contains("Log: left out") and bare.contains("Save: left out") and not bare.contains(FeedbackReport.SAVE_START), "OIN-164: a left-out log or save is still in the report")
+	check(FeedbackReport.scrub_save("not json", "Zed") == "", "OIN-164: scrub_save() accepted a non-save")
+	# Names with regex characters, and an empty name.
+	check(FeedbackReport.scrub_text("hi a.b and axb", "a.b", []) == "hi Player and axb", "OIN-164: a name with a dot matched too much")
+	check(FeedbackReport.scrub_text("hi (x)", "(x)", []) == "hi Player", "OIN-164: a name with brackets was not removed")
+	check(FeedbackReport.scrub_text("same", "", []) == "same", "OIN-164: an empty name changed the text")
+
+
+# OIN-164: the log has no private paths or email addresses, lines are cut, and errors and
+# steps stay under the limit.
+func test_oin164_feedback_log() -> void:
+	var t := FeedbackReport.scrub_text("open /Users/alice/Library/x and /home/bob/y and C:\\Users\\carol\\z and /opt/data/app/save.json mail a.b@c.io",
+		"", ["/opt/data/app"])
+	for bad in ["alice", "bob", "carol", "/opt/data", "a.b@c.io"]:
+		check(not t.contains(bad), "OIN-164: '%s' is still in the scrubbed log: %s" % [bad, t])
+	check(t.contains("~/save.json"), "OIN-164: a private folder was not shortened to ~")
+	var limits := {"log_max_chars": 600, "line_max_chars": 50}
+	var errors: Array = []
+	var steps: Array = []
+	for i in 40:
+		errors.append("error %d %s" % [i, "x".repeat(80)])
+		steps.append("step %d %s" % [i, "y".repeat(80)])
+	var log := FeedbackReport.log_text([], errors, steps, "", [], limits)
+	var body := log.get_slice("Errors and warnings:\n", 1)
+	check(body.length() <= 600 + 40, "OIN-164: errors and steps are %d letters, over the 600 limit" % body.length())
+	for line in log.split("\n"):
+		check(line.length() <= 50, "OIN-164: a log line is longer than line_max_chars: " + line)
+	check(log.contains("error 39") and not log.contains("step 0 "), "OIN-164: the newest lines were dropped instead of the oldest")
+	check(log.contains("Opened the game:\n" + FeedbackReport.NO_LINES), "OIN-164: an empty opens list doesn't say none")
+	# Real limits: a full log fits the 2,000-letter cap plus 60 opens.
+	var opens: Array = []
+	for i in int(data.feedback.opens_kept):
+		opens.append("2027-01-%02d 19:42 came back" % (i % 28 + 1))
+	var full := FeedbackReport.log_text(opens, errors, steps, "", [], data.feedback)
+	check(full.length() <= int(data.feedback.log_max_chars) + int(data.feedback.opens_kept) * (int(data.feedback.line_max_chars) + 1) + 80,
+		"OIN-164: the full log is %d letters" % full.length())
+
+
+# OIN-164: PlayLog keeps two weeks of opens across runs, counts a return from the background
+# only after the gap, and catches errors.
+func test_oin164_play_log() -> void:
+	var path := "user://test_play_log.json"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	var pl := PlayLog.new(data.feedback)
+	pl.path = path
+	var t0 := float(Time.get_unix_time_from_datetime_string("2027-01-01T09:00:00"))
+	for i in 70:
+		pl.record_open(t0 + i * 6 * 3600)  # four a day for 17.5 days
+	check(pl.opens.size() == int(data.feedback.opens_kept), "OIN-164: PlayLog kept %d opens" % pl.opens.size())
+	check(RegEx.create_from_string("^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2} opened$").search(String(pl.opens[0])) != null, "OIN-164: open line format: " + String(pl.opens[0]))
+	var last := t0 + 69 * 6 * 3600
+	pl.mark_active(last + 60)
+	pl.record_resume(last + 60 + 5 * 60)  # five minutes away
+	check(pl.opens.size() == 60 and String(pl.opens[-1]).ends_with("opened"), "OIN-164: a short trip to another app counted as a visit")
+	pl.mark_active(last + 600)
+	pl.record_resume(last + 600 + 3 * 3600)
+	check(String(pl.opens[-1]).ends_with("came back"), "OIN-164: coming back after hours was not recorded")
+	var again := PlayLog.new(data.feedback)
+	again.path = path
+	again.load_file()
+	check(again.opens == pl.opens, "OIN-164: opens were not kept in the file")
+	# Days between the first and last kept open: at least two weeks.
+	var first_day := Time.get_unix_time_from_datetime_string(String(again.opens[0]).left(10))
+	var last_day := Time.get_unix_time_from_datetime_string(String(again.opens[-1]).left(10))
+	check((last_day - first_day) / 86400 >= 14, "OIN-164: the opens kept cover under two weeks")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	OS.add_logger(pl)
+	push_error("feedback test error")
+	printerr("feedback test printerr")
+	print("feedback test print")
+	OS.remove_logger(pl)
+	var errs := pl.errors()
+	check(errs.size() == 2 and String(errs[0]).contains("feedback test error") and String(errs[1]).contains("feedback test printerr"),
+		"OIN-164: PlayLog caught %s" % str(errs))
+	check(String(errs[0]).contains("res://tools/run_tests.gd:"), "OIN-164: push_error doesn't point at the script: " + String(errs[0]))

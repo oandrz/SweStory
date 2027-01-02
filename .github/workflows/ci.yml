@@ -52,6 +52,10 @@ jobs:
           tools/ci/expect.sh '^debug menu touch: .* 0 failed$' godot --headless --path . res://tools/tests/debug_menu_touch_test.tscn
           tools/ci/expect.sh '^sheet touch: .* 0 failed$' godot --headless --path . res://tools/tests/sheet_touch_test.tscn
 
+      - name: Send feedback (preview is what is sent, no name, Cancel sends nothing, layout with keyboard, OIN-164)
+        run: |
+          tools/ci/expect.sh '^feedback: .* 0 failed$' godot --headless --path . res://tools/tests/feedback_test.tscn
+
       - name: Layout survives rotation and fold/unfold resizes (OIN-37)
         run: |
           tools/ci/expect.sh '^resize layout test: [0-9]+ checks passed$' godot --headless --path . res://tools/tests/resize_layout_test.tscn
