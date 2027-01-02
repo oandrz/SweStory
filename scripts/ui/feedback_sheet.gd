@@ -217,7 +217,7 @@ func _done_page() -> void:
 	_wrap(Data.s("feedback.done_text") if opened_form else Data.s("feedback.no_browser"))
 	if opened_form:
 		_wrap(Data.s("feedback.link"))
-	var link := UIKit.label(form_url(), "LabelBold", INNER_W)
+	var link := UIKit.label(form_url(), "", INNER_W)  # the bold face draws "m" as a block
 	link.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
 	body.add_child(link)
 	var copy := _button(Data.s("feedback.copy_again"), func(): pass, body)
