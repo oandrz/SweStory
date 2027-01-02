@@ -1,6 +1,7 @@
 ## Headless bot runs (GDD 7.3 acceptance 1, 2, 4, 6).
-##   godot --headless --script res://tools/run_bot.gd -- [--seeds 20] [--days 120] [--style balanced] [--treats] [--roundtrip] [--ratings] [--no-leave] [--ignore-warning] [--force-pip DAY] [--force-burnout DAY,DAY]
-## Prints one line per seed and a summary. Exit code 1 on a stuck game or save mismatch.
+##   godot --headless --script res://tools/run_bot.gd -- [--seeds 20] [--days 120] [--style balanced] [--treats] [--roundtrip] [--ratings] [--no-leave] [--ignore-warning] [--force-pip DAY] [--force-burnout DAY,DAY] [--force-let-go DAY] [--hash] [--verbose]
+## Prints one line per seed and a summary. Exit code 1 on a stuck game, a save mismatch or an
+## option it doesn't know (a mistyped option must not look like a pass).
 ## --ratings adds a "ratings seed N: ..." line per seed (each review in order, and whether the
 ## career had any leave), for comparing two builds seed by seed (OIN-178). --no-leave makes the
 ## bot turn down every event choice that can start days off. --force-pip DAY starts a performance
@@ -9,15 +10,27 @@
 ## burns the player out on the first workday turn from each DAY on, once each, the way the debug
 ## menu does (OIN-213: only the grinder burns out on its own, so this measures the return for the
 ## other styles; two days in one quarter give a burnout and then an extended leave).
+## --force-let-go DAY lets the player go on the first workday turn from DAY on, once per career, the
+## way the debug menu does (OIN-253: ordinary runs rarely lose a job, so the between-jobs rules
+## need this to be covered by the proof in ARCHITECTURE.md 11.6). --hash adds a "hash seed N: ..."
+## line per seed: one SHA-256 over the save after every step, so two builds that play differently
+## at any step, or draw one random number more or less, print different hashes.
 extends SceneTree
 
 const DataScript := preload("res://scripts/core/data.gd")
+const VALUE_OPTS := ["--seeds", "--days", "--style", "--force-pip", "--force-burnout", "--force-let-go"]
+const FLAG_OPTS := ["--roundtrip", "--treats", "--verbose", "--ratings", "--no-leave", "--ignore-warning", "--hash"]
 
 var data
 
 
 func _init() -> void:
 	var args := OS.get_cmdline_user_args()
+	var bad := _unknown_option(args)
+	if bad != "":
+		printerr("unknown option: %s (known: %s)" % [bad, " ".join(VALUE_OPTS + FLAG_OPTS)])
+		quit(1)
+		return
 	var seeds := _arg(args, "--seeds", 10)
 	var days := _arg(args, "--days", 120)
 	var style := _sarg(args, "--style", "balanced")
@@ -28,6 +41,8 @@ func _init() -> void:
 	var no_leave := args.has("--no-leave")
 	var force_pip := _arg(args, "--force-pip", -1)
 	var ignore_warning := args.has("--ignore-warning")
+	var force_let_go := _arg(args, "--force-let-go", -1)
+	var hash_saves := args.has("--hash")
 	var force_burn: Array = []
 	for x in _sarg(args, "--force-burnout", "").split(",", false):
 		force_burn.append(int(x))
@@ -79,6 +94,11 @@ func _init() -> void:
 		var last_modal = null
 		var forced := false
 		var burn_forced := 0
+		var let_go_forced := false
+		var hasher: HashingContext = null
+		if hash_saves:
+			hasher = HashingContext.new()
+			hasher.start(HashingContext.HASH_SHA256)
 		var in_ext := false
 		var was_leave_kind := ""
 		var win_left := 0
@@ -98,6 +118,10 @@ func _init() -> void:
 				sim.st.stats.stress = 100.0
 				sim.career_model._start_burnout()
 				sim.advance()
+			if force_let_go >= 0 and not let_go_forced and int(sim.st.day) >= force_let_go and sim.employed() \
+					and sim.current_modal().is_empty() and String(sim.st.stage) == "block_action":
+				let_go_forced = true
+				sim.debug_let_go()
 			var m := sim.current_modal()
 			if not m.is_empty() and not is_same(m, last_modal):
 				modal_types[m.type] = int(modal_types.get(m.type, 0)) + 1
@@ -189,6 +213,8 @@ func _init() -> void:
 					break
 				sim = sim2
 				bot.sim = sim2
+			if hasher != null:
+				hasher.update(_save_text(sim).to_utf8_buffer())
 		steps_total += steps
 		var seen: Array = sim.st.career.seen_events
 		if burn > 0:
@@ -214,10 +240,14 @@ func _init() -> void:
 		print("seed %d: day %d L%d %s money %s rep %d events %d reviews %d burnouts %d steps %d promos %s status %s" % [
 			seed_value, int(sim.st.day), sim.level(), sim.st.job.get("employer_id", ""), data.money(sim.money()), int(sim.rep()),
 			seen.size(), reviews, burn, steps, str(promo_day), sim.st.employment.status])
+		if hasher != null:
+			print("hash seed %d: %s" % [seed_value, hasher.finish().hex_encode()])
 		if verbose:
 			print("   modals: ", modal_types)
 	print("---")
 	print("style=%s treats=%s seeds=%d days=%d force_pip=%d force_burnout=%s" % [style, treats, seeds, days, force_pip, str(force_burn)])
+	if force_let_go >= 0:
+		print("force_let_go=%d" % force_let_go)
 	for l in [2, 3, 4]:
 		var arr: Array = promo_q[l]
 		arr.sort()
@@ -237,6 +267,30 @@ func _init() -> void:
 	print("never seen: ", never)
 	print("failures: %d" % failures)
 	quit(1 if failures > 0 else 0)
+
+
+## The save as `to_save()` writes it, built from a copy: `to_save()` snaps the live state, and
+## snapping after every step could change how the game plays on (only save points snap it).
+func _save_text(sim: Sim) -> String:
+	var copy: Dictionary = sim.st.duplicate(true)
+	Sim.snap_in_place(copy)
+	copy.rng_state = str(sim.rng.state)
+	return Sim.save_json(Sim.normalize(copy))
+
+
+## The first argument that isn't a known option or the value after one, or "".
+func _unknown_option(args: PackedStringArray) -> String:
+	var i := 0
+	while i < args.size():
+		if args[i] in VALUE_OPTS:
+			if i + 1 >= args.size():
+				return args[i] + " (needs a value)"
+			i += 2
+		elif args[i] in FLAG_OPTS:
+			i += 1
+		else:
+			return args[i]
+	return ""
 
 
 func _arg(args: PackedStringArray, name: String, default: int) -> int:
