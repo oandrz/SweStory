@@ -192,11 +192,56 @@ func _check_back_doubled(hub: Hub) -> void:
 		check(main.quit_dialog == null, "%s: one Back on the quit question didn't keep playing" % how)
 		check(hub.modals.sheet == "", "%s: Back with nothing open opened a sheet" % how)
 		await get_tree().create_timer(0.15).timeout
+	# A slow phone: the callback's request runs handle_back() (which can save) before the key down
+	# arrives, so the gap can be much longer than the 38 ms measured on the emulator.
+	var slow: Control = SlowBackMain.new()
+	slow.hub = hub
+	hub.modals.open_sheet("tasks")
+	_android_tap(slow)
+	check(hub.modals.sheet == "", "slow phone: one quick Back didn't close the Tasks sheet")
+	check(slow.quit_dialog == null, "slow phone: one quick Back closed the sheet and also asked to quit")
+	_android_tap(slow)
+	check(slow.quit_dialog != null, "slow phone: one quick Back on the main screen didn't leave the quit question up")
+	_android_tap(slow)
+	check(slow.quit_dialog == null, "slow phone: one quick Back on the quit question didn't keep playing")
+	slow.free()
+	# Two held-order presses with key downs about 90 ms apart are two presses: ask, then keep playing.
+	_held_order_press(main)
+	check(main.quit_dialog != null, "the first of two close presses didn't ask before quitting")
+	OS.delay_msec(90)
+	_held_order_press(main)
+	check(main.quit_dialog == null, "two presses 90 ms apart counted as one")
+	# The app loses focus mid-press and the key up never comes: the next lone request still acts.
+	if main.quit_dialog != null:
+		main.close_quit_dialog()
+	await get_tree().create_timer(0.15).timeout
+	_back_key(main, true)
+	main.notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+	check(main.quit_dialog != null, "a Back key press with nothing open didn't ask before quitting")
+	main.notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+	await get_tree().create_timer(0.15).timeout
+	main.notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+	check(main.quit_dialog == null, "after a key up was lost, the Back button or gesture did nothing")
 	main.free()
 	var title := _main(null)
 	_android_tap(title)
 	check(title.quit_dialog != null, "one Android Back press on the title screen didn't leave the quit question up")
 	title.free()
+
+
+# Key down, request, request, key up: the order of a held press, without the repeats.
+func _held_order_press(main: Control) -> void:
+	_back_key(main, true)
+	main.notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+	main.notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+	_back_key(main, false)
+
+
+# handle_back() takes 200 ms, as it can on a slow phone that saves before asking to quit.
+class SlowBackMain extends "res://scripts/ui/main.gd":
+	func handle_back() -> void:
+		OS.delay_msec(200)
+		super.handle_back()
 
 
 func _check_auto(hub: Hub) -> void:

@@ -13,13 +13,19 @@ var quit_dialog: Control  # OIN-247: "Quit SWEStory?", asked by Android Back; nu
 # held = key down, request, one request per repeat, request at release (+590 ms), key up.
 # The system Back button and the back gesture send one request and no key events.
 # So requests are grouped by key press (key down to key up): only the first one in a press acts.
-# Requests with no key press around them always act. Remove this once the Godot bug is fixed.
-const BACK_REQUEST_BEFORE_KEY_MS := 100  # the callback's request can come just before the key down
+# Requests with no key press around them always act. The callback's request comes before the key
+# down, and the gap includes the time handle_back() took (it can save), so it can be long on a
+# slow phone. A request that acted outside a press is therefore held for the next key down within
+# BACK_REQUEST_BEFORE_KEY_MS, and each one is used by one key down only: two real presses close
+# together still count as two. If the app loses focus mid-press the key up may never come, so
+# focus out ends the press. Remove this once the Godot bug is fixed.
+const BACK_REQUEST_BEFORE_KEY_MS := 500  # the callback's request can come this long before the key down
 const BACK_REQUEST_AFTER_KEY_MS := 50  # the key's own request can come just after the key up
 var _back_key_down := false
 var _back_press_acted := false
 var _back_key_up_ms := -100000
 var _back_acted_ms := -100000
+var _back_unclaimed := 0  # requests that acted outside a press, not yet matched to a key down
 
 
 func _ready() -> void:
@@ -53,6 +59,8 @@ func _ready() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and back_request_acts(Time.get_ticks_msec()):
 		handle_back()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_back_key_down = false  # OIN-265: the key up can be lost, and Back must not stay ignored
 
 
 func _input(ev: InputEvent) -> void:
@@ -65,7 +73,10 @@ func _input(ev: InputEvent) -> void:
 func back_key(pressed: bool, now_ms: int) -> void:
 	if pressed:
 		_back_key_down = true
-		_back_press_acted = now_ms - _back_acted_ms <= BACK_REQUEST_BEFORE_KEY_MS
+		if now_ms - _back_acted_ms > BACK_REQUEST_BEFORE_KEY_MS:
+			_back_unclaimed = 0
+		_back_press_acted = _back_unclaimed > 0
+		_back_unclaimed = maxi(_back_unclaimed - 1, 0)
 	else:
 		_back_key_down = false
 		_back_key_up_ms = now_ms
@@ -76,6 +87,8 @@ func back_request_acts(now_ms: int) -> bool:
 	var in_press := _back_key_down or now_ms - _back_key_up_ms <= BACK_REQUEST_AFTER_KEY_MS
 	if in_press and _back_press_acted:
 		return false
+	if not in_press:
+		_back_unclaimed += 1
 	_back_press_acted = true
 	_back_acted_ms = now_ms
 	return true
