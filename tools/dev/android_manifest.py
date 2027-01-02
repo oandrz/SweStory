@@ -34,6 +34,9 @@ HANDLED = {
 WANTED = sum(HANDLED.values())
 
 CHUNK_STRINGS, CHUNK_RESOURCE_MAP, CHUNK_START_ELEMENT = 0x0001, 0x0180, 0x0102
+# Res_value.dataType for a plain integer (decimal or hex). Anything else, such as a reference
+# to a resource, can't be patched by OR-ing in bits (OIN-133).
+TYPE_INT_DEC, TYPE_INT_HEX = 0x10, 0x11
 
 
 def fail(msg):
@@ -65,7 +68,7 @@ def read_strings(data, pos):
 
 
 def find_config_changes(data):
-    """Offset of the 32-bit configChanges value on the game's activity."""
+    """Offset of the 32-bit configChanges value on the game's activity. Fails unless it is an integer."""
     strings, ids = [], ()
     pos = struct.unpack_from("<H", data, 2)[0]
     while pos < len(data):
@@ -88,7 +91,11 @@ def find_config_changes(data):
                     attrs[ids[name]] = at + 16
             if tag == "activity" and ATTR_NAME in attrs and ATTR_CONFIG_CHANGES in attrs:
                 if strings[struct.unpack_from("<I", data, attrs[ATTR_NAME])[0]] == ACTIVITY:
-                    return attrs[ATTR_CONFIG_CHANGES]
+                    at = attrs[ATTR_CONFIG_CHANGES]
+                    if data[at - 1] not in (TYPE_INT_DEC, TYPE_INT_HEX):  # dataType is the byte before
+                        fail("configChanges on %s is not an integer (type 0x%02x). Did a Godot upgrade change the template?"
+                             % (ACTIVITY, data[at - 1]))
+                    return at
         pos += size
     fail("no configChanges on %s. Did a Godot upgrade change the template?" % ACTIVITY)
 
