@@ -10,7 +10,7 @@
 			"db": -10.0,
 			"down_seconds": 0.6,
 			"up_seconds": 1.5,
-			"cards": ["Performance Plan", "Burnout", "Extended Leave", "Let Go", "Laid Off", "fresh_start"]
+			"cards": ["Performance Plan", "Burnout", "Extended leave", "Let Go", "Laid Off", "fresh_start"]
 		}
 	},
 	"payday_not_before": ["Let Go"],

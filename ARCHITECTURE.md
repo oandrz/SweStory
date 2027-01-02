@@ -174,6 +174,8 @@ If a number has to appear both in `balance.json` and in an event condition (toda
   - `away_days` on queued `sprint_review` cards, and `away_days` and `share` (1.0) in queued `perf_review` breakdowns.
   - `sprint.away_precut`: the days left of a burnout that an old save already took off this sprint's planned points all at once (the old rule). It is set only if that burnout began in the current sprint, minus today's day if the save was made with the away card open. `committed_target()` subtracts it from `away_days`, so the plan isn't cut twice. `sprint_target()` uses every day away.
 
+  - Burnout (OIN-178 PR 2): `quarter_counters.extended_leave` is removed (the cap at Meets after extended leave is gone). `career.stress_warned` is added: true if the burnout warning's limit record is from the current quarter, so a warning already shown doesn't repeat until Stress drops below the line. Queued `info` cards get `tip_label` `""` (the usual "Tip"). The `ignored_warning` flag is removed: nothing reads it and it has no expiry.
+
   `save_v2.json` is a real v0.1.8 save, mid-sprint with an event card open (OIN-161). Its test checks that loading it changes nothing but the fields this step adds. OIN-178's burnout and performance plan PRs add their fields to this same step, because no build with v3 has shipped yet. **No build from `main` goes to testers until all the v3 PRs are merged**: a save from a build with only some of them would already say version 3 and never get the rest.
 - `load_save()` only checks that the top-level keys exist. If a new top-level key becomes required, add it to that check **and** to the migration.
 - IDs stored in saves (events, employers, shop items, skills) are never renamed. To remove one, ship a migration that drops it.

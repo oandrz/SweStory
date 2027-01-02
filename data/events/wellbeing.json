@@ -10,10 +10,7 @@
    "weight": 0,
    "weight_formula": null,
    "cooldown_days": 0,
-   "limit": {
-    "per": "quarter",
-    "count": 1
-   },
+   "limit": null,
    "scheduled": true,
    "conditions": {
     "stress_gte": 62
@@ -60,11 +57,7 @@
      "outcomes": [
       {
        "text": "You can rest when this is done. Right?",
-       "effects": {
-        "set_flags": [
-         "ignored_warning"
-        ]
-       }
+       "effects": {}
       }
      ]
     }
@@ -225,9 +218,9 @@
      "uses_block": false,
      "outcomes": [
       {
-       "text": "You sneeze through standup. People edge away.",
+       "text": "You sneeze through standup and keep going. It's a slow, tiring day.",
        "effects": {
-        "rep": -3
+        "energy": -15
        }
       }
      ]

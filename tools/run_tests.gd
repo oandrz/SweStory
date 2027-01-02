@@ -42,6 +42,9 @@ func _init() -> void:
 	test_oin178_lowered_targets()
 	test_oin178_leave_check_in()
 	test_oin178_no_layoff_roll_on_leave()
+	test_oin178_burnout_never_lowers_rating()
+	test_oin178_warning_each_climb()
+	test_oin178_burnout_tips()
 	test_save_version_refused()
 	test_oin75_choices_reordered()
 	test_oin75_choice_reworded_or_removed()
@@ -415,7 +418,6 @@ func _clear_perf(sim: Sim) -> void:
 	for k in ["delivered_points", "escaped_bugs", "incidents_caused", "debt_tasks_done", "reviews", "helps",
 			"collab_event_points", "learn_blocks", "skill_levelups", "perf_bonus", "burnouts"]:
 		qc[k] = 0
-	qc.extended_leave = false
 	sim.st.job.ramp_q = []
 
 
@@ -849,6 +851,8 @@ func test_save_v2_from_0_1_8() -> void:
 	want.quarter_counters.leave_days = 0
 	want.quarter_counters.burnout_days = 0
 	want.day_state.away_counted = false
+	want.quarter_counters.erase("extended_leave")
+	want.career.stress_warned = false
 	check(Sim.save_json(sim.to_save()) == Sim.save_json(Sim.normalize(want)), "save_v2: load -> save changed more than the v3 step adds")
 	check(sim.current_modal().get("type") == "event" and sim.current_modal().get("id") == "EV_DL_SCOPE_CREEP", "save_v2: open event card lost")
 	_check_step(sim, "Next: raise Communication to 3 - now 2", "save_v2")
@@ -912,6 +916,21 @@ func test_oin178_migrate_2_to_3() -> void:
 	check(pr.size() == 1 and int(pr[0].breakdown.get("away_days", -1)) == 0 and float(pr[0].breakdown.get("share", -1.0)) == 1.0,
 		"v3: queued review breakdown has no away_days or share")
 	check(int(sq.st.quarter_counters.leave_days) == 0 and int(sq.st.quarter_counters.burnout_days) == 0, "v3: no leave_days or burnout_days")
+	# Burnout: a warning used this quarter counts as shown for the current climb (one from an
+	# earlier quarter doesn't); queued cards get tip_label; the old "Push through" flag goes.
+	var w := d.duplicate(true)
+	var period := "q%d" % (int(w.day) / 30)
+	w.event_state.limits["EV_WB_BURNOUT_WARNING"] = {"count": 1, "period": period}
+	w.modals.append({"type": "info", "title": "Burnout", "text": "x", "tip": "y"})
+	w.flags["ignored_warning"] = -1
+	var sw := Sim.new(data)
+	check(sw.load_save(w) and bool(sw.st.career.stress_warned) and String(sw.st.modals[-1].tip_label) == "", "v3: warning or tip_label not migrated")
+	check(not sw.st.quarter_counters.has("extended_leave"), "v3: extended_leave kept")
+	check(not sw.st.flags.has("ignored_warning"), "v3: the ignored_warning flag was kept")
+	var w2 := d.duplicate(true)
+	w2.event_state.limits["EV_WB_BURNOUT_WARNING"] = {"count": 1, "period": "q%d" % (int(w2.day) / 30 - 1)}
+	var sw2 := Sim.new(data)
+	check(sw2.load_save(w2) and not bool(sw2.st.career.stress_warned), "v3: a warning from an earlier quarter counted as shown")
 	# A v3 save loads as it is.
 	var again := Sim.new(data)
 	check(again.load_save(JSON.parse_string(Sim.save_json(sim.to_save()))) and int(again.st.version) == 3, "v3: a v3 save did not load")
@@ -1107,6 +1126,79 @@ func test_oin178_no_layoff_roll_on_leave() -> void:
 		else:
 			check(laid_off, "layoff did not roll at work")
 	emp.layoff_chance = old_chance
+
+
+## OIN-178: burnout never lowers a rating: no burnout or ignored-warning penalty, and no cap at
+## Meets after extended leave.
+func test_oin178_burnout_never_lowers_rating() -> void:
+	var sim := _at_turn(91, 0, "block_action")
+	_clear_perf(sim)
+	var qc: Dictionary = sim.st.quarter_counters
+	qc.delivered_points = sim.expected_points() * 3.0 * 1.1
+	qc.reviews = 10
+	qc.helps = 10
+	qc.learn_blocks = 10
+	var b0 := sim.perf_review_breakdown()
+	qc.burnouts = 2
+	var b1 := sim.perf_review_breakdown()
+	check(b1.score == b0.score and b1.rating == b0.rating, "burnouts changed the review: %s vs %s" % [b1.score, b0.score])
+	check(Sim.RATING_ORDER.find(String(b1.rating)) > Sim.RATING_ORDER.find("meets"), "extended leave still caps the rating at Meets (%s)" % b1.rating)
+	check(not data.b("perf").has("burnout_penalty") and not data.b("perf").has("ignored_warning_penalty"), "burnout penalties still in balance.json")
+	var ev: Dictionary = data.events.EV_WB_BURNOUT_WARNING
+	check(not JSON.stringify(ev).contains("ignored_warning"), "Push through still sets ignored_warning")
+
+
+## OIN-178: the warning shows each time Stress climbs past stress.warning_at, at the end of a
+## turn. Not again while it stays high, and not limited to once a quarter.
+func test_oin178_warning_each_climb() -> void:
+	var sim := _at_turn(92, 0, "block_end")
+	var at := float(data.b("stress.warning_at"))
+	var warnings := func() -> int:
+		return sim.st.modals.filter(func(m): return m.type == "event" and m.id == "EV_WB_BURNOUT_WARNING").size()
+	sim.st.stats.stress = at + 1.0
+	sim._end_of_block_checks()
+	check(warnings.call() == 1 and bool(sim.st.career.stress_warned), "no warning when Stress crossed the line")
+	sim._end_of_block_checks()
+	check(warnings.call() == 1, "the warning repeated while Stress stayed high")
+	sim.st.stats.stress = at - 5.0
+	sim._end_of_block_checks()
+	check(not bool(sim.st.career.stress_warned), "the warning did not re-arm below the line")
+	sim.st.stats.stress = at + 3.0
+	sim._end_of_block_checks()
+	check(warnings.call() == 2, "the second climb in the quarter did not warn")
+	# Stress falling overnight re-arms it too.
+	sim.st.stats.stress = at - 20.0
+	sim.st.modals = []
+	sim.st.stage = "day_start"
+	sim._day_start()
+	check(not bool(sim.st.career.stress_warned), "a calmer morning did not re-arm the warning")
+
+
+## OIN-178: the burnout card's tip names the likeliest cause; the first match wins.
+func test_oin178_burnout_tips() -> void:
+	var sim := _at_turn(93, 0, "block_end")
+	sim.st.job.oncall_this_week = true
+	check(sim.career_model.burnout_tip() == data.s("tips.oncall"), "on-call tip not first")
+	sim.st.job.oncall_this_week = false
+	sim.st.job.extra_oncall_week = -1
+	var oncall_last := sim._oncall_for_week(sim.week_abs() - 1)
+	sim.st.sprint.capacity = 10.0
+	sim.st.sprint.committed = 13.0
+	sim.st.sprint.away_days = 1
+	if not oncall_last:
+		check(sim.career_model.burnout_tip() == data.s("tips.overcommit") % 10, "overcommit tip (a normal sprint's 10, not 9 after a day away): %s" % sim.career_model.burnout_tip())
+		sim.st.sprint.committed = 10.0
+		sim.st.day_state.overtime_streak = 2
+		check(sim.career_model.burnout_tip() == data.s("tips.overtime") % 2, "overtime tip wrong")
+		sim.st.day_state.overtime_streak = 0
+		check(sim.career_model.burnout_tip() == data.s("tips.generic"), "generic tip wrong")
+	else:
+		check(sim.career_model.burnout_tip() == data.s("tips.oncall"), "last week's on-call tip missing")
+	# The card says how many days.
+	sim.st.stats.stress = 100.0
+	sim._end_of_block_checks()
+	var card: Dictionary = sim.st.modals.filter(func(m): return m.type == "info")[0]
+	check(String(card.text) == data.s("career.burnout_text") % int(data.b("burnout.days")), "burnout card text wrong")
 
 
 ## OIN-46: a save from a newer build, or with no or a garbage version, is refused without touching state.

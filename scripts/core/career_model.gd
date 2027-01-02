@@ -55,7 +55,6 @@ func _quarter_end() -> void:
 	# 7.6 Quarterly counters reset.
 	st.quarter_counters = sim._empty_quarter_counters()
 	st.inventory.treats_used_quarter = 0
-	sim.clear_flag("ignored_warning")
 	if not st.job.is_empty():
 		st.job.level_sprints_q = 0
 		st.job.sprints_this_quarter_here = 0
@@ -128,8 +127,8 @@ func perf_review_breakdown() -> Dictionary:
 	var w: Dictionary = D.level_info(sim.level()).weights
 	var rep_term := (sim.rep() - float(D.b("rep.perf_center"))) / float(D.b("rep.perf_div"))
 	var burn := int(qc.burnouts)
-	var raw := float(w.d) * dlv + float(w.q) * q + float(w.c) * c + float(w.g) * g + rep_term + float(qc.perf_bonus) \
-		- float(p.burnout_penalty) * burn - (float(p.ignored_warning_penalty) if sim.has_flag("ignored_warning") and burn > 0 else 0.0)
+	# OIN-178: burnout never lowers a rating. Its leave lowers the targets like any other leave.
+	var raw := float(w.d) * dlv + float(w.q) * q + float(w.c) * c + float(w.g) * g + rep_term + float(qc.perf_bonus)
 	var score := int(floor(clampf(raw, 0, 100) + 0.5))
 	var rating := "ni"
 	var gate_failed := ""
@@ -141,8 +140,6 @@ func perf_review_breakdown() -> Dictionary:
 			gate_failed = String(r.id)
 			continue
 		rating = String(r.id)
-	if qc.extended_leave and Sim.RATING_ORDER.find(rating) > Sim.RATING_ORDER.find("meets"):
-		rating = "meets"
 	return {"delivery": dlv, "quality": q, "collab": c, "growth": g, "rep_term": rep_term, "perf_bonus": float(qc.perf_bonus),
 		"burnouts": burn, "score": score, "rating": rating, "weights": w,
 		"quality_raw": q_raw, "quality_scale": q_scale, "gate_failed": gate_failed,
@@ -320,13 +317,10 @@ func _start_burnout() -> void:
 	qc.burnouts = int(qc.burnouts) + 1
 	var extended := int(qc.burnouts) >= 2
 	var days := int(D.b("burnout.extended_days" if extended else "burnout.days"))
-	if extended:
-		qc.extended_leave = true
 	st.employment.skip_days_left = days
 	st.employment.skip_total = days
 	st.employment.skip_kind = "extended" if extended else "burnout"
-	var streak := int(st.day_state.overtime_streak) + (1 if st.day_state.overtime_tonight else 0)
-	var tip: String = (D.s("tips.overtime") % streak) if streak >= 2 else D.s("tips.generic")
+	var tip := burnout_tip()
 	st.employment.tip = tip
 	# OIN-178: the day of the burnout counts as away if it costs a work turn. The leave days
 	# that follow count one by one as they are taken, in the sprint they fall in.
@@ -335,9 +329,23 @@ func _start_burnout() -> void:
 	st.day_state.skip_rest = true
 	st.day_state.block_used = true
 	sim.push_modal({"type": "info", "title": D.s("career.extended_title" if extended else "career.burnout_title"), "portrait": "player",
-		"text": (D.s("career.extended_text") % days) if extended else D.s("career.burnout_text"),
+		"text": D.s("career.extended_text" if extended else "career.burnout_text") % days,
 		"tip": tip}, true)
 	sim._log("burnout (%s)" % st.employment.skip_kind)
+
+
+## OIN-178: the burnout card's tip names the likeliest cause. The first match wins, and three of
+## the four name the workload, not the player's habits.
+func burnout_tip() -> String:
+	if sim.employed() and (sim.on_call() or sim._oncall_for_week(sim.week_abs() - 1)):
+		return D.s("tips.oncall")
+	if sim.employed() and bool(st.sprint.active) and float(st.sprint.committed) > float(st.sprint.capacity) + 0.001:
+		# "Plan about %d points next time": a normal sprint's estimate, not this one's after days away.
+		return D.s("tips.overcommit") % roundi(float(st.sprint.capacity))
+	var streak := int(st.day_state.overtime_streak) + (1 if st.day_state.overtime_tonight else 0)
+	if streak >= 2:
+		return D.s("tips.overtime") % streak
+	return D.s("tips.generic")
 
 
 func skip_days(n: int, start_today: bool, kind: String) -> void:

@@ -401,7 +401,7 @@ Every number in `effects` must be inside its limit, so an event can't pay $50,00
 ### 8.1 Hooks
 A hook is a named piece of logic in code, for when the data can't express a rule. To add one, ask the events engineer.
 
-Source: condition hooks `engine:28, 441-448`, effect hooks `engine:29, 634-641`. Flags the simulation reads by name: `mentor` `sim:346`, `sprint_model:261, 374`, `ignored_warning` `career_model:83`, `heisenbug_open` `week_cycle:142`, `resume_ready` `job_market:25, 45`. States `engine:547-551`.
+Source: condition hooks `engine:28, 441-448`, effect hooks `engine:29, 634-641`. Flags the simulation reads by name: `mentor` `sim:346`, `sprint_model:261, 374`, `heisenbug_open` `week_cycle:142`, `resume_ready` `job_market:25, 45`. States `engine:547-551`.
 
 | Kind | Name | What it does |
 |---|---|---|
@@ -417,12 +417,11 @@ Flags are named story markers in the save. Each records the day it was set, plus
 | `mentor` | the `mentor` hook | Code: bonus XP (`xp.mentor_bonus`), a mentor meeting each sprint, and sprint-review XP for your lowest skill. Also `EV_LRN_MENTOR` (`flags_none`). Cleared on promotion to L3 or higher. |
 | `flight_risk` | Code: the `counter_accepted` state | Code: no more counter-offers while it's set. Cleared when you switch employer. **Don't reuse this name in content:** setting it turns off counter-offers. |
 | `heisenbug_open` | `EV_BUG_HEISENBUG` | Code: raises the on-call incident chance. Cleared by the next incident. |
-| `ignored_warning` | `EV_WB_BURNOUT_WARNING` | Code: an extra perf-review penalty if you burn out that quarter. Cleared at quarter end. |
 | `resume_ready` | `EV_TEAM_REORG_RUMOR` (expires in 60 days) | Code: a better interview score, shown on the job board. |
 | `shortcut_taken` | `EV_DL_SHORTCUT` | `EV_DEBT_COMES_DUE` (`days_since_flag_gte` 14) |
 | `theo_owes` | `EV_ONCALL_SWAP` | `EV_TEAM_FAVOR_RETURNED` (`flags_all`) |
 
-The validator checks that every flag that's read is set somewhere, and the other way round (`validator:77-88`). The first five rows, which code reads or sets, are listed in `EventEngine.CODE_FLAGS` (`engine:43-49`). Names in `clear_flags` aren't cross-checked (gap G26).
+The validator checks that every flag that's read is set somewhere, and the other way round (`validator:77-88`). The first four rows, which code reads or sets, are listed in `EventEngine.CODE_FLAGS` (`engine:43-49`). Names in `clear_flags` aren't cross-checked (gap G26).
 
 ### 8.3 States
 | State | Effect |

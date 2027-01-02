@@ -142,6 +142,10 @@ func _check_cards() -> void:
 		{"type": "weekend", "blocks": 2, "expenses": 12345.0, "oncall_note": Data.s("pacing.oncall_quiet")},
 		{"type": "job_board", "context": "day"},
 		{"type": "info", "title": Data.s("career.burnout_title"), "text": Data.s("career.burnout_text"), "tip": Data.s("tips.generic")},
+		{"type": "info", "title": Data.s("career.extended_title"), "portrait": "player",
+			"text": Data.s("career.extended_text") % 10, "tip": Data.s("tips.overcommit") % 18},
+		{"type": "info", "title": Data.s("career.burnout_title"), "portrait": "player",
+			"text": Data.s("career.burnout_text") % 3, "tip": Data.s("tips.generic"), "tip_label": "Marisol's help"},
 		{"type": "info", "title": Data.s("career.check_in_title"), "portrait": "marisol",
 			"text": Data.s("career.checkin_leave_text") % 30, "tip": Data.s("career.checkin_leave_tip")}]:
 		await _card(m)

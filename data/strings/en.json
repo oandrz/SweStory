@@ -5,6 +5,7 @@
     "ok": "OK",
     "close": "Close",
     "tip": "Tip: %s",
+    "tip_labeled": "%s: %s",
     "reputation": "Reputation %s"
   },
   "title": {
@@ -251,9 +252,9 @@
     "almost_title": "Almost there",
     "almost_text": "Marisol: 'You're close - one more quarter.'",
     "burnout_title": "Burnout",
-    "burnout_text": "You hit the wall. Time to recover at home for a few days.",
-    "extended_title": "Extended Leave",
-    "extended_text": "You hit the wall again. %d days of leave.",
+    "burnout_text": "Stress hit 100. You'll rest at home for %d days. Your targets shrink to match, so this won't lower your rating.",
+    "extended_title": "Extended leave",
+    "extended_text": "Stress hit 100 again. You'll take %d days of leave to recover properly. Your sprint target shrinks to match, but your quarter target doesn't.",
     "let_go_title": "Let Go",
     "let_go_text": "Marisol: 'I'm sorry. We have to let you go.' Severance: %s.",
     "laid_off_title": "Laid Off",
@@ -402,9 +403,11 @@
   "task_types": {"feature": "Feature", "bug": "Bug", "debt": "Cleanup", "design": "Design", "chore": "Chore"},
   "settings": {"title": "Settings", "auto_dismiss_standup": "Skip the standup sheet", "reduce_motion": "Reduce motion", "music": "Music", "sfx": "Effects"},
   "tips": {
-    "overtime": "You worked late %d nights in a row. Evenings at home bring stress down.",
+    "oncall": "On-call weeks are hard on anyone. Plan lighter in the week after one.",
+    "overcommit": "This sprint was planned above the team's estimate. Plan about %d points next time.",
+    "overtime": "You worked late %d nights in a row. Evenings at home bring Stress down.",
     "no_rest": "Weekends of Rest bring stress down a lot. Walks help during the day.",
-    "generic": "Stress builds up quietly. Watch the Stress bar and take a Walk when it turns orange."
+    "generic": "Stress comes from workload, not only habits. Walks and evenings off help it fall."
   },
   "system": {"save_failed": "Couldn't save. Free up phone storage."},
   "feedback": {
