@@ -11,6 +11,7 @@
 ##   save_v1_pre_oin27.json  v0.1.1-prototype  --seed 1004 --day 33 --until-modal weekend_intro
 ##   save_v2.json            v0.1.8-prototype  --seed 1078 --day 53 --until-modal event
 ##   save_v3.json            6fbeb1a (main)     --seed 1078 --day 41 --burnout --skip 1 --until-modal away
+##   save_v4.json            1b9194e (0.2.0)    --seed 1094 --day 126
 ## Options: --seed N, --day N (play until this day), --burnout (then burn out, as the debug menu
 ## does, at the next workday turn), --skip N (pass N cards of the type --until-modal names
 ## first), then optionally step until
