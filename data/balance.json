@@ -165,8 +165,6 @@
     "quality": {"base": 100, "per_escape": 12, "per_incident": 15, "per_debt_task": 3},
     "collab": {"per_review": 3, "per_help": 5, "per_collab": 3},
     "growth": {"per_learn": 3, "per_levelup": 10},
-    "burnout_penalty": 10,
-    "ignored_warning_penalty": 5,
     "ratings": [
       {"id": "ni", "name": "Needs Improvement", "min": 0, "raise": 0.0, "bonus": 0.0, "rep": -5, "clout": 0},
       {"id": "meets", "name": "Meets", "min": 40, "raise": 0.01, "bonus": 0.0, "rep": 0, "clout": 0},

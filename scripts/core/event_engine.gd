@@ -44,7 +44,6 @@ const CODE_FLAGS := {
 	"mentor": ["set", "read"],
 	"flight_risk": ["set", "read"],
 	"heisenbug_open": ["read"],
-	"ignored_warning": ["read"],
 	"resume_ready": ["read"],
 }
 ## Effects the choice hint shows. Their names are in strings/en.json, hints.labels; XP uses the

@@ -474,7 +474,7 @@ func _perf_review(m: Dictionary) -> void:
 	_line(Data.s("perf.score") % int(b.score), "LabelBold")
 	var colors := {"ni": UIKit.CORAL, "meets": UIKit.MUTED, "exceeds": UIKit.TEAL, "outstanding": UIKit.GREEN}
 	_stamp(String(m.rating_name).to_upper(), colors.get(b.rating, UIKit.MUTED))
-	# Only when the gate set the rating; an Extended Leave cap to Meets has a different reason.
+	# Only when the gate set the rating.
 	if String(b.get("gate_failed", "")) == "outstanding" and String(b.rating) == "exceeds":
 		var gate: Dictionary = _rating_gate("outstanding")
 		_line(Data.s("perf.gate_fail") % [int(gate.get("delivery", 0)), int(gate.get("collab_or_growth", 0))]) \
@@ -637,7 +637,9 @@ func _info(m: Dictionary) -> void:
 	_text(String(m.get("text", "")))
 	if String(m.get("tip", "")) != "":
 		var p := UIKit.panel("PanelSelected")
-		p.add_child(UIKit.label(Data.s("common.tip") % String(m.tip), "", INNER_W - 8))
+		var label := String(m.get("tip_label", ""))  # OIN-178: any label; empty is the usual "Tip"
+		var line := (Data.s("common.tip_labeled") % [label, String(m.tip)]) if label != "" else (Data.s("common.tip") % String(m.tip))
+		p.add_child(UIKit.label(line, "", INNER_W - 8))
 		body.add_child(p)
 	_continue(Data.s("common.ok"))
 

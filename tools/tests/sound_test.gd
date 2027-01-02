@@ -394,7 +394,7 @@ func _check_bad_news() -> void:
 			sim.st.quarter_counters.committed_points = 50.0
 			career.call()._quarter_end(),
 		"Burnout": func(): career.call()._start_burnout(),
-		"Extended Leave": func():
+		"Extended leave": func():
 			sim.st.quarter_counters.burnouts = 1
 			career.call()._start_burnout(),
 		"Let Go": func(): career.call()._let_go(),

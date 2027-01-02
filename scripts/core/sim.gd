@@ -78,7 +78,7 @@ func _init_state(player_name: String, avatar: Dictionary, seed_value: int) -> vo
 		"employment": {"status": "employed", "skip_days_left": 0, "skip_kind": "", "unemployed_weeks": 0, "overdraft_weeks": 0},
 		"job": {},
 		"career": {"oncall_weeks": 0, "last_level": int(start.level), "side_project_blocks": 0, "ng_plus_count": 0,
-			"staff_project_done": false, "seen_events": [], "reviews_held": 0, "first_sprint_done": false},
+			"staff_project_done": false, "seen_events": [], "reviews_held": 0, "first_sprint_done": false, "stress_warned": false},
 		"sprint": _empty_sprint(),
 		"quarter_counters": _empty_quarter_counters(),
 		"day_state": _empty_day_state(),
@@ -107,7 +107,7 @@ func _empty_sprint() -> Dictionary:
 func _empty_quarter_counters() -> Dictionary:
 	return {"delivered_points": 0.0, "feature_points_delivered": 0.0, "committed_points": 0.0, "escaped_bugs": 0.0,
 		"incidents_caused": 0, "reviews": 0, "helps": 0, "learn_blocks": 0, "skill_levelups": 0, "debt_tasks_done": 0,
-		"collab_event_points": 0, "burnouts": 0, "perf_bonus": 0, "extended_leave": false, "away_days": 0}
+		"collab_event_points": 0, "burnouts": 0, "perf_bonus": 0, "away_days": 0}
 
 
 func _empty_day_state() -> Dictionary:
@@ -233,6 +233,19 @@ static func _migrate_2_to_3(d: Dictionary) -> Dictionary:
 		d.quarter_counters.away_days = 0
 	if not d.day_state.has("away_counted"):
 		d.day_state.away_counted = false
+	# OIN-178 burnout: the extended-leave cap to Meets is gone, and with it this counter. The
+	# warning shows once per climb past stress.warning_at instead of once a quarter: a warning
+	# already shown this quarter counts as shown for the current climb, so it doesn't repeat
+	# until Stress drops below the line.
+	d.quarter_counters.erase("extended_leave")
+	if not d.get("career") is Dictionary or not d.get("event_state") is Dictionary:
+		return {}
+	if not d.career.has("stress_warned"):
+		d.career.stress_warned = d.event_state.get("limits", {}).has("EV_WB_BURNOUT_WARNING")
+	# Cards gained a tip_label (the label in front of the tip; empty means "Tip").
+	for m in d.get("modals", []):
+		if m is Dictionary and String(m.get("type", "")) == "info" and not m.has("tip_label"):
+			m.tip_label = ""
 	var left := int(d.employment.get("skip_days_left", 0))
 	if bool(d.sprint.get("active", false)) and left > 0 and String(d.employment.get("skip_kind", "")) in ["burnout", "extended"]:
 		d.sprint.away_precut = left
@@ -560,6 +573,7 @@ func _day_start() -> void:
 	st.stats.energy = clampf(e, float(D.b("energy.morning_min")), float(D.b("energy.morning_max")))
 	_day_snapshot = _snapshot()
 	st.day_state["snapshot"] = _day_snapshot
+	_rearm_burnout_warning()
 
 	# Skipped day (burnout recovery, PTO, conference, sick).
 	if int(st.employment.skip_days_left) > 0:
@@ -643,12 +657,22 @@ func _block_end() -> void:
 		st.stage = "block_start"
 
 
+## OIN-178: the burnout warning shows each time Stress climbs past stress.warning_at, at the end
+## of a turn: once per climb, not once a quarter and not every turn while it stays high.
 func _end_of_block_checks() -> void:
 	if stress() >= float(D.b("stress.burnout_at")):
 		career_model._start_burnout()
-	elif stress() >= float(D.b("stress.warning_at")) and employed():
+	elif stress() >= float(D.b("stress.warning_at")) and employed() and not bool(st.career.stress_warned):
 		if events.try_scheduled("EV_WB_BURNOUT_WARNING"):
 			st.day_state.burnout_warned = true
+			st.career.stress_warned = true
+	_rearm_burnout_warning()
+
+
+## Stress back under the warning line: the next climb past it warns again.
+func _rearm_burnout_warning() -> void:
+	if stress() < float(D.b("stress.warning_at")):
+		st.career.stress_warned = false
 
 
 func _day_end() -> void:
