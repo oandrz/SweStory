@@ -623,7 +623,8 @@ func test_oin27_pacing() -> void:
 	var sim: Sim = p[0]
 	var bot: BalancedBot = p[1]
 	var seen := {}
-	var midweek_ribbons := 0  # Tue and Wed. Any single one can be notable, for example a level-up (OIN-161).
+	var midweek := 0  # Tue and Wed. Any single one can be notable, for example a level-up, so count them (OIN-161).
+	var midweek_ribbons := 0
 	var guard := 0
 	while int(sim.st.day) < 40 and guard < 5000:
 		var m := sim.current_modal()
@@ -631,8 +632,9 @@ func test_oin27_pacing() -> void:
 			seen[m.type] = int(seen.get(m.type, 0)) + 1
 			if m.type == "end_of_day":
 				var wd := int(m.day) % 5
-				if wd in [1, 2] and not bool(m.notable):
-					midweek_ribbons += 1
+				if wd in [1, 2]:
+					midweek += 1
+					midweek_ribbons += 0 if bool(m.notable) else 1
 				if wd == 4:
 					check(bool(m.notable), "Friday End of Day is not notable")
 			if m.type == "standup":
@@ -642,7 +644,7 @@ func test_oin27_pacing() -> void:
 		guard += 1
 	check(int(seen.get("weekend", 0)) >= 7, "no merged Weekend screen")
 	check(int(seen.get("week_summary", 0)) == 0 and int(seen.get("weekend_intro", 0)) == 0, "old weekend screens still shown")
-	check(midweek_ribbons > 0, "every midweek End of Day is notable")
+	check(midweek_ribbons * 2 > midweek, "only %d of %d midweek End of Days are ribbons" % [midweek_ribbons, midweek])
 	check(bool(data.b("pacing.standup_auto_dismiss_default")), "standup auto-dismiss default not on")
 
 
@@ -681,23 +683,32 @@ func test_oin135_autosave_reload_once() -> void:
 			break  # every save after the first difference is different too
 
 
-## The first `count` autosaves of a bot game. With reload, each one is loaded as soon as it's
-## written, the way Game.continue_game() does it.
+## The first `count` autosaves of a bot game. With reload, each one is loaded into a new Sim as soon
+## as it's written, the way Game.continue_game() does it after the app was killed.
 func _autosaves(count: int, reload: bool) -> Array:
-	var p := fresh(135)
-	var sim: Sim = p[0]
+	var bot: BalancedBot = fresh(135)[1]
 	var saves: Array = []
-	sim.autosave_requested.connect(func(): saves.append(Sim.save_json(sim.to_save())))
-	while saves.size() < count:
+	_collect_saves(bot.sim, saves)
+	var guard := 0
+	while saves.size() < count and guard < 5000:
+		guard += 1
 		var before := saves.size()
-		if not p[1].step():
+		if not bot.step():
 			break
-		while reload and saves.size() > before:
+		while reload and saves.size() > before and before < count:
 			before += 1
 			saves.resize(before)  # the kill comes right after the first autosave of this step
+			var sim := Sim.new(data)  # a killed app keeps nothing but the save
+			_collect_saves(sim, saves)
 			check(sim.load_save(JSON.parse_string(saves[-1])), "OIN-135: autosave %d did not load" % before)
+			bot.sim = sim
 			sim.advance()
 	return saves.slice(0, count)
+
+
+func _collect_saves(sim: Sim, saves: Array) -> void:
+	var ref: WeakRef = weakref(sim)  # a Sim whose own signal holds it would never be freed
+	sim.autosave_requested.connect(func(): saves.append(Sim.save_json(ref.get_ref().to_save())))
 
 
 # OIN-27 5c: a pre-change save made mid-weekend (no weekend.settled) settles exactly once at weekend end.
