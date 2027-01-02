@@ -1,0 +1,546 @@
+{
+ "_doc": "Broken tutorials for tools/tests/tutorial_validator_test.gd. 'set' changes the base by path ('<remove>' takes a key out), 'texts' changes its strings. 'errors' is exactly what the validator must print.",
+ "base": {
+  "version": 1,
+  "window_days": 1,
+  "replay_window_days": 10,
+  "bubble_width": 200,
+  "steps": [
+   {
+    "id": "plan",
+    "when": {
+     "modal": "planning"
+    },
+    "anchor": [
+     "planning.meter"
+    ],
+    "text": "tutorial.plan",
+    "args": [
+     "capacity_round"
+    ],
+    "text_alt": {
+     "if": "planning_pct_gt_100",
+     "text": "tutorial.plan_over"
+    },
+    "ends": [
+     "got_it",
+     "planning_card_on",
+     "planning_resolved"
+    ],
+    "width": 256
+   },
+   {
+    "id": "card",
+    "after": "plan",
+    "when": {
+     "modal": "event"
+    },
+    "anchor": [
+     "event.hint"
+    ],
+    "text": "tutorial.card",
+    "ends": [
+     "event_choice"
+    ]
+   },
+   {
+    "id": "work",
+    "optional": true,
+    "after": "plan",
+    "when": {
+     "no_modal": true,
+     "stage": [
+      "block_action",
+      "evening"
+     ],
+     "block_kind": "work",
+     "worked": true,
+     "any_of": {
+      "energy_lt": 60,
+      "stress_gte": 30
+     }
+    },
+    "anchor": [
+     "hub.task_card",
+     "hub.tray.slot0"
+    ],
+    "one_outline": true,
+    "text": "tutorial.work",
+    "args": [
+     "work_label"
+    ],
+    "ends": [
+     "action_any",
+     "action:code",
+     "evening_action"
+    ]
+   },
+   {
+    "id": "last",
+    "after": "work",
+    "when": {
+     "no_modal": true,
+     "stage": "block_action",
+     "day_offset": 1
+    },
+    "anchor": [
+     "hub.next_step"
+    ],
+    "text": "tutorial.last",
+    "ends": [
+     "anchor_tapped"
+    ]
+   }
+  ]
+ },
+ "strings": {
+  "plan": "Marisol: About %d points.",
+  "plan_over": "Marisol: That's a lot!",
+  "card": "Marisol: Pick one.",
+  "work": "Marisol: Tap %s.",
+  "last": "Marisol: 100%% done.",
+  "got_it": "Got it",
+  "skip": "Skip",
+  "skipped_toast": "Off.",
+  "done_toast": "Done.",
+  "replay": "Replay",
+  "replay_toast": "On."
+ },
+ "cases": [
+  {
+   "name": "every key with a good value",
+   "set": {},
+   "errors": []
+  },
+  {
+   "name": "unknown key at the top",
+   "set": {
+    "window": 1
+   },
+   "errors": [
+    "tutorial/first_day.json: unknown key 'window'"
+   ]
+  },
+  {
+   "name": "missing key at the top",
+   "set": {
+    "window_days": "<remove>"
+   },
+   "errors": [
+    "tutorial/first_day.json: missing 'window_days'"
+   ]
+  },
+  {
+   "name": "days and width out of range",
+   "set": {
+    "replay_window_days": 0,
+    "bubble_width": 400
+   },
+   "errors": [
+    "tutorial/first_day.json: replay_window_days must be a whole number from 1 to 30, got 0.0",
+    "tutorial/first_day.json: bubble_width must be a whole number from 120 to 262, got 400.0"
+   ]
+  },
+  {
+   "name": "no steps",
+   "set": {
+    "steps": []
+   },
+   "errors": [
+    "tutorial/first_day.json: steps must be a list with at least one step"
+   ]
+  },
+  {
+   "name": "a step that isn't an object",
+   "set": {
+    "steps.3": 5
+   },
+   "errors": [
+    "tutorial/first_day.json step 4: must be an object, got 5.0",
+    "strings/en.json: tutorial.last isn't shown by any step"
+   ]
+  },
+  {
+   "name": "unknown step key",
+   "set": {
+    "steps.3.anchors": [
+     "hub.next_step"
+    ]
+   },
+   "errors": [
+    "tutorial/first_day.json last: unknown key 'anchors'"
+   ]
+  },
+  {
+   "name": "missing ends",
+   "set": {
+    "steps.3.ends": "<remove>"
+   },
+   "errors": [
+    "tutorial/first_day.json last: missing 'ends'"
+   ]
+  },
+  {
+   "name": "missing text",
+   "set": {
+    "steps.3.text": "<remove>"
+   },
+   "errors": [
+    "tutorial/first_day.json last: missing 'text'",
+    "strings/en.json: tutorial.last isn't shown by any step"
+   ]
+  },
+  {
+   "name": "bad id",
+   "set": {
+    "steps.3.id": "Last Tip"
+   },
+   "errors": [
+    "tutorial/first_day.json Last Tip: id must be small letters, digits and _, got \"Last Tip\""
+   ]
+  },
+  {
+   "name": "same id twice",
+   "set": {
+    "steps.3.id": "card"
+   },
+   "errors": [
+    "tutorial/first_day.json card: another step has the same id"
+   ]
+  },
+  {
+   "name": "after names a later step",
+   "set": {
+    "steps.1.after": "work"
+   },
+   "errors": [
+    "tutorial/first_day.json card: after must be the id of an earlier step, got \"work\""
+   ]
+  },
+  {
+   "name": "optional isn't true or false",
+   "set": {
+    "steps.2.optional": "yes"
+   },
+   "errors": [
+    "tutorial/first_day.json work: optional must be true or false, got \"yes\""
+   ]
+  },
+  {
+   "name": "width of the wrong type",
+   "set": {
+    "steps.0.width": "wide"
+   },
+   "errors": [
+    "tutorial/first_day.json plan: width must be a whole number from 120 to 262, got \"wide\""
+   ]
+  },
+  {
+   "name": "unknown when key",
+   "set": {
+    "steps.3.when.energy": 5
+   },
+   "errors": [
+    "tutorial/first_day.json last.when: unknown key 'energy'"
+   ]
+  },
+  {
+   "name": "unknown when key in any_of",
+   "set": {
+    "steps.2.when.any_of.energy": 5
+   },
+   "errors": [
+    "tutorial/first_day.json work.when.any_of: unknown key 'energy'"
+   ]
+  },
+  {
+   "name": "any_of with one condition",
+   "set": {
+    "steps.2.when.any_of": {
+     "energy_lt": 60
+    }
+   },
+   "errors": [
+    "tutorial/first_day.json work.when: any_of must be an object with at least two conditions, got {\"energy_lt\":60.0}"
+   ]
+  },
+  {
+   "name": "unknown card",
+   "set": {
+    "steps.1.when.modal": "standup"
+   },
+   "errors": [
+    "tutorial/first_day.json card.when: modal must be one of planning, event, got \"standup\"",
+    "tutorial/first_day.json card.anchor: 'event.hint' isn't on the screen this step shows on (standup)",
+    "tutorial/first_day.json card.ends: 'event_choice' can't happen where this step shows"
+   ]
+  },
+  {
+   "name": "unknown stage",
+   "set": {
+    "steps.3.when.stage": "night"
+   },
+   "errors": [
+    "tutorial/first_day.json last.when: stage must be one of block_action, evening, got \"night\""
+   ]
+  },
+  {
+   "name": "unknown block kind",
+   "set": {
+    "steps.2.when.block_kind": "lunch"
+   },
+   "errors": [
+    "tutorial/first_day.json work.when: block_kind must be one of work, meeting, interview, unemployed, got \"lunch\""
+   ]
+  },
+  {
+   "name": "worked false",
+   "set": {
+    "steps.2.when.worked": false
+   },
+   "errors": [
+    "tutorial/first_day.json work.when: worked must be true, got false. Remove the key to turn it off"
+   ]
+  },
+  {
+   "name": "values out of range",
+   "set": {
+    "steps.2.when.any_of.energy_lt": 600,
+    "steps.3.when.day_offset": 0
+   },
+   "errors": [
+    "tutorial/first_day.json work.when.any_of: energy_lt must be a whole number from 1 to 100, got 600.0",
+    "tutorial/first_day.json last.when: day_offset must be a whole number from 1 to 5, got 0.0"
+   ]
+  },
+  {
+   "name": "neither modal nor no_modal",
+   "set": {
+    "steps.3.when.no_modal": "<remove>"
+   },
+   "errors": [
+    "tutorial/first_day.json last.when: needs either modal or no_modal, so the tip knows its screen"
+   ]
+  },
+  {
+   "name": "day_offset without after",
+   "set": {
+    "steps.3.after": "<remove>"
+   },
+   "errors": [
+    "tutorial/first_day.json last.when: day_offset counts from the step in 'after', so it needs one"
+   ]
+  },
+  {
+   "name": "unknown anchor",
+   "set": {
+    "steps.3.anchor": [
+     "hub.menu"
+    ],
+    "steps.3.ends": [
+     "got_it"
+    ]
+   },
+   "errors": [
+    "tutorial/first_day.json last.anchor: unknown anchor \"hub.menu\" (known: planning.title, planning.card0, planning.meter, event.hint, hub.task_card, hub.next_step, hub.stat.energy, hub.stat.stress, hub.tray.slot0, hub.tray.review, hub.tray.help, hub.tray.learn, hub.tray.coffee, hub.tray.walk, hub.tray.go_home, hub.tray.overtime, hub.tray.study, hub.tray.hang_out)"
+   ]
+  },
+  {
+   "name": "anchor as text",
+   "set": {
+    "steps.1.anchor": "event.hint"
+   },
+   "errors": [
+    "tutorial/first_day.json card.anchor: must be a list with at least one anchor, got \"event.hint\""
+   ]
+  },
+  {
+   "name": "anchor on another screen",
+   "set": {
+    "steps.1.anchor": [
+     "hub.task_card"
+    ]
+   },
+   "errors": [
+    "tutorial/first_day.json card.anchor: 'hub.task_card' isn't on the screen this step shows on (event)"
+   ]
+  },
+  {
+   "name": "unknown end",
+   "set": {
+    "steps.3.ends": [
+     "got it"
+    ]
+   },
+   "errors": [
+    "tutorial/first_day.json last.ends: unknown end \"got it\" (known: got_it, action_any, evening_action, planning_card_on, planning_resolved, event_choice, anchor_tapped, action:<id>)"
+   ]
+  },
+  {
+   "name": "no ends",
+   "set": {
+    "steps.3.ends": []
+   },
+   "errors": [
+    "tutorial/first_day.json last.ends: must be a list with at least one way to end the tip, got []"
+   ]
+  },
+  {
+   "name": "unknown action",
+   "set": {
+    "steps.2.ends": [
+     "action:nap"
+    ]
+   },
+   "errors": [
+    "tutorial/first_day.json work.ends: unknown action 'nap' (balance.json actions)"
+   ]
+  },
+  {
+   "name": "ends that can't happen there",
+   "set": {
+    "steps.3.ends": [
+     "planning_resolved",
+     "event_choice",
+     "evening_action"
+    ]
+   },
+   "errors": [
+    "tutorial/first_day.json last.ends: 'planning_resolved' can't happen where this step shows",
+    "tutorial/first_day.json last.ends: 'event_choice' can't happen where this step shows",
+    "tutorial/first_day.json last.ends: 'evening_action' can't happen where this step shows"
+   ]
+  },
+  {
+   "name": "anchor_tapped on something that doesn't report taps",
+   "set": {
+    "steps.3.anchor": [
+     "hub.tray.coffee"
+    ]
+   },
+   "errors": [
+    "tutorial/first_day.json last.ends: anchor_tapped needs one of these anchors: hub.task_card, hub.next_step"
+   ]
+  },
+  {
+   "name": "text that isn't in strings",
+   "set": {
+    "steps.3.text": "tutorial.lost"
+   },
+   "errors": [
+    "tutorial/first_day.json last: tutorial.lost has no text in strings/en.json",
+    "strings/en.json: tutorial.last isn't shown by any step"
+   ]
+  },
+  {
+   "name": "text written in the step",
+   "set": {
+    "steps.3.text": "Marisol: Hi!"
+   },
+   "errors": [
+    "tutorial/first_day.json last: text must be a key under 'tutorial.' in strings/en.json, got \"Marisol: Hi!\"",
+    "strings/en.json: tutorial.last isn't shown by any step"
+   ]
+  },
+  {
+   "name": "unknown arg",
+   "set": {
+    "steps.2.args": [
+     "task"
+    ]
+   },
+   "errors": [
+    "tutorial/first_day.json work: unknown arg \"task\" (known: capacity_round, work_label)",
+    "tutorial/first_day.json work: tutorial.work has the placeholders [%s], but args gives []"
+   ]
+  },
+  {
+   "name": "arg on the wrong screen",
+   "set": {
+    "steps.2.args": [
+     "capacity_round"
+    ]
+   },
+   "errors": [
+    "tutorial/first_day.json work: capacity_round only works on the planning card",
+    "tutorial/first_day.json work: tutorial.work has the placeholders [%s], but args gives [%d]"
+   ]
+  },
+  {
+   "name": "missing args",
+   "set": {
+    "steps.0.args": "<remove>"
+   },
+   "errors": [
+    "tutorial/first_day.json plan: tutorial.plan has the placeholders [%d], but args gives []"
+   ]
+  },
+  {
+   "name": "unknown if, and a missing alt text",
+   "set": {
+    "steps.0.text_alt": {
+     "if": "late"
+    }
+   },
+   "errors": [
+    "tutorial/first_day.json plan.text_alt: missing 'text'",
+    "tutorial/first_day.json plan.text_alt: if must be one of planning_pct_gt_100, got \"late\"",
+    "strings/en.json: tutorial.plan_over isn't shown by any step"
+   ]
+  },
+  {
+   "name": "text: too long",
+   "texts": {
+    "last": "Marisol: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "errors": [
+    "tutorial/first_day.json last: tutorial.last is 149 letters (cap 140)"
+   ]
+  },
+  {
+   "name": "text: icon tag",
+   "texts": {
+    "card": "Marisol: [i:heart]"
+   },
+   "errors": [
+    "tutorial/first_day.json card: tutorial.card has an icon tag, which a tip can't draw"
+   ]
+  },
+  {
+   "name": "text: empty",
+   "texts": {
+    "card": " "
+   },
+   "errors": [
+    "tutorial/first_day.json card: tutorial.card has no text in strings/en.json"
+   ]
+  },
+  {
+   "name": "text: percent sign not doubled",
+   "texts": {
+    "last": "Marisol: 100% done."
+   },
+   "errors": [
+    "tutorial/first_day.json last: tutorial.last has the placeholders [% ], but args gives []"
+   ]
+  },
+  {
+   "name": "text: missing button text",
+   "texts": {
+    "skip": "<remove>"
+   },
+   "errors": [
+    "strings/en.json: tutorial.skip has no text in strings/en.json"
+   ]
+  },
+  {
+   "name": "text: left over",
+   "texts": {
+    "old_tip": "Marisol: Old."
+   },
+   "errors": [
+    "strings/en.json: tutorial.old_tip isn't shown by any step"
+   ]
+  }
+ ]
+}

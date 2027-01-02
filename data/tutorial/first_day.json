@@ -1,0 +1,96 @@
+{
+  "_doc": "First-day tips from Marisol (OIN-180). The game shows the first step in this list that isn't done and whose 'when' fits. Text is in strings/en.json under tutorial. Every key is explained in docs/TUTORIAL.md. Run tools/validate_events.gd after a change.",
+  "version": 1,
+  "window_days": 1,
+  "replay_window_days": 10,
+  "bubble_width": 200,
+  "steps": [
+    {
+      "id": "plan_hello",
+      "when": { "modal": "planning" },
+      "anchor": ["planning.title"],
+      "text": "tutorial.plan_hello",
+      "ends": ["got_it", "planning_card_on", "planning_resolved"],
+      "width": 256
+    },
+    {
+      "id": "plan_pick",
+      "after": "plan_hello",
+      "when": { "modal": "planning" },
+      "anchor": ["planning.card0"],
+      "text": "tutorial.plan_pick",
+      "ends": ["planning_card_on", "planning_resolved"],
+      "width": 256
+    },
+    {
+      "id": "plan_meter",
+      "after": "plan_pick",
+      "when": { "modal": "planning" },
+      "anchor": ["planning.meter"],
+      "text": "tutorial.plan_meter",
+      "args": ["capacity_round"],
+      "text_alt": { "if": "planning_pct_gt_100", "text": "tutorial.plan_meter_over" },
+      "ends": ["got_it", "planning_resolved"],
+      "width": 256
+    },
+    {
+      "id": "event_choice",
+      "after": "plan_meter",
+      "when": { "modal": "event" },
+      "anchor": ["event.hint"],
+      "text": "tutorial.event_choice",
+      "ends": ["event_choice"]
+    },
+    {
+      "id": "hub_meeting",
+      "optional": true,
+      "after": "plan_meter",
+      "when": { "no_modal": true, "stage": "block_action", "block_kind": "meeting" },
+      "anchor": ["hub.tray.slot0"],
+      "text": "tutorial.hub_meeting",
+      "ends": ["action:meeting"]
+    },
+    {
+      "id": "hub_work",
+      "after": "plan_meter",
+      "when": { "no_modal": true, "stage": "block_action", "block_kind": "work" },
+      "anchor": ["hub.task_card", "hub.tray.slot0"],
+      "text": "tutorial.hub_work",
+      "args": ["work_label"],
+      "ends": ["action_any", "anchor_tapped"]
+    },
+    {
+      "id": "hub_bars",
+      "after": "hub_work",
+      "when": { "no_modal": true, "stage": ["block_action", "evening"], "any_of": { "worked": true, "stage": "evening" } },
+      "anchor": ["hub.stat.energy", "hub.stat.stress"],
+      "one_outline": true,
+      "text": "tutorial.hub_bars",
+      "ends": ["got_it"]
+    },
+    {
+      "id": "hub_rest",
+      "optional": true,
+      "after": "hub_bars",
+      "when": { "no_modal": true, "stage": "block_action", "block_kind": "work", "any_of": { "energy_lt": 60, "stress_gte": 30 } },
+      "anchor": ["hub.tray.coffee", "hub.tray.walk"],
+      "text": "tutorial.hub_rest",
+      "ends": ["action_any", "got_it"]
+    },
+    {
+      "id": "evening",
+      "when": { "no_modal": true, "stage": "evening" },
+      "anchor": ["hub.tray.go_home"],
+      "text": "tutorial.evening",
+      "ends": ["evening_action"]
+    },
+    {
+      "id": "day_done",
+      "after": "evening",
+      "when": { "no_modal": true, "stage": "block_action", "day_offset": 1 },
+      "anchor": ["hub.next_step"],
+      "text": "tutorial.day_done",
+      "ends": ["got_it", "anchor_tapped"]
+    }
+  ]
+}

@@ -486,5 +486,24 @@
     "open_again": "Open the form again",
     "close": "Close"
   },
+  "tutorial": {
+    "plan_hello": "Marisol: Hi, I'm Marisol, your team lead. Welcome aboard! First we plan the sprint: the tasks for your next 2 weeks.",
+    "plan_pick": "Marisol: Tap a task to add it. Points show how much work a task is.",
+    "plan_meter": "Marisol: The bar fills as you add tasks. Aim for Just right, about %d points, then tap Start Sprint.",
+    "plan_meter_over": "Marisol: That's a lot! Late nights ahead. It's fine to untick one.",
+    "event_choice": "Marisol: Things come up at work. Each choice shows what may change: + is up, - is down, ? could go either way.",
+    "hub_meeting": "Marisol: A meeting fills one of your 3 turns today. Tap to join. It's quick!",
+    "hub_work": "Marisol: This is your task. You get 3 turns a day. Tap %s to spend one on it.",
+    "hub_bars": "Marisol: Work uses Energy and adds Stress. Low Energy or high Stress slows you down.",
+    "hub_rest": "Marisol: Coffee or a Walk gives Energy back and eases Stress. Hold any button to see what it does.",
+    "evening": "Marisol: Work's done for today! Go Home to rest, or stay for more. The Evening is yours.",
+    "day_done": "Marisol: That's a full day, nice work! This line shows your next step to a promotion. Tap it any time.",
+    "got_it": "Got it",
+    "skip": "Skip tips",
+    "skipped_toast": "Tips off. Turn them back on in Settings.",
+    "done_toast": "That's the basics! Replay tips from Settings.",
+    "replay": "Replay tips",
+    "replay_toast": "Tips are back on. They start at your next Sprint Planning."
+  },
   "npc": {"marisol": "Marisol", "benji": "Benji", "odessa": "Odessa", "rin": "Rin", "theo": "Theo", "callum": "Callum", "null": "Null"}
 }
