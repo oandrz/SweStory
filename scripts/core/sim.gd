@@ -19,7 +19,7 @@ signal toast(text: String)
 signal autosave_requested
 signal task_completed
 
-const SAVE_VERSION := 4  # ARCHITECTURE.md §7: any change to the shape of st bumps this and adds a _migrate step
+const SAVE_VERSION := 5  # ARCHITECTURE.md §7: any change to the shape of st bumps this and adds a _migrate step
 const SKILLS := ["cod", "dbg", "arc", "com", "ldr"]
 const BLOCK_NAMES := ["morning", "midday", "afternoon", "evening"]
 const RATING_ORDER := ["ni", "meets", "exceeds", "outstanding"]
@@ -174,6 +174,7 @@ static func migrate(d: Dictionary) -> Dictionary:
 			1: d = Sim._migrate_1_to_2(d)
 			2: d = Sim._migrate_2_to_3(d)
 			3: d = Sim._migrate_3_to_4(d)
+			4: d = Sim._migrate_4_to_5(d)
 			_: return {}
 		if d.is_empty():
 			return {}
@@ -337,6 +338,18 @@ static func _migrate_3_to_4(d: Dictionary) -> Dictionary:
 	for m in d.get("modals", []):
 		if m is Dictionary and String(m.get("type", "")) == "away" and not m.has("stress"):
 			m.stress = -1
+	return d
+
+
+## v4 -> v5 (OIN-217): a waiting help-session reward remembers whether a session was attended. Old
+## saves don't say, so they count as attended: nobody loses a reward by updating, and one already
+## stuck with no sessions left is paid the next morning.
+static func _migrate_4_to_5(d: Dictionary) -> Dictionary:
+	if not d.get("forced_rewards") is Array:
+		return {}
+	for r in d.forced_rewards:
+		if r is Dictionary and not r.has("attended"):
+			r.attended = true
 	return d
 
 
@@ -665,6 +678,7 @@ func _day_start() -> void:
 	st.stats.energy = clampf(e, float(D.b("energy.morning_min")), float(D.b("energy.morning_max")))
 	_day_snapshot = _snapshot()
 	st.day_state["snapshot"] = _day_snapshot
+	action_tray.settle_missed_sessions()  # OIN-217: after the snapshot, so End of Day shows the reward
 	_rearm_burnout_warning()
 
 	# Skipped day (burnout recovery, PTO, conference, sick).
