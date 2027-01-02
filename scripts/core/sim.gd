@@ -109,7 +109,8 @@ func _empty_sprint() -> Dictionary:
 func _empty_quarter_counters() -> Dictionary:
 	return {"delivered_points": 0.0, "feature_points_delivered": 0.0, "committed_points": 0.0, "escaped_bugs": 0.0,
 		"incidents_caused": 0, "reviews": 0, "helps": 0, "learn_blocks": 0, "skill_levelups": 0, "debt_tasks_done": 0,
-		"collab_event_points": 0, "burnouts": 0, "perf_bonus": 0, "extended_leave": false, "away_days": 0}
+		"collab_event_points": 0, "burnouts": 0, "perf_bonus": 0, "extended_leave": false, "away_days": 0,
+		"leave_days": 0, "burnout_days": 0}
 
 
 func _empty_day_state() -> Dictionary:
@@ -235,9 +236,37 @@ static func _migrate_2_to_3(d: Dictionary) -> Dictionary:
 		d.quarter_counters.away_days = 0
 	if not d.day_state.has("away_counted"):
 		d.day_state.away_counted = false
+	# OIN-203: leave and sick days (check-in) and first-burnout days (quarter target). Leave
+	# before the update counts as zero.
+	for k in ["leave_days", "burnout_days"]:
+		if not d.quarter_counters.has(k):
+			d.quarter_counters[k] = 0
+	# The sprint and quarter review cards gained these fields; old queued cards get "none away".
+	for m in d.get("modals", []):
+		if not m is Dictionary:
+			continue
+		match String(m.get("type", "")):
+			"sprint_review":
+				if not m.has("away_days"):
+					m.away_days = 0
+			"perf_review":
+				var b = m.get("breakdown")
+				if b is Dictionary:
+					if not b.has("away_days"):
+						b.away_days = 0
+					if not b.has("share"):
+						b.share = 1.0
+	# A burnout running in an old save already cut this sprint's planned points (the old rule), so
+	# its remaining days mustn't cut them again. Only if it began in this sprint: a burnout from
+	# the previous sprint cut that sprint, and this one was planned in full afterwards. With the
+	# away card open (stage day_end), today's leave day has started and won't be counted again.
 	var left := int(d.employment.get("skip_days_left", 0))
-	if bool(d.sprint.get("active", false)) and left > 0 and String(d.employment.get("skip_kind", "")) in ["burnout", "extended"]:
-		d.sprint.away_precut = left
+	var total := int(d.employment.get("skip_total", left))
+	var started := 1 if bool(d.day_state.get("skipped", false)) and String(d.get("stage", "")) == "day_end" else 0
+	var burnout_day := int(d.get("day", 0)) - (total - left + started)
+	if bool(d.sprint.get("active", false)) and left > 0 and String(d.employment.get("skip_kind", "")) in ["burnout", "extended"] \
+			and burnout_day / SPRINT_DAYS == int(d.get("day", 0)) / SPRINT_DAYS:
+		d.sprint.away_precut = maxi(left - started, 0)
 	return d
 
 
@@ -571,7 +600,7 @@ func _day_start() -> void:
 		var total := int(st.employment.get("skip_total", st.employment.skip_days_left))
 		var n := total - int(st.employment.skip_days_left) + 1
 		push_modal({"type": "away", "kind": kind, "n": n, "total": total, "tip": st.employment.get("tip", "")})
-		career_model._count_away_today()
+		career_model._count_away_today(kind)
 		st.stage = "day_end"
 		return
 	if employed():

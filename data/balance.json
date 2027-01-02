@@ -246,7 +246,7 @@
     "extended_stress_after": 20
   },
   "pip": {"_doc": "GDD 3.9", "rep_below": 25, "deliver_ratio": 1.0, "feature_share": 0.5, "max_escapes": 1, "pass_rep": 5},
-  "leave": {"_doc": "OIN-178: days away lower the sprint and quarter targets in proportion. Away this many of the quarter's 30 workdays or more gets a check-in with no rating", "checkin_away_days": 15},
+  "leave": {"_doc": "OIN-178, OIN-203: leave, sick days and your first burnout in a quarter lower your targets. A second burnout lowers only the sprint target. checkin_away_days or more days of leave or sick days in a quarter gets a check-in with no rating", "checkin_away_days": 15},
   "severance": {"_doc": "GDD 3.9, weeks of take-home pay", "let_go_weeks": 4, "layoff_weeks": 8},
   "fresh_start": {"_doc": "GDD 3.9", "overdraft_weeks": 4, "money_floor": -5000, "xp_keep": 0.25, "money": 3000, "rep": 30},
   "expenses": {"_doc": "GDD 2.3 lifestyle creep, per week", "base": 300, "salary_pct": 0.005},

@@ -26,6 +26,9 @@ func _quarter_end() -> void:
 		# 7.2 Performance Review or Check-in.
 		if leave_check_in:
 			_leave_check_in()
+			# OIN-203: the promotion check still runs, unless a performance plan is on.
+			if not bool(st.job.pip.get("active", false)):
+				promoted = _promotion_check()
 		elif not new_here:
 			var r := perf_review_breakdown()
 			_apply_rating(r)
@@ -44,9 +47,9 @@ func _quarter_end() -> void:
 		else:
 			sim.push_modal({"type": "info", "title": D.s("career.check_in_title"), "portrait": "marisol",
 				"text": D.s("career.check_in_text")})
-		# 7.5 Layoff roll. OIN-178: no roll while the player is on leave today. The check comes
-		# before the draw, so a career with no leave makes the same draws as before.
-		if not promoted and not bool(st.day_state.away_counted) \
+		# 7.5 Layoff roll. OIN-178: no roll while the player is on leave. The check comes before
+		# the draw, so a career with no leave makes the same draws as before.
+		if not promoted and not on_leave_now() \
 				and rng.randf() < float(sim.employer().get("layoff_chance", 0.0)):
 			events.try_scheduled("EV_TEAM_LAYOFF")
 	# 7.6 Quarterly counters reset.
@@ -66,9 +69,18 @@ func _quarter_end() -> void:
 	# moved past "day_end". A save from here would replay the whole day end on reload (OIN-135).
 
 
-## OIN-178: true when the player was away for at least leave.checkin_away_days this quarter.
+## OIN-178, OIN-203: true when the player was on leave or sick for at least
+## leave.checkin_away_days this quarter. Burnout and extended leave never count here.
 func leave_check_in_due() -> bool:
-	return int(st.quarter_counters.away_days) >= int(D.b("leave.checkin_away_days"))
+	return int(st.quarter_counters.leave_days) >= int(D.b("leave.checkin_away_days"))
+
+
+## OIN-178: on leave right now: today is a day away, or a burnout or extended leave has started
+## and has days left (a burnout on the last turn costs no work turn today, but the player is
+## still at home from tomorrow). Nothing is decided against the player while this is true.
+func on_leave_now() -> bool:
+	return bool(st.day_state.away_counted) or (int(st.employment.skip_days_left) > 0
+		and String(st.employment.skip_kind) in ["burnout", "extended"])
 
 
 ## OIN-178: the check-in that replaces the review after a quarter mostly away. No rating, so
@@ -77,13 +89,16 @@ func leave_check_in_due() -> bool:
 func _leave_check_in() -> void:
 	st.job.salary = float(st.job.salary) * (1.0 + float(rating_info("meets").get("raise", 0.0)))
 	sim.push_modal({"type": "info", "title": D.s("career.check_in_title"), "portrait": "marisol",
-		"text": D.s("career.checkin_leave_text") % int(st.quarter_counters.away_days), "tip": D.s("career.checkin_leave_tip")})
-	sim._log("leave check-in (%d days away)" % int(st.quarter_counters.away_days))
+		"text": D.s("career.checkin_leave_text") % int(st.quarter_counters.leave_days), "tip": D.s("career.checkin_leave_tip")})
+	sim._log("leave check-in (%d days on leave or sick)" % int(st.quarter_counters.leave_days))
 
 
-## OIN-178: the share of the quarter the player was at work, (30 - days away) / 30, no minimum.
+## OIN-178, OIN-203: the share of the quarter the player was at work, no minimum. Leave, sick days
+## and the first burnout in a quarter lower the quarter target; extended leave (the second
+## burnout on) lowers only the sprint target.
 func quarter_share() -> float:
-	return clampf(float(QUARTER_DAYS - int(st.quarter_counters.away_days)) / QUARTER_DAYS, 0.0, 1.0)
+	var away := int(st.quarter_counters.leave_days) + int(st.quarter_counters.burnout_days)
+	return clampf(float(QUARTER_DAYS - away) / QUARTER_DAYS, 0.0, 1.0)
 
 
 func perf_review_breakdown() -> Dictionary:
@@ -316,7 +331,7 @@ func _start_burnout() -> void:
 	# OIN-178: the day of the burnout counts as away if it costs a work turn. The leave days
 	# that follow count one by one as they are taken, in the sprint they fall in.
 	if _work_turns_left():
-		_count_away_today()
+		_count_away_today(String(st.employment.skip_kind))
 	st.day_state.skip_rest = true
 	st.day_state.block_used = true
 	sim.push_modal({"type": "info", "title": D.s("career.extended_title" if extended else "career.burnout_title"), "portrait": "player",
@@ -329,7 +344,7 @@ func skip_days(n: int, start_today: bool, kind: String) -> void:
 	if start_today:
 		# OIN-178: today is already one of the n days. It counts as away if it costs a work turn.
 		if _work_turns_left():
-			_count_away_today()
+			_count_away_today(kind)
 		st.day_state.skip_rest = true
 		st.day_state.block_used = true
 		n -= 1
@@ -355,15 +370,22 @@ func _work_turns_left() -> bool:
 
 ## OIN-178: counts today, once, as a day away for the sprint and quarter targets. Weekends are
 ## not days in the calendar, so they never count. See Sim._migrate_2_to_3 for away_precut.
-func _count_away_today() -> void:
+## `kind` is the leave's skip_kind. OIN-203: burnout isn't leave. Burnout days count towards the
+## quarter target but not the check-in; extended-leave days lower only the sprint target.
+func _count_away_today(kind: String) -> void:
 	if not sim.employed() or bool(st.day_state.away_counted):
 		return
 	st.day_state.away_counted = true
-	st.quarter_counters.away_days = int(st.quarter_counters.away_days) + 1
-	if int(st.sprint.away_precut) > 0:
-		st.sprint.away_precut = int(st.sprint.away_precut) - 1
-	else:
-		st.sprint.away_days = int(st.sprint.away_days) + 1
+	var qc: Dictionary = st.quarter_counters
+	qc.away_days = int(qc.away_days) + 1
+	match kind:
+		"burnout":
+			qc.burnout_days = int(qc.burnout_days) + 1
+		"extended":
+			pass
+		_:
+			qc.leave_days = int(qc.leave_days) + 1
+	st.sprint.away_days = int(st.sprint.away_days) + 1
 	sim._log("day away (sprint %d, quarter %d)" % [int(st.sprint.away_days), int(st.quarter_counters.away_days)])
 
 
