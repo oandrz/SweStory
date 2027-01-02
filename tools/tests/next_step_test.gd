@@ -201,7 +201,8 @@ func _check_banner() -> void:
 	for row in [[false, "hub.banner_pip_next"], [true, "hub.banner_pip_now"]]:
 		sim.st.sprint.pip_sprint = row[0]
 		await _changed()
-		check(_banner() == Data.s(row[1]), "plan running=%s: the banner says '%s'" % [row[0], _banner()])
+		var want: String = Data.s(row[1]) if not row[0] else Data.s(row[1]) % [int(float(sim.st.sprint.delivered) + 0.001), sim.pip_goal()]
+		check(_banner() == want, "plan running=%s: the banner says '%s'" % [row[0], _banner()])
 	sim.st.job.pip.active = false
 	sim.st.sprint.active = false
 	await _changed()
