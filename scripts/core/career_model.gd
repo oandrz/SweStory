@@ -462,8 +462,14 @@ func _start_pip(part: String) -> void:
 		"tip_label": D.s("career.pip_keep_label")})
 	sim.push_modal({"type": "info", "title": D.s("career.pip_goals_title"), "portrait": "marisol",
 		"text": D.s("career.pip_goals_text" if esc == 1 else "career.pip_goals_text_plural") % [pip_goal_for(sim.sprint_model.next_capacity()), esc],
-		"tip": D.s("career.pip_help"), "tip_label": D.s("career.pip_help_label")})
+		"tip": D.s("career.pip_help" if pip_help_removes_meeting() else "career.pip_help_no_meeting"), "tip_label": D.s("career.pip_help_label")})
 	sim._log("performance plan starts")
+
+
+## OIN-178: true if Marisol's help (pip.help_meetings_delta) takes a meeting off the week. At the
+## weekly minimum already (an L1 at Pebblebyte), it removes nothing and the card says so.
+func pip_help_removes_meeting() -> bool:
+	return int(D.b("pip.help_meetings_delta")) < 0 and sim.meetings_per_week() > int(D.b("meetings.min_per_week"))
 
 
 ## OIN-178: the plan's points goal for a sprint target, rounded up to whole points.

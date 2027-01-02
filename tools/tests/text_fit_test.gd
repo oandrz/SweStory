@@ -157,6 +157,8 @@ func _check_cards() -> void:
 			"text": Data.s("career.pip_text") % Data.s("career.low_part.quality"), "tip": Data.s("career.pip_keep")},
 		{"type": "info", "title": Data.s("career.pip_goals_title"), "portrait": "marisol", "tip_label": Data.s("career.pip_help_label"),
 			"text": Data.s("career.pip_goals_text_plural") % [99, 99], "tip": Data.s("career.pip_help")},
+		{"type": "info", "title": Data.s("career.pip_goals_title"), "portrait": "marisol", "tip_label": Data.s("career.pip_help_label"),
+			"text": Data.s("career.pip_goals_text_plural") % [99, 99], "tip": Data.s("career.pip_help_no_meeting")},
 		{"type": "info", "title": Data.s("career.pip_pass_title"), "portrait": "marisol",
 			"text": Data.s("career.pip_pass_text"), "tip": Data.s("career.pip_pass_tip") % 99},
 		{"type": "info", "title": Data.s("career.pip_ext_title"), "portrait": "marisol", "tip_label": Data.s("career.pip_ext_label"),

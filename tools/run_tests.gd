@@ -2206,6 +2206,13 @@ func test_oin178_pip_start() -> void:
 	check(_titles(sim) == [sim.D.s("career.pip_title"), sim.D.s("career.pip_goals_title")], "plan start cards: %s" % str(_titles(sim)))
 	var goal := int(ceil(float(sim.D.b("pip.deliver_ratio")) * sim.sprint_model.capacity() - 0.001))
 	check(sim.st.modals.size() == 2 and String(sim.st.modals[1].text).begins_with("1. Finish %d points." % goal), "plan goals card doesn't show %d points" % goal)
+	var help_key := "career.pip_help" if sim.meetings_per_week() > int(sim.D.b("meetings.min_per_week")) else "career.pip_help_no_meeting"
+	check(sim.st.modals.size() == 2 and String(sim.st.modals[1].tip) == sim.D.s(help_key), "plan goals card has the wrong help text")
+	var at_min: bool = sim.career_model.pip_help_removes_meeting()
+	sim.st.meeting_mods.append({"value": -20, "until_day": -1})
+	check(not sim.career_model.pip_help_removes_meeting(), "help at the weekly minimum still takes a meeting off")
+	sim.st.meeting_mods.pop_back()
+	check(sim.career_model.pip_help_removes_meeting() == at_min, "meeting mod not undone")
 	# A third low review while the plan runs: no new plan, no cards.
 	sim.st.modals.clear()
 	check(cm._after_rating(_review(sim, "ni")) and sim.st.modals.is_empty(), "a low review during a plan showed cards")
