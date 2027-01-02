@@ -1,9 +1,11 @@
 ## Headless bot runs (GDD 7.3 acceptance 1, 2, 4, 6).
-##   godot --headless --script res://tools/run_bot.gd -- [--seeds 20] [--days 120] [--style balanced] [--treats] [--roundtrip] [--ratings] [--no-leave]
+##   godot --headless --script res://tools/run_bot.gd -- [--seeds 20] [--days 120] [--style balanced] [--treats] [--roundtrip] [--ratings] [--no-leave] [--force-pip DAY]
 ## Prints one line per seed and a summary. Exit code 1 on a stuck game or save mismatch.
 ## --ratings adds a "ratings seed N: ..." line per seed (each review in order, and whether the
 ## career had any leave), for comparing two builds seed by seed (OIN-178). --no-leave makes the
-## bot turn down every event choice that can start days off.
+## bot turn down every event choice that can start days off. --force-pip DAY starts a performance
+## plan on the first workday from DAY on, once per career, with the real start cards (OIN-178:
+## normal runs start too few plans to measure how often players pass one).
 extends SceneTree
 
 const DataScript := preload("res://scripts/core/data.gd")
@@ -21,6 +23,7 @@ func _init() -> void:
 	var verbose := args.has("--verbose")
 	var show_ratings := args.has("--ratings")
 	var no_leave := args.has("--no-leave")
+	var force_pip := _arg(args, "--force-pip", -1)
 	data = DataScript.new()
 	if not data.load_errors.is_empty():
 		printerr("data errors: ", data.load_errors)
@@ -36,7 +39,8 @@ func _init() -> void:
 	var burnouts := 0
 	var steps_total := 0
 	# OIN-178: career outcomes, counted from the cards shown (works on older builds too).
-	var outcome := {"let_go": 0, "laid_off": 0, "pip_start": 0, "pip_pass": 0, "leave_check_in": 0}
+	var outcome := {"let_go": 0, "laid_off": 0, "pip_start": 0, "pip_forced": 0, "pip_pass": 0, "pip_pass_after_ext": 0, "pip_ext": 0,
+		"pip_pause": 0, "low_card": 0, "leave_check_in": 0}
 	var careers_let_go := 0
 	var away_cards := 0
 	var away_days_total := 0
@@ -59,7 +63,15 @@ func _init() -> void:
 		var was_let_go := false
 		var last_away_q := 0
 		var last_modal = null
+		var forced := false
+		var in_ext := false
 		while int(sim.st.day) < days and steps < 100000:
+			if force_pip >= 0 and not forced and int(sim.st.day) >= force_pip and sim.employed() \
+					and sim.current_modal().is_empty() and String(sim.st.stage) == "block_action" \
+					and not bool(sim.st.job.pip.get("active", false)):
+				forced = true
+				outcome.pip_forced += 1
+				sim.career_model._start_pip("delivery")
 			var m := sim.current_modal()
 			if not m.is_empty() and not is_same(m, last_modal):
 				modal_types[m.type] = int(modal_types.get(m.type, 0)) + 1
@@ -79,8 +91,18 @@ func _init() -> void:
 						outcome.laid_off += 1
 					elif title == data.s("career.pip_title"):
 						outcome.pip_start += 1
+						in_ext = false
 					elif title == data.s("career.pip_pass_title"):
 						outcome.pip_pass += 1
+						if in_ext:
+							outcome.pip_pass_after_ext += 1
+					elif title == data.s("career.pip_ext_title"):
+						outcome.pip_ext += 1
+						in_ext = true
+					elif title == data.s("career.pip_pause_title"):
+						outcome.pip_pause += 1
+					elif title == data.s("career.low_title"):
+						outcome.low_card += 1
 					elif title == data.s("career.check_in_title") and String(m.get("text", "")) != data.s("career.check_in_text"):
 						outcome.leave_check_in += 1
 			last_modal = m if not m.is_empty() else null
@@ -142,7 +164,7 @@ func _init() -> void:
 		if verbose:
 			print("   modals: ", modal_types)
 	print("---")
-	print("style=%s treats=%s seeds=%d days=%d" % [style, treats, seeds, days])
+	print("style=%s treats=%s seeds=%d days=%d force_pip=%d" % [style, treats, seeds, days, force_pip])
 	for l in [2, 3, 4]:
 		var arr: Array = promo_q[l]
 		arr.sort()

@@ -84,7 +84,7 @@ func _ready() -> void:
 	])
 	_section(v, "Force")
 	_grid(v, [
-		["Burnout", sim.debug_burnout], ["PIP next sprint", sim.debug_pip], ["Let Go", sim.debug_let_go],
+		["Burnout", sim.debug_burnout], ["Plan next sprint", sim.debug_pip], ["Let go", sim.debug_let_go],
 		["Unemployed", sim.debug_unemployed], ["Layoff", sim.debug_layoff], ["Fresh Start", sim.debug_fresh_start],
 		["On-call week", sim.debug_oncall_week], ["Incident", sim.debug_incident],
 	])

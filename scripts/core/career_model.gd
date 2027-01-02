@@ -1,4 +1,4 @@
-## The career (GDD 3.4, 3.5, 3.9): quarter end, performance review, promotion, burnout, PIP,
+## The career (GDD 3.4, 3.5, 3.9): quarter end, performance review, promotion, burnout, performance plan,
 ## let-go and layoff, Fresh Start and New Game+, and starting a job. Moved out of sim.gd (OIN-53);
 ## Sim forwards its public API here.
 class_name CareerModel
@@ -30,14 +30,8 @@ func _quarter_end() -> void:
 			var r := perf_review_breakdown()
 			_apply_rating(r)
 			st.career.reviews_held = int(st.career.reviews_held) + 1
-			# 7.3 PIP check (Rep after the rating change).
-			var hist: Array = st.job.rating_history
-			var two_ni: bool = hist.size() >= 2 and hist[-1] == "ni" and hist[-2] == "ni"
-			if r.rating == "ni" and (sim.rep() < float(D.b("pip.rep_below")) or two_ni) and not st.job.pip.active:
-				st.job.pip = {"active": true, "goals": ["Deliver 100% of capacity", "50% of points are features", "At most 1 escaped bug"]}
-				pip_started = true
-				sim.push_modal({"type": "info", "title": D.s("career.pip_title"), "portrait": "marisol",
-					"text": D.s("career.pip_text")})
+			# 7.3 Performance plan check.
+			pip_started = _after_rating(r)
 			# 7.4 Promotion check.
 			if not pip_started:
 				promoted = _promotion_check()
@@ -343,19 +337,151 @@ func _count_away_today() -> void:
 	sim._log("day away (sprint %d, quarter %d)" % [int(st.sprint.away_days), int(st.quarter_counters.away_days)])
 
 
+## OIN-178: what a Needs Improvement rating starts. low_streak counts Needs Improvement ratings in a
+## row at this job; any better rating resets it (a check-in never gets here, so it leaves it as it
+## is). The first low review gets a warning card; pip.low_reviews_in_row in a row starts a plan.
+## Returns true when a plan started or is already running, which skips the promotion check.
+func _after_rating(r: Dictionary) -> bool:
+	var streak := int(st.job.get("low_streak", 0)) + 1 if r.rating == "ni" else 0
+	st.job.low_streak = streak
+	if r.rating != "ni":
+		return false
+	if bool(st.job.pip.get("active", false)):
+		return true
+	var part := biggest_gap(r)
+	if streak >= int(D.b("pip.low_reviews_in_row")):
+		_start_pip(part)
+		return true
+	if streak == 1:
+		sim.push_modal({"type": "info", "title": D.s("career.low_title"), "portrait": "marisol",
+			"text": D.s("career.low_text") % low_reason(part, r), "tip": low_tip(part), "tip_label": D.s("career.low_tip_label")})
+	return false
+
+
+const GAP_PARTS := ["delivery", "quality", "collab", "growth"]
+
+
+## OIN-178: the part of the review with the biggest weighted gap, weight x (100 - value). Ties go
+## to the first in GAP_PARTS. Quality uses its own score, before the shipped-work scale, so a low
+## Delivery isn't blamed on bugs.
+static func biggest_gap(r: Dictionary) -> String:
+	var w: Dictionary = r.weights
+	var vals := {"delivery": float(r.delivery), "quality": float(r.get("quality_raw", r.quality)),
+		"collab": float(r.collab), "growth": float(r.growth)}
+	var wk := {"delivery": "d", "quality": "q", "collab": "c", "growth": "g"}
+	var best := ""
+	var best_gap := -1.0
+	for k in GAP_PARTS:
+		var gap := float(w[wk[k]]) * (100.0 - float(vals[k]))
+		if gap > best_gap + 0.0001:
+			best = k
+			best_gap = gap
+	return best
+
+
+func low_reason(part: String, r: Dictionary) -> String:
+	match part:
+		"delivery":
+			return D.s("career.low_reason.delivery") % roundi(float(r.delivery))
+		"quality":
+			var n := int(st.quarter_counters.escaped_bugs)
+			return D.s("career.low_reason.quality" if n == 1 else "career.low_reason.quality_plural") % n
+	return D.s("career.low_reason." + part)
+
+
+func low_tip(part: String) -> String:
+	if part == "delivery":
+		return D.s("career.low_tip.delivery") % roundi(sim.sprint_model.capacity())
+	return D.s("career.low_tip." + part)
+
+
+## OIN-178: a plan covers the next sprint. Two cards: why and what's at stake, then the goals and
+## Marisol's help. The goal is for the coming sprint before any leave lowers it.
+func _start_pip(part: String) -> void:
+	st.job.pip = {"active": true, "extensions": 0}
+	var p: Dictionary = D.b("pip")
+	var esc := int(p.max_escapes)
+	sim.push_modal({"type": "info", "title": D.s("career.pip_title"), "portrait": "marisol",
+		"text": D.s("career.pip_text") % D.s("career.low_part." + part), "tip": D.s("career.pip_keep"),
+		"tip_label": D.s("career.pip_keep_label")})
+	sim.push_modal({"type": "info", "title": D.s("career.pip_goals_title"), "portrait": "marisol",
+		"text": D.s("career.pip_goals_text" if esc == 1 else "career.pip_goals_text_plural") % [pip_goal_for(sim.sprint_model.capacity()), esc],
+		"tip": D.s("career.pip_help"), "tip_label": D.s("career.pip_help_label")})
+	sim._log("performance plan starts")
+
+
+## OIN-178: the plan's points goal for a sprint target, rounded up to whole points.
+static func _pip_goal_of(target: float, ratio: float) -> int:
+	return int(ceil(ratio * target - 0.001))
+
+
+func pip_goal_for(target: float) -> int:
+	return _pip_goal_of(target, float(D.b("pip.deliver_ratio")))
+
+
+## OIN-178: this plan sprint's points goal, worked out again each day with the days away so far.
+func pip_goal() -> int:
+	return pip_goal_for(sim.sprint_target())
+
+
+## OIN-178: bugs that reached users since this plan sprint started.
+func pip_escapes() -> int:
+	return int(st.quarter_counters.escaped_bugs) - int(st.sprint.get("pip_escapes_start", 0))
+
+
+func in_pip_sprint() -> bool:
+	return sim.employed() and bool(st.job.pip.get("active", false)) and bool(st.sprint.get("active", false)) \
+		and bool(st.sprint.get("pip_sprint", false))
+
+
+## OIN-178: the plan's verdict at the Sprint Review. Away pip.pause_away_days or more: no verdict,
+## the plan moves to the next sprint with the same stage. Pass: both goals met. Extend: exactly one
+## goal missed, at least extend_min_ratio of the points goal done, and an extension left. Still
+## on leave today and not passed: paused too, so nobody is let go while on leave. Otherwise let go.
+## A pause never uses up the extension.
 func _pip_review() -> void:
 	var sp: Dictionary = st.sprint
 	var p: Dictionary = D.b("pip")
-	var escapes := float(st.quarter_counters.escaped_bugs) - float(sp.get("pip_escapes_start", 0))
-	var pass_deliver := float(sp.delivered) >= float(sp.capacity) * float(p.deliver_ratio) - 0.001
-	var pass_feature := float(sp.feature_delivered) >= float(sp.delivered) * float(p.feature_share) - 0.001
-	var pass_bugs := escapes <= float(p.max_escapes)
-	st.job.pip = {"active": false, "goals": []}
-	if pass_deliver and pass_feature and pass_bugs:
+	var goal := pip_goal()
+	var done := float(sp.delivered)
+	var esc := pip_escapes()
+	var ok_pts := done >= float(goal) - 0.001
+	var ok_bugs := esc <= int(p.max_escapes)
+	var away := int(sp.away_days)
+	if away >= int(p.pause_away_days) or (not (ok_pts and ok_bugs) and bool(st.day_state.away_counted)):
+		sim.push_modal({"type": "info", "title": D.s("career.pip_pause_title"), "portrait": "marisol",
+			"text": D.s("career.pip_pause_text") % away, "tip": D.s("career.pip_pause_tip")})
+		sim._log("performance plan paused (%d days away)" % away)
+		return
+	if ok_pts and ok_bugs:
+		st.job.pip = {"active": false, "extensions": 0}
+		st.job.low_streak = 0
 		sim.add_rep(float(p.pass_rep))
-		sim.push_modal({"type": "info", "title": D.s("career.pip_pass_title"), "portrait": "marisol", "text": D.s("career.pip_pass_text")})
-	else:
-		_let_go()
+		sim.push_modal({"type": "info", "title": D.s("career.pip_pass_title"), "portrait": "marisol",
+			"text": D.s("career.pip_pass_text"), "tip": D.s("career.pip_pass_tip") % int(p.pass_rep)})
+		sim._log("performance plan passed")
+		return
+	var miss := pip_miss_text(ok_pts, ok_bugs, done, goal, esc)
+	var ext := int(st.job.pip.get("extensions", 0))
+	if ok_pts != ok_bugs and done >= float(p.extend_min_ratio) * goal - 0.001 and ext < int(p.extend_max):
+		st.job.pip.extensions = ext + 1
+		var me := int(p.max_escapes)
+		sim.push_modal({"type": "info", "title": D.s("career.pip_ext_title"), "portrait": "marisol",
+			"text": D.s("career.pip_ext_text") % miss, "tip_label": D.s("career.pip_ext_label"),
+			"tip": D.s("career.pip_ext_tip" if me == 1 else "career.pip_ext_tip_plural") % [pip_goal_for(sim.sprint_model.capacity()), me]})
+		sim._log("performance plan extended")
+		return
+	_let_go(miss)
+
+
+## OIN-178: the missed goals, for the extension and let go cards, joined with " and ".
+func pip_miss_text(ok_pts: bool, ok_bugs: bool, done: float, goal: int, esc: int) -> String:
+	var parts: Array = []
+	if not ok_pts:
+		parts.append(D.s("career.pip_miss_points") % [int(floor(done + 0.001)), goal])
+	if not ok_bugs:
+		parts.append(D.s("career.pip_miss_bugs") % esc)
+	return D.s("career.pip_miss_join").join(PackedStringArray(parts))
 
 
 ## OIN-67: the Review screen's "Quality 82 x 97% shipped = 80" line, or "" when the shipped
@@ -367,25 +493,38 @@ func quality_scaled_text(b: Dictionary) -> String:
 	return D.s("perf.quality_scaled") % [int(round(float(b.quality_raw))), pct, int(round(float(b.quality)))]
 
 
-## OIN-67: the line at the top of the standup during a PIP sprint, or "" outside one. A PIP is
-## one sprint (GDD 3.9); the target is the pass check in _pip_review, rounded up to whole points.
+## OIN-67, OIN-178: the line at the top of the standup during a plan sprint, or "" outside one.
 func pip_standup_line() -> String:
-	if not bool(st.job.pip.get("active", false)) or not bool(st.sprint.get("active", false)) \
-			or not bool(st.sprint.get("pip_sprint", false)):
+	if not in_pip_sprint():
 		return ""
-	var p: Dictionary = D.b("pip")
 	var week := (sim.sprint_day() - 1) / Sim.WEEK_DAYS + 1
 	var weeks := Sim.SPRINT_DAYS / Sim.WEEK_DAYS
-	var pts := int(ceil(float(st.sprint.capacity) * float(p.deliver_ratio) - 0.001))
-	return D.s("standup.pip_line") % [week, weeks, pts, int(p.max_escapes)]
+	return D.s("standup.pip_line") % [week, weeks, int(floor(float(st.sprint.delivered) + 0.001)), pip_goal(),
+		pip_escapes(), int(D.b("pip.max_escapes"))]
 
 
-func _let_go() -> void:
+## OIN-178: the plan banner on the office screen, or "".
+func pip_banner() -> String:
+	if not sim.employed() or not bool(st.job.pip.get("active", false)):
+		return ""
+	if not in_pip_sprint():
+		return D.s("hub.banner_pip_next")
+	if int(st.sprint.away_days) >= int(D.b("pip.pause_away_days")):
+		return D.s("hub.banner_pip_paused")
+	var key := "hub.banner_pip_ext" if int(st.job.pip.get("extensions", 0)) > 0 else "hub.banner_pip_now"
+	return D.s(key) % [int(floor(float(st.sprint.delivered) + 0.001)), pip_goal()]
+
+
+## `miss`: the plan goals that were missed. Empty (debug menu): the points goal as it stands.
+func _let_go(miss := "") -> void:
+	if miss == "":
+		miss = pip_miss_text(false, true, float(st.sprint.get("delivered", 0.0)), pip_goal(), 0)
 	var weeks := float(D.b("severance.let_go_weeks"))
 	var sev := float(st.job.salary) / 52.0 * float(D.b("pay.take_home")) * weeks
 	sim.add_money(sev)
 	sim.push_modal({"type": "info", "title": D.s("career.let_go_title"), "portrait": "marisol", "sad": true,
-		"text": D.s("career.let_go_text") % D.money(sev)})
+		"text": D.s("career.let_go_text") % [miss, D.money(sev)], "tip": D.s("career.jobloss_tip"),
+		"tip_label": D.s("career.jobloss_label")})
 	_become_unemployed()
 
 
@@ -395,7 +534,8 @@ func layoff() -> void:
 	sim.add_money(sev)
 	st.career.laid_off_until = sim.quarter_abs() + int(D.b("jobs.laid_off_quarters"))
 	sim.push_modal({"type": "info", "title": D.s("career.laid_off_title"), "portrait": "marisol", "sad": true,
-		"text": D.s("career.laid_off_text") % D.money(sev)})
+		"text": D.s("career.laid_off_text") % D.money(sev), "tip": D.s("career.laid_off_tip"),
+		"tip_label": D.s("career.jobloss_label")})
 	_become_unemployed()
 
 
@@ -404,7 +544,7 @@ func _become_unemployed() -> void:
 	st.career.last_salary = float(st.job.salary)
 	st.employment.status = "unemployed"
 	st.employment.unemployed_weeks = 0
-	st.job.pip = {"active": false, "goals": []}
+	st.job.pip = {"active": false, "extensions": 0}
 	st.job.oncall_this_week = false
 	st.job.meeting_slots = []
 	st.sprint = sim._empty_sprint()
@@ -464,7 +604,7 @@ func _start_job(employer_id: String, lvl: int, salary: float, first: bool) -> vo
 		"weeks_at_employer": 0, "sprints_at_employer": 0, "oncall_offset": rng.randi_range(2, n + 1),
 		"oncall_this_week": false, "oncall_incidents_week": 0, "meeting_slots": [], "sprints_this_quarter_here": 0,
 		"level_sprints_q": keep_sprints, "ramp_q": [], "joined_quarter": sim.quarter_abs() if not st.is_empty() else 0,
-		"joined_day": int(st.get("day", 0)), "pip": {"active": false, "goals": []}, "bug_chance_next": 0.0,
+		"joined_day": int(st.get("day", 0)), "pip": {"active": false, "extensions": 0}, "low_streak": 0, "bug_chance_next": 0.0,
 		"extra_oncall_week": -1,
 	}
 	st.employment.status = "employed"

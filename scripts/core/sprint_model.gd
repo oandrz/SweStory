@@ -273,11 +273,25 @@ func _sprint_start() -> void:
 	st.sprint.pip_sprint = bool(st.job.pip.active)
 	if st.sprint.pip_sprint:
 		st.sprint.pip_escapes_start = st.quarter_counters.escaped_bugs
+		_pip_help()
 	var cards := _planning_cards(extra)
 	cards.append_array(extra)
 	sim.push_modal({"type": "planning", "cards": cards, "carry_points": _sum_points(carry), "capacity": st.sprint.capacity})
 	if sim.has_flag("mentor"):
 		sim.week_cycle._add_mentor_meeting()
+
+
+## OIN-178: Marisol takes a meeting off each week of a plan sprint. This week's meetings were
+## placed just before the sprint started, so drop the extra one now; next week's placement reads
+## the new count.
+func _pip_help() -> void:
+	var delta := int(D.b("pip.help_meetings_delta"))
+	if delta == 0:
+		return
+	st.meeting_mods.append({"value": delta, "until_day": int(st.day) + Sim.SPRINT_DAYS - 1})
+	var slots: Array = st.job.meeting_slots
+	while slots.size() > sim.meetings_per_week():
+		slots.pop_back()
 
 
 func _sum_points(arr: Array) -> float:
