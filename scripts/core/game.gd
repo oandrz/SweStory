@@ -27,12 +27,23 @@ var settings := {"auto_dismiss_standup": false, "reduce_motion": false, "music":
 ## default in a later version reaches players who never changed that setting.
 const SETTINGS_VERSION := 2
 var settings_defaults := {}
+## Opens and errors for feedback reports (OIN-164). Opens are recorded only when the game itself
+## runs, not in test scenes.
+var play_log: PlayLog
 
 
 func _ready() -> void:
 	settings.auto_dismiss_standup = bool(Data.b("pacing.standup_auto_dismiss_default", false))  # OIN-27 5a
 	settings_defaults = settings.duplicate()
 	_load_settings()
+	play_log = PlayLog.new(Data.feedback)
+	OS.add_logger(play_log)
+	play_log.listening = true
+	play_log.load_file()
+	get_tree().process_frame.connect(func():
+		var scene := get_tree().current_scene
+		if scene != null and scene.scene_file_path == ProjectSettings.get_setting("application/run/main_scene"):
+			play_log.record_open(), CONNECT_ONE_SHOT)
 
 
 func has_save() -> bool:
@@ -189,3 +200,11 @@ func _load_settings() -> void:
 func _notification(what: int) -> void:
 	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_EXIT_TREE]:
 		save_game()
+	if play_log != null:
+		match what:
+			NOTIFICATION_APPLICATION_PAUSED: play_log.mark_active()
+			NOTIFICATION_APPLICATION_RESUMED: play_log.record_resume()
+			NOTIFICATION_EXIT_TREE:
+				if play_log.listening:  # tests send this notification by hand too
+					play_log.listening = false
+					OS.remove_logger(play_log)
