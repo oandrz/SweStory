@@ -14,7 +14,7 @@ A cozy pixel-art management sim about a software engineer's career, built in **G
 - **Desk Shop**, books, courses and treats (GDD 5.2).
 - **Save/load**: a single JSON slot including the RNG state. Autosaves every day and after reviews. Writes are atomic, and the previous save is kept as `save.json.bak` for recovery.
 - **Office Hub UI** (GDD 6): office scene built from the starter art pack, stat strip, task card, contextual action tray with Auto and More, event cards and review screens.
-- **Sound:** one looping track that plays from the title screen on and dips for bad-news cards, and 8 kinds of effect, with Music and Effects volume in *Menu → Settings*.
+- **Sound:** three music pieces that take turns with 4 s of silence between them, from the title screen on, dipping for bad-news cards, and 9 kinds of effect including the promotion, with Music and Effects volume in *Menu → Settings*.
 - **Debug menu** for dev builds (GDD 7.1): triple-tap the calendar. Its *Performance* section has the FPS overlay (see [Measuring frame rate](#measuring-frame-rate-on-a-device)).
 
 Conventions for gameplay code (folder layout, autoloads, signals, content and save formats, style) are in [ARCHITECTURE.md](ARCHITECTURE.md).
@@ -40,7 +40,7 @@ godot --headless --path . res://tools/tests/sheet_touch_test.tscn       # swipes
 godot --headless --path . res://tools/tests/text_fit_test.tscn          # no text is cut off or spills out at 270x480, in the longest cases
 godot --headless --path . res://tools/tests/resize_layout_test.tscn     # screen fit at phone/fold/tablet sizes: picture covers, column >= 90% on phones, taps land, safe-area maths
 godot --path . res://tools/tests/sharp_present_test.tscn                # sharp scaling on 720/1008 px phones, read back from the GPU: needs a window, not --headless
-godot --headless --path . res://tools/tests/sound_test.tscn             # taps real buttons: one sound each, priorities, Auto, music never restarts, volume, files exist
+godot --headless --path . res://tools/tests/sound_test.tscn             # taps real buttons: one sound each, priorities, Auto, music never restarts, a piece change and its silence, volume, files exist
 godot --headless --script res://tools/run_bot.gd -- --seeds 10 --days 120 --roundtrip   # bot years (balanced|grinder|lazy|random|steady via --style)
 godot --headless --script res://tools/dev/balance_diag.gd -- --seeds 100 --days 360 --style balanced   # balance diag: promotion reach, ratings
 godot --headless --script res://tools/run_bot.gd -- --seeds 100 --days 360 --treats   # bots also buy treats on stressed weekends
@@ -80,7 +80,7 @@ CI (`.github/workflows/ci.yml`) runs the validator, the test suite and a 10-seed
   - unknown portraits or chain targets
 
   The font has only `A-Z a-z 0-9 $ : . , ! ? / + - % '` and space. Inline icons use `[i:name]` tags.
-- **Sounds:** `data/audio.json` maps each action and moment to a sound, with its priority and limits, and lists the cards that lower the music. Cards are named by their title, so renaming one in `career_model.gd` needs the same change here (`sound_test` checks it). Several files under one sound play in turn. Add the WAV under `audio/`, then run `sound_test`.
+- **Sounds:** `data/audio.json` maps each action and moment to a sound, with its priority and limits, lists the cards that lower the music, and gives the promotion card its own sound (`card_sounds`). `music.pieces` is the list of pieces in playing order, with `silence_seconds` between them, `fade_in_seconds` for the first one and `fade_out_seconds` at the end of each. Cards are named by their title, so renaming one in `career_model.gd` needs the same change here (`sound_test` checks it). Several files under one sound play in turn. Add the WAV under `audio/`, then run `sound_test`.
 - **Currency symbol:** `currency_symbol` in `balance.json`. The GDD still has `$` as an open question for the user.
 
 ## Art pipeline
@@ -218,7 +218,7 @@ Frame times are measured with the wall clock between frames, not Godot's smoothe
   - The employer palette-swap shader: approximated with a floor tint.
   - A dedicated Home tileset: the Home scene reuses office tiles.
 - **Font:** Desk 9 has no `( ) & " # < > =` or brackets, so text avoids them. For example "Lunch & Learn" is written "Lunch and Learn".
-- **Sound:** one music track and a first set of effects. No other music, and it hasn't been tried on a real phone. On iPhone, Godot's default audio session should follow the silent switch and mix with other apps; that is also untested.
+- **Sound:** three music pieces and a first set of effects. It hasn't been tried on a real phone, and nobody has judged by ear how the pieces sound one after another in the game. On iPhone, Godot's default audio session should follow the silent switch and mix with other apps; that is also untested.
 - **Not in the prototype by design:** the business path, the manager track, the Style Shop and ads (GDD 7.2).
 - **Interpretation to confirm with the Game Designer:** while unemployed, only events tagged `home` roll (currently the recruiter), because the rest happen at the office.
 - **Balance (OIN-32 patch, v0.1.4):** 100 balanced bot years (360 days) reach L2 / L3 / L4 in 100 / 96 / 64 runs, at a median of Q2 / Q6.3 / Q10.3, with 0 burnouts. The random tapper reaches L4 in 9 runs. The burnout-warning threshold is `stress.warning_at` in `balance.json`. The validator fails if `EV_WB_BURNOUT_WARNING.conditions.stress_gte` doesn't match it, so change both together.

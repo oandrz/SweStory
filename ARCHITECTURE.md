@@ -63,7 +63,7 @@ New top-level folders need a line here. Scratch output such as balance patches a
 | `Data` | `scripts/core/data.gd` | Loads every file under `res://data/` at startup. `Data.b("dotted.path")` reads balance, `Data.s("dotted.path")` reads strings, `Data.money()` formats money. Read-only after load. `load_errors` collects problems. |
 | `Game` | `scripts/core/game.gd` | Owns the running `Sim`, the save file (§7) and the player settings (`user://settings.json`). Re-emits `Sim` signals for the UI. Saves on `NOTIFICATION_APPLICATION_PAUSED`, `WM_CLOSE_REQUEST` and `EXIT_TREE` (engine shutdown: Android can skip the pause event, OIN-123). A test or tool that quits with a game running must set `saving_enabled = false`. Also owns the `PlayLog` for feedback reports (OIN-164): when the game was opened, in `user://play_log.json`, and this run's errors and warnings, caught with `OS.add_logger()`. Opens are recorded only when the main scene runs, not in test scenes. |
 | `Screen` | `scripts/ui/screen_fit.gd` | Fits the root window to the screen (OIN-88): viewport size and whole-number or sharp fractional scale per window size, re-fitted on every resize. An autoload because it owns the root window's stretch, must be in place before the first frame of any scene (title, hub, tests and tools that load `main.tscn` directly), and has to survive `Main` rebuilding its children. Its `_process` only compares the window size, plus one rendering-server call per frame while a fractional fit is on. No game logic. |
-| `Sound` | `scripts/ui/sound.gd` | Plays the music and the sound effects (OIN-115) from the mapping in `data/audio.json`, on two buses, `Music` and `SFX`, at the volumes in `Game.settings`. An autoload because `Main` frees its children between the title and the office, so nothing owned by `Main` or `Hub` could keep the music going, buttons on every screen need it, and it pauses the music while the app is in the background. No game logic, nothing in `_process`, and `scripts/core/` never refers to it. UI code asks for effects through `UIKit.sound()` and `UIKit.action_sound()`, and `ModalLayer` tells it which card is open. At most two effects play at once and nothing is boosted above 0 dB, because that is what the mix has room for. |
+| `Sound` | `scripts/ui/sound.gd` | Plays the music and the sound effects (OIN-115) from the mapping in `data/audio.json`, on two buses, `Music` and `SFX`, at the volumes in `Game.settings`. An autoload because `Main` frees its children between the title and the office, so nothing owned by `Main` or `Hub` could keep the music going, buttons on every screen need it, and it pauses the music while the app is in the background. The music is a list of pieces (OIN-179): each plays once, fades out over its last seconds, then a silence, then the next one. The pieces are imported as loops, so a `Timer` (paused with the app) ends each at its length. No game logic, nothing in `_process`, and `scripts/core/` never refers to it. UI code asks for effects through `UIKit.sound()` and `UIKit.action_sound()`, and `ModalLayer` tells it which card is open. At most two effects play at once and nothing is boosted above 0 dB, because that is what the mix has room for. |
 
 Rules:
 - Don't add an autoload without a note on the PR saying why a node owned by `Hub` or `Main` won't do.
@@ -82,6 +82,7 @@ The simulation is turn-based, so the prototype uses **one coarse change signal p
 | `Game` | `sim_changed`, `toast(text)`, `game_started`, `task_completed` | Re-emitted for the UI, so screens don't hold on to a `Sim` that a load can replace. |
 | `Hub` | `quit_to_title` | Back to the title screen. |
 | `Sound` | `played(sound, file)` | A sound effect started. For tests, which can't listen. |
+| `Sound` | `piece_started(file)` | A music piece started from its beginning. For tests and the recording tool. |
 
 Rules:
 - **Names are past tense or a noun phrase for a request** (`changed`, `game_started`, `autosave_requested`). No `on_` prefix.
@@ -102,7 +103,7 @@ All content is **JSON** (UTF-8). It must be listed in every export preset's `inc
 | `data/tasks.json` | Task title pools per type (`feature`, `bug`, `debt`, `design`, `chore`) | `Data.tasks` |
 | `data/employers.json` | Employers by id: tier, tag weights, modifiers | `Data.employers` |
 | `data/shop.json` | Desk items (with `effect`), books, the course, treats | `Data.shop` |
-| `data/audio.json` | Which sound plays for each action and moment, priorities, limits, the music file and its fade | `Data.audio`, only by `Sound` |
+| `data/audio.json` | Which sound plays for each action and moment, priorities, limits, the music pieces, the silence between them and their fades, and the cards with a sound of their own | `Data.audio`, only by `Sound` |
 | `data/cosmetics.json`, `data/strings/en.json` | Avatar options; UI strings | `Data.cosmetics`, `Data.s()` |
 | `data/feedback.json` | Send feedback: the form link (empty hides the button) and the report's size limits | `Data.feedback` |
 

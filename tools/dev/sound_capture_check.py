@@ -2,7 +2,8 @@
 
   python3 tools/dev/sound_capture_check.py build/sound.wav build/sound.log
 Checks that music and every effect can be heard, that volume 0 and the background are silent,
-that the music dips for a bad-news card, and that the music has no gap or click where it loops. Python 3 standard library only.
+that the music dips for a bad-news card, and that a piece fades out at its end, then the
+silence, then the next piece at full level (OIN-179). Python 3 standard library only.
 Exit code 1 if a check fails.
 """
 import array
@@ -30,13 +31,21 @@ with wave.open(sys.argv[1]) as w:
     raw = array.array("h", w.readframes(w.getnframes()))
 left = [v / 32768 for v in raw[::channels]]
 
-parts, loop = [], 0.0
+parts, pos, pieces, conf = [], {}, [], {}
 for line in open(sys.argv[2]):
     if line.startswith("PART "):
         _, at, name = line.rstrip("\n").split(" ", 2)
         parts.append((float(at), name))
-    elif line.startswith("LOOP "):
-        loop = float(line.split()[1])
+    elif line.startswith("PIECE "):
+        _, at, name = line.split()
+        pieces.append((float(at), name))
+    elif line.startswith("MUSIC ") and "@" in line:
+        name, p = line.rstrip("\n")[6:].rsplit("@", 1)
+        pos[name] = float(p)
+    elif line.startswith("MUSIC "):
+        w = line.split()
+        conf = {w[1]: float(w[2]), w[3]: float(w[4])}
+start_of = dict((name, at) for at, name in parts)
 
 
 def cut(a, b):
@@ -58,40 +67,29 @@ for (at, name), (end, _) in zip(parts, parts[1:]):
     check(peak(x) <= SILENT if name.startswith("silent") else peak(x) > -40, line)
     if name in ("music", "music office", "play"):
         check(peak(x) < -0.1, "           does not clip")
-    if name.startswith("dip"):
-        # The same bars one round earlier, before the dip.
-        change = rms(cut(at + 0.1, end - 0.1)) - rms(cut(at + 0.1 - loop, end - 0.1 - loop))
+    if name in ("dip Let Go", "dip over"):
+        # The same bars, recorded before the card as "dip reference".
+        ref = start_of["dip reference"] + pos[name] - pos["dip reference"]
+        change = rms(cut(at + 0.1, end - 0.1)) - rms(cut(ref + 0.1, ref + end - at - 0.1))
         want = 0 if name == "dip over" else -10
-        check(abs(change - want) < 0.5, "           %.1f dB from the same bars one round earlier, want %d" % (change, want))
+        check(abs(change - want) < 0.5, "           %.1f dB from the same bars without the card, want %d" % (change, want))
 
-# The loop. Find where the second round starts by matching it to the first, then look for a
-# gap or a click there.
-start = next(at for at, name in parts if name == "music")
-size = int(0.5 * rate)
-first = left[int((start + 5) * rate):][:size]
-guess = int((start + 5 + loop) * rate)
-best = max(range(-200, 201), key=lambda d: sum(a * b for a, b in zip(first[::7], left[guess + d:guess + d + size:7])))
-second = left[guess + best:guess + best + size]
-diff = rms([a - b for a, b in zip(first, second)])
-check(diff < rms(first) - 20, "the second round repeats the first %.3f s later: difference %.1f dB, music %.1f dB" % (loop + best / rate, diff, rms(first)))
-# The loop is within 0.1 s of this time; search the whole second around it for trouble.
-seam = start + loop
-near = cut(seam - 0.5, seam + 0.5)
-run = longest = 0
-for v in near:
-    run = run + 1 if abs(v) < 1e-4 else 0
-    longest = max(longest, run)
-check(longest / rate < 0.005, "longest silence within 0.5 s of the loop: %.1f ms" % (1000 * longest / rate))
-
-
-def bend(x):
-    return max(abs(x[i + 1] - 2 * x[i] + x[i - 1]) for i in range(1, len(x) - 1))
-
-
-usual = max(bend(cut(start + 5 + s, start + 6 + s)) for s in range(0, int(loop) - 6, 3))
-check(bend(near) <= usual * 1.1, "sharpest bend within 0.5 s of the loop: %.4f, elsewhere up to %.4f (a click is sharper)" % (bend(near), usual))
-quiet = min(rms(cut(seam - 0.5 + i * 0.05, seam - 0.45 + i * 0.05)) for i in range(20))
-lowest = min(rms(cut(start + 5 + i * 0.05, start + 5.05 + i * 0.05)) for i in range(int((loop - 6) * 20)))
-check(quiet >= lowest - 3, "quietest 50 ms near the loop: %.1f dB, in the rest of the track: %.1f dB" % (quiet, lowest))
+# The piece change (OIN-179): the fade-out, the silence and the next piece.
+fade, fade_end = start_of["fade out"], start_of["silent between pieces"]
+first, last = rms(cut(fade, fade + 0.25)), rms(cut(fade_end - 0.25, fade_end))
+check(last < first - 12, "the fade-out goes from %.1f dB to %.1f dB in its last 0.25 s" % (first, last))
+steps = [rms(cut(fade + i * 0.25, fade + (i + 1) * 0.25)) for i in range(int(conf["fade_out"] / 0.25))]
+check(all(b <= a + 3 for a, b in zip(steps, steps[1:])), "the fade-out only goes down: %s dB" % " ".join("%.0f" % v for v in steps))
+# The silence, from the last sound of one piece to the first of the next, at -60 dB.
+loud = [i for i, v in enumerate(cut(fade, start_of["next piece"] + 1.0)) if abs(v) > 0.001]
+gaps = [(b - a) / rate for a, b in zip(loud, loud[1:])]
+gap = max(gaps, default=0.0)
+check(abs(gap - conf["silence"]) < 0.25, "silence between the pieces: %.2f s, want %.1f" % (gap, conf["silence"]))
+changes = [(at, f) for at, f in pieces if fade_end - 0.5 < at < start_of["next piece"] + 0.5]
+check(len(pieces) >= 2 and len(changes) == 1 and changes[0][1] != pieces[0][1],
+      "a different piece starts after the silence: %s after %s" % (changes[0][1] if changes else "none", pieces[0][1]))
+nxt = start_of["next piece"]
+head, body = rms(cut(nxt + 0.05, nxt + 0.3)), rms(cut(nxt + 0.3, nxt + 3.0))
+check(head > body - 8, "the next piece starts at full level, not faded in: first 0.25 s %.1f dB, then %.1f dB" % (head, body))
 print("%d failed" % fails)
 sys.exit(1 if fails else 0)
