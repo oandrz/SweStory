@@ -1,7 +1,7 @@
 <!--
 Title: reference the task, e.g. "OIN-123: short summary".
 Every section below is required. ARCHITECTURE.md §9 "PRs" has the full rule.
-The architect review can't say Approved while the proof is missing or stale.
+The review can't say Approved while the proof is missing or stale.
 The repo is public: no secrets, tokens, personal data or private paths in captures.
 -->
 
