@@ -1,0 +1,1977 @@
+{
+ "_doc": "Event stories (OIN-159 plan, OIN-183 batch 1). IDs EV_STY_<STORY>_<STEP>, flags sty_<story>_<word>. Every outcome of EV_STY_PLANT_ARRIVES sets sty_clock, and later openers wait for it with days_since_flag_gte. Each later step has days_at_employer_gte = all the story's chain delays so far + 1, so a story ends quietly if the player changed or lost the job it began in.",
+ "events": [
+  {
+   "id": "EV_STY_PLANT_ARRIVES",
+   "category": "team",
+   "tags": [],
+   "title": "Someone Left You a Plant",
+   "text": "A tiny plant sits on your desk with a note: 'Please keep me alive.' No name. Everyone nearby is suddenly very busy.",
+   "portrait": "?",
+   "weight": 60,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": {
+    "per": "game",
+    "count": 1
+   },
+   "scheduled": false,
+   "conditions": {
+    "days_at_employer_gte": 2
+   },
+   "choices": [
+    {
+     "text": "Name it and adopt it",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "You name it Sprout. Watering it becomes the calmest minute of your day.",
+       "effects": {
+        "stress": -4,
+        "set_flags": [
+         "sty_clock",
+         "sty_plant_kept"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "text": "Put it by the team window",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Rin declares it the team plant. Three people now argue about who waters it.",
+       "effects": {
+        "rep": 2,
+        "stress": 1,
+        "xp": {
+         "com": 10
+        },
+        "set_flags": [
+         "sty_clock",
+         "sty_plant_shared"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "text": "Move it aside and work",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "It waits in the corner, quietly brave. You get a lot done.",
+       "effects": {
+        "xp": {
+         "cod": 10
+        },
+        "set_flags": [
+         "sty_clock"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_STY_PLANT_NOTE",
+   "category": "team",
+   "tags": [],
+   "title": "The Plant Has Mail",
+   "text": "Months later, a new note is taped to the mystery plant: 'Checking in. How are we both doing?' Same handwriting.",
+   "portrait": "?",
+   "weight": 30,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": {
+    "per": "game",
+    "count": 1
+   },
+   "scheduled": false,
+   "conditions": {
+    "days_since_flag_gte": {
+     "sty_clock": 110
+    }
+   },
+   "choices": [
+    {
+     "text": "Check on the plant",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "if": {
+        "flags_all": [
+         "sty_plant_kept"
+        ]
+       },
+       "text": "Sprout has three new leaves and a small fan club. You feel oddly proud.",
+       "effects": {
+        "stress": -6,
+        "rep": 1
+       }
+      },
+      {
+       "if": {
+        "flags_all": [
+         "sty_plant_shared"
+        ]
+       },
+       "text": "The team plant is enormous. Someone gave it a name badge and its own chair.",
+       "effects": {
+        "rep": 3,
+        "xp": {
+         "com": 10
+        }
+       }
+      },
+      {
+       "else": true,
+       "text": "Left alone for months, it grew toward the light anyway. Honestly, relatable.",
+       "effects": {
+        "stress": -3
+       }
+      }
+     ]
+    },
+    {
+     "text": "Write a note back",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Next morning: 'Proud of you. - Odessa.' She does this for every new face.",
+       "effects": {
+        "stress": -4,
+        "rep": 1,
+        "xp": {
+         "com": 15
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Track down the writer",
+     "uses_block": true,
+     "check": {
+      "skill": "com",
+      "difficulty": 2
+     },
+     "result": {
+      "success": [
+       {
+        "text": "You match the handwriting to Odessa. She laughs: 'Took you long enough.'",
+        "effects": {
+         "rep": 2,
+         "xp": {
+          "com": 20
+         }
+        }
+       }
+      ],
+      "fail": [
+       {
+        "text": "Your detective work only finds Null, who declines to comment.",
+        "effects": {
+         "stress": -2,
+         "xp": {
+          "com": 10
+         }
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "EV_STY_DUCK_GIFT",
+   "category": "learning",
+   "tags": [],
+   "title": "Meet Your New Colleague",
+   "text": "Theo hands you a rubber duck. 'Explain your problem to it.' You feel silly. Halfway through, you solve it. The duck says nothing.",
+   "portrait": "theo",
+   "weight": 25,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": {
+    "per": "game",
+    "count": 1
+   },
+   "scheduled": false,
+   "conditions": {
+    "days_since_flag_gte": {
+     "sty_clock": 15
+    }
+   },
+   "choices": [
+    {
+     "text": "Keep it on your desk",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "The duck watches you work. You've never explained yourself so clearly.",
+       "effects": {
+        "modifier": {
+         "id": "sty_duck",
+         "stat": "efficiency",
+         "mult": 1.1,
+         "days": 5
+        },
+        "chain": {
+         "event_id": "EV_STY_DUCK_MISSING",
+         "delay_days": 10
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Lend it to the team",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "By lunch there's a waiting list to talk to the duck.",
+       "effects": {
+        "rep": 1,
+        "collab": 1,
+        "chain": {
+         "event_id": "EV_STY_DUCK_MISSING",
+         "delay_days": 10
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "I'm not talking to a duck",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "'Coincidence,' you say, and solve the next one alone. The duck goes back to Theo's shelf.",
+       "effects": {
+        "xp": {
+         "dbg": 10
+        },
+        "chain": {
+         "event_id": "EV_STY_DUCK_MISSING",
+         "delay_days": 10
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_STY_DUCK_MISSING",
+   "category": "bug",
+   "tags": [],
+   "title": "The Duck Is Gone",
+   "text": "Theo's rubber duck, the one everyone explains problems to, has vanished. Bugs feel harder already. Everyone looks at Null, the cat.",
+   "portrait": "theo",
+   "weight": 0,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": null,
+   "scheduled": true,
+   "conditions": {
+    "days_at_employer_gte": 11
+   },
+   "choices": [
+    {
+     "text": "Investigate",
+     "uses_block": false,
+     "check": {
+      "skill": "dbg",
+      "difficulty": 2
+     },
+     "result": {
+      "success": [
+       {
+        "text": "A trail of crumbs leads to the snack shelf. There's the duck, wearing a tiny hat.",
+        "effects": {
+         "rep": 2,
+         "xp": {
+          "dbg": 15
+         }
+        }
+       }
+      ],
+      "fail": [
+       {
+        "text": "You question Null. No comment. By evening the duck is back, wearing a tiny hat.",
+        "effects": {
+         "stress": 2,
+         "xp": {
+          "dbg": 5
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "text": "Buy a new duck",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "The new duck arrives. So does the old one, wearing a tiny hat. Now there are two.",
+       "effects": {
+        "money": -10,
+        "stress": -6
+       }
+      }
+     ]
+    },
+    {
+     "text": "Talk to Theo instead",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Theo is a great listener, for a human. Later the duck turns up, wearing a tiny hat.",
+       "effects": {
+        "stress": -4,
+        "xp": {
+         "com": 15
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_STY_RIN_QUIET",
+   "category": "wellbeing",
+   "tags": [],
+   "title": "Rin Has Gone Quiet",
+   "text": "Rin is covering two projects. She's online past midnight, skips lunch, and today apologized three times for one typo.",
+   "portrait": "rin",
+   "weight": 25,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": {
+    "per": "game",
+    "count": 1
+   },
+   "scheduled": false,
+   "conditions": {
+    "days_since_flag_gte": {
+     "sty_clock": 105
+    }
+   },
+   "choices": [
+    {
+     "text": "Ask if she's okay",
+     "uses_block": true,
+     "outcomes": [
+      {
+       "text": "A long pause, then: 'Honestly? I'm exhausted.' You mostly listen. It seems to help.",
+       "effects": {
+        "stress": 2,
+        "rep": 1,
+        "xp": {
+         "com": 15
+        },
+        "set_flags": [
+         "sty_rin_talked"
+        ],
+        "chain": {
+         "event_id": "EV_STY_RIN_CHECKIN",
+         "delay_days": 7
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Quietly take a task",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "You take her smallest bug. She notices, and looks relieved and guilty at once.",
+       "effects": {
+        "stress": 3,
+        "add_task": {
+         "type": "bug",
+         "points": 2,
+         "title_key": "Rin's handoff bug",
+         "committed": true
+        },
+        "set_flags": [
+         "sty_rin_covered"
+        ],
+        "chain": {
+         "event_id": "EV_STY_RIN_CHECKIN",
+         "delay_days": 7
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Mention it to Marisol",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Marisol thanks you and promises to rebalance the sprint without naming names.",
+       "effects": {
+        "rep": 1,
+        "collab": 1,
+        "set_flags": [
+         "sty_rin_raised"
+        ],
+        "chain": {
+         "event_id": "EV_STY_RIN_CHECKIN",
+         "delay_days": 7
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_STY_RIN_CHECKIN",
+   "category": "wellbeing",
+   "tags": [],
+   "title": "Rin's Week",
+   "text": "Rin stops by your desk. Last week she was covering two projects and online past midnight. 'Got a minute?' she asks.",
+   "portrait": "rin",
+   "weight": 0,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": null,
+   "scheduled": true,
+   "conditions": {
+    "days_at_employer_gte": 8
+   },
+   "choices": [
+    {
+     "text": "Suggest a team walk",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "if": {
+        "flags_all": [
+         "sty_rin_talked"
+        ]
+       },
+       "text": "She took two days off, and it helped. Not fixed, but better. The walk helps a little more.",
+       "effects": {
+        "stress": -8,
+        "chain": {
+         "event_id": "EV_STY_RIN_FAVOR",
+         "delay_days": 20
+        }
+       }
+      },
+      {
+       "if": {
+        "flags_all": [
+         "sty_rin_covered"
+        ]
+       },
+       "text": "She's still stretched, but your help got her through the week. The fresh air does you both good.",
+       "effects": {
+        "stress": -8,
+        "chain": {
+         "event_id": "EV_STY_RIN_FAVOR",
+         "delay_days": 20
+        }
+       }
+      },
+      {
+       "else": true,
+       "text": "She was embarrassed at first. Then half her work moved, and today she laughs all the way around.",
+       "effects": {
+        "stress": -8,
+        "chain": {
+         "event_id": "EV_STY_RIN_FAVOR",
+         "delay_days": 20
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Tell me what you need",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "if": {
+        "flags_all": [
+         "sty_rin_raised"
+        ]
+       },
+       "text": "'It stung at first, but the work moved. I need it to stay moved.' You promise to help.",
+       "effects": {
+        "collab": 1,
+        "xp": {
+         "com": 12
+        },
+        "chain": {
+         "event_id": "EV_STY_RIN_FAVOR",
+         "delay_days": 20
+        }
+       }
+      },
+      {
+       "if": {
+        "flags_all": [
+         "sty_rin_talked"
+        ]
+       },
+       "text": "'Two days off helped. Now I need my evenings back.' You work out how, together.",
+       "effects": {
+        "collab": 1,
+        "xp": {
+         "com": 12
+        },
+        "chain": {
+         "event_id": "EV_STY_RIN_FAVOR",
+         "delay_days": 20
+        }
+       }
+      },
+      {
+       "else": true,
+       "text": "'You took that bug for me. Now help me say no to the next one.' You write it together.",
+       "effects": {
+        "collab": 1,
+        "xp": {
+         "com": 12
+        },
+        "chain": {
+         "event_id": "EV_STY_RIN_FAVOR",
+         "delay_days": 20
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Glad you're okay",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "if": {
+        "flags_all": [
+         "sty_rin_covered"
+        ]
+       },
+       "text": "'Getting there,' she says, still tired. 'Thank you for taking that bug.'",
+       "effects": {
+        "stress": -3
+       }
+      },
+      {
+       "if": {
+        "flags_all": [
+         "sty_rin_raised"
+        ]
+       },
+       "text": "'I was embarrassed when my work moved,' she says. 'Then I slept. Thank you.'",
+       "effects": {
+        "stress": -3
+       }
+      },
+      {
+       "else": true,
+       "text": "'Better than last week,' she says. 'The two days off helped. So did you asking.'",
+       "effects": {
+        "stress": -3
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_STY_RIN_FAVOR",
+   "category": "wellbeing",
+   "tags": [],
+   "title": "Rin Returns the Favor",
+   "text": "A packed day. Then you see that Rin, back to normal hours and her old self, has already done the review you were dreading.",
+   "portrait": "rin",
+   "weight": 0,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": null,
+   "scheduled": true,
+   "conditions": {
+    "days_at_employer_gte": 28
+   },
+   "choices": [
+    {
+     "text": "Make her a coffee",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "You talk about everything except work. You both leave on time today.",
+       "effects": {
+        "rep": 2,
+        "stress": -10,
+        "reviews": 1
+       }
+      }
+     ]
+    },
+    {
+     "text": "Leave a thank-you note",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "A week later it's still taped to her monitor.",
+       "effects": {
+        "rep": 4,
+        "stress": -6,
+        "reviews": 1
+       }
+      }
+     ]
+    },
+    {
+     "text": "Pay it forward",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "You quietly do the same for Callum. He spends all day guessing who it was.",
+       "effects": {
+        "rep": 2,
+        "stress": -6,
+        "reviews": 1,
+        "xp": {
+         "ldr": 10
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_STY_MENTEE_ASK",
+   "category": "learning",
+   "tags": [],
+   "title": "Will You Be My Mentor?",
+   "text": "The new hire catches you after standup. 'Someone must have helped you when you started. Would you do that for me?'",
+   "portrait": "newhire",
+   "weight": 25,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": {
+    "per": "game",
+    "count": 1
+   },
+   "scheduled": false,
+   "conditions": {
+    "days_since_flag_gte": {
+     "sty_clock": 110
+    }
+   },
+   "choices": [
+    {
+     "text": "Yes, every week",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Three sessions go on your calendar. They already have questions, with page numbers.",
+       "effects": {
+        "forced_blocks": {
+         "action": "help",
+         "count": 3,
+         "within_days": 10,
+         "then": {
+          "rep": 3,
+          "xp": {
+           "ldr": 20
+          }
+         }
+        },
+        "chain": {
+         "event_id": "EV_STY_MENTEE_REVIEW",
+         "delay_days": 15
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Let's do a trial week",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "One session goes on your calendar. They bring three notebooks anyway.",
+       "effects": {
+        "forced_blocks": {
+         "action": "help",
+         "count": 1,
+         "within_days": 5,
+         "then": {
+          "xp": {
+           "ldr": 10
+          }
+         }
+        },
+        "chain": {
+         "event_id": "EV_STY_MENTEE_REVIEW",
+         "delay_days": 15
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "I'm stretched right now",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "'Thanks for being honest.' Odessa takes them on instead, and they're thrilled.",
+       "effects": {
+        "stress": -3
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_STY_MENTEE_REVIEW",
+   "category": "review",
+   "tags": [],
+   "title": "Their First Big Feature",
+   "text": "The new hire you're mentoring has built their first feature alone. It's waiting for your review. It mostly works. Mostly.",
+   "portrait": "newhire",
+   "weight": 0,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": null,
+   "scheduled": true,
+   "conditions": {
+    "days_at_employer_gte": 16
+   },
+   "choices": [
+    {
+     "text": "Sit down and fix it together",
+     "uses_block": true,
+     "outcomes": [
+      {
+       "text": "You find the wobbly part together. They fix it, and you barely touch the keyboard.",
+       "effects": {
+        "xp": {
+         "com": 10,
+         "ldr": 15
+        },
+        "chain": {
+         "event_id": "EV_STY_MENTEE_SHOUTOUT",
+         "delay_days": 20
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Leave kind, exact notes",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Every note says what, why and how. They print it out and keep it.",
+       "effects": {
+        "reviews": 1,
+        "xp": {
+         "com": 10
+        },
+        "chain": {
+         "event_id": "EV_STY_MENTEE_SHOUTOUT",
+         "delay_days": 20
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Approve it to keep the peace",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "They cheer. You both pretend not to see the wobbly part.",
+       "effects": {
+        "debt": 3,
+        "bug_chance_next": 0.05,
+        "set_flags": [
+         "sty_mentee_soft"
+        ],
+        "chain": {
+         "event_id": "EV_STY_MENTEE_SHOUTOUT",
+         "delay_days": 20
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_STY_MENTEE_SHOUTOUT",
+   "category": "learning",
+   "tags": [],
+   "title": "Their Shout-Out",
+   "text": "At the team demo, the new hire you mentored ends with: 'Thanks to the person who taught me to ask why.' Everyone turns to you.",
+   "portrait": "newhire",
+   "weight": 0,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": null,
+   "scheduled": true,
+   "conditions": {
+    "days_at_employer_gte": 36
+   },
+   "choices": [
+    {
+     "text": "Wave it off",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "if": {
+        "flags_all": [
+         "sty_mentee_soft"
+        ]
+       },
+       "text": "'It was all you.' It's true: the wobbly part broke last week, and they fixed it alone, proudly.",
+       "effects": {
+        "rep": 4,
+        "debt": -3
+       }
+      },
+      {
+       "else": true,
+       "text": "'It was all you,' you say. You smile about it all the way home.",
+       "effects": {
+        "rep": 4
+       }
+      }
+     ]
+    },
+    {
+     "text": "Share the credit",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "if": {
+        "flags_all": [
+         "sty_mentee_soft"
+        ]
+       },
+       "text": "You thank the whole team. They add: 'I broke it last week, then I fixed it myself!' Applause.",
+       "effects": {
+        "rep": 5,
+        "debt": -3
+       }
+      },
+      {
+       "else": true,
+       "text": "You thank everyone who answered their questions. It's a long list. Everyone claps.",
+       "effects": {
+        "rep": 5
+       }
+      }
+     ]
+    },
+    {
+     "text": "Ask them to mentor next",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "if": {
+        "flags_all": [
+         "sty_mentee_soft"
+        ]
+       },
+       "text": "'Me?' You remind them: last week their feature broke, and they fixed it alone. 'Okay. Me.'",
+       "effects": {
+        "rep": 3,
+        "xp": {
+         "ldr": 25
+        },
+        "debt": -3
+       }
+      },
+      {
+       "else": true,
+       "text": "'Me?' They look terrified, then thrilled. They already have a notebook for it.",
+       "effects": {
+        "rep": 3,
+        "xp": {
+         "ldr": 25
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_STY_SUPPORT_LETTER",
+   "category": "bug",
+   "tags": [],
+   "title": "Dear Support",
+   "text": "Benji forwards this week's fifth email from a retired teacher who runs a choir with our app. 'Small thing again, dear.' She's right again.",
+   "portrait": "benji",
+   "weight": 25,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": {
+    "per": "game",
+    "count": 1
+   },
+   "scheduled": false,
+   "conditions": {
+    "days_since_flag_gte": {
+     "sty_clock": 115
+    }
+   },
+   "choices": [
+    {
+     "text": "Reply to her yourself",
+     "uses_block": true,
+     "outcomes": [
+      {
+       "text": "You thank her for the clear steps. She answers in four minutes, with a photo of the choir.",
+       "effects": {
+        "xp": {
+         "com": 15
+        },
+        "set_flags": [
+         "sty_letters_reply"
+        ],
+        "chain": {
+         "event_id": "EV_STY_SUPPORT_SIGNUP",
+         "delay_days": 10
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Write it up properly",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Her email is so clear that you copy it word for word. It joins the spare tasks.",
+       "effects": {
+        "add_task": {
+         "type": "bug",
+         "points": 2,
+         "title_key": "The choir teacher's bug"
+        },
+        "chain": {
+         "event_id": "EV_STY_SUPPORT_SIGNUP",
+         "delay_days": 10
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Ask Benji for a template",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "'Your feedback matters to us.' Benji winces and presses send.",
+       "effects": {
+        "set_flags": [
+         "sty_letters_template"
+        ],
+        "chain": {
+         "event_id": "EV_STY_SUPPORT_SIGNUP",
+         "delay_days": 10
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_STY_SUPPORT_SIGNUP",
+   "category": "bug",
+   "tags": [],
+   "title": "The Choir Needs You",
+   "text": "An email from the choir teacher who keeps finding our bugs. The concert sign-up page is broken. 'Forty singers are waiting, dear.'",
+   "portrait": "?",
+   "weight": 0,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": null,
+   "scheduled": true,
+   "conditions": {
+    "days_at_employer_gte": 11
+   },
+   "choices": [
+    {
+     "text": "Fix it tonight",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "if": {
+        "flags_all": [
+         "sty_letters_reply"
+        ]
+       },
+       "text": "'You're the only one who writes back.' It's fixed by nine. She writes back too.",
+       "effects": {
+        "rep": 5,
+        "force_evening": "overtime",
+        "chain": {
+         "event_id": "EV_STY_SUPPORT_PARCEL",
+         "delay_days": 15
+        }
+       }
+      },
+      {
+       "if": {
+        "flags_all": [
+         "sty_letters_template"
+        ]
+       },
+       "text": "It ends: 'Is anyone there?' You are. It's fixed by nine, and this time you sign your name.",
+       "effects": {
+        "rep": 3,
+        "force_evening": "overtime",
+        "chain": {
+         "event_id": "EV_STY_SUPPORT_PARCEL",
+         "delay_days": 15
+        }
+       }
+      },
+      {
+       "else": true,
+       "text": "It's fixed by nine. Forty singers sign up before breakfast.",
+       "effects": {
+        "rep": 5,
+        "force_evening": "overtime",
+        "chain": {
+         "event_id": "EV_STY_SUPPORT_PARCEL",
+         "delay_days": 15
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Add it to the sprint",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "if": {
+        "flags_all": [
+         "sty_letters_reply"
+        ]
+       },
+       "text": "You tell her it's on the board. 'You're the only one who writes back, dear.'",
+       "effects": {
+        "add_task": {
+         "type": "bug",
+         "points": 3,
+         "title_key": "Choir sign-up page",
+         "committed": true
+        },
+        "chain": {
+         "event_id": "EV_STY_SUPPORT_PARCEL",
+         "delay_days": 15
+        }
+       }
+      },
+      {
+       "if": {
+        "flags_all": [
+         "sty_letters_template"
+        ]
+       },
+       "text": "It ends: 'Is anyone there?' Ouch. At least it's on the board now.",
+       "effects": {
+        "rep": -2,
+        "add_task": {
+         "type": "bug",
+         "points": 3,
+         "title_key": "Choir sign-up page",
+         "committed": true
+        },
+        "chain": {
+         "event_id": "EV_STY_SUPPORT_PARCEL",
+         "delay_days": 15
+        }
+       }
+      },
+      {
+       "else": true,
+       "text": "It goes on the board with her steps attached. They're perfect.",
+       "effects": {
+        "add_task": {
+         "type": "bug",
+         "points": 3,
+         "title_key": "Choir sign-up page",
+         "committed": true
+        },
+        "chain": {
+         "event_id": "EV_STY_SUPPORT_PARCEL",
+         "delay_days": 15
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Say it'll take a week",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "if": {
+        "flags_all": [
+         "sty_letters_reply"
+        ]
+       },
+       "text": "'A week is fine. You're the only one who writes back, dear.'",
+       "effects": {
+        "xp": {
+         "com": 10
+        }
+       }
+      },
+      {
+       "if": {
+        "flags_all": [
+         "sty_letters_template"
+        ]
+       },
+       "text": "'So someone is there!' she replies. She had started to wonder.",
+       "effects": {
+        "rep": -2,
+        "xp": {
+         "com": 10
+        }
+       }
+      },
+      {
+       "else": true,
+       "text": "'A week is fine, dear. Thank you for being clear.' Nobody has ever been this nice about a bug.",
+       "effects": {
+        "xp": {
+         "com": 10
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_STY_SUPPORT_PARCEL",
+   "category": "team",
+   "tags": [],
+   "title": "A Parcel",
+   "text": "A box from the choir teacher who finds all our bugs: homemade cookies, and a recording of the concert. 'We sold out, dears!'",
+   "portrait": "?",
+   "weight": 0,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": null,
+   "scheduled": true,
+   "conditions": {
+    "days_at_employer_gte": 26
+   },
+   "choices": [
+    {
+     "text": "Share the cookies",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Gone in six minutes. Callum asks for the recipe. She sends it, with corrections.",
+       "effects": {
+        "rep": 2,
+        "stress": -10,
+        "collab": 1
+       }
+      }
+     ]
+    },
+    {
+     "text": "Play it at lunch",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Forty voices fill the kitchen. Nobody checks their phone. Even Null sits still.",
+       "effects": {
+        "stress": -15
+       }
+      }
+     ]
+    },
+    {
+     "text": "Write back",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "You tell her she's the best tester you've ever had. She asks what a tester is.",
+       "effects": {
+        "stress": -10,
+        "xp": {
+         "com": 10
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_STY_HACK_WEEK",
+   "category": "team",
+   "tags": [],
+   "title": "Hack Week",
+   "text": "Two days to build anything you like, starting tomorrow. Theo slides over: 'I have a very silly idea.' Your own work stares at you.",
+   "portrait": "theo",
+   "weight": 25,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": {
+    "per": "game",
+    "count": 1
+   },
+   "scheduled": false,
+   "conditions": {
+    "days_since_flag_gte": {
+     "sty_clock": 120
+    }
+   },
+   "choices": [
+    {
+     "text": "Team up with Theo",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "'It involves a trumpet,' says Theo. You're already in.",
+       "effects": {
+        "set_flags": [
+         "sty_hack_silly"
+        ],
+        "chain": {
+         "event_id": "EV_STY_HACK_DEMO_SILLY",
+         "delay_days": 2
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Build what the team needs",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "One button to undo a bad release. Rin asks twice when it'll be ready.",
+       "effects": {
+        "xp": {
+         "arc": 10
+        },
+        "set_flags": [
+         "sty_hack_useful"
+        ],
+        "chain": {
+         "event_id": "EV_STY_HACK_DEMO_USEFUL",
+         "delay_days": 2
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Skip it and catch up",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Everyone else builds wild things. You catch up. It's oddly peaceful.",
+       "effects": {
+        "task_progress": 2,
+        "chain": {
+         "event_id": "EV_STY_HACK_DEMO_SKIPPED",
+         "delay_days": 2
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_STY_HACK_DEMO_SILLY",
+   "category": "team",
+   "tags": [],
+   "title": "Demo Day: The Trumpet",
+   "text": "You and Theo built a big red button. When the code passes its tests, a trumpet plays. Fifty people are watching. Best hack wins $200.",
+   "portrait": "theo",
+   "weight": 0,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": null,
+   "scheduled": true,
+   "conditions": {
+    "days_at_employer_gte": 3
+   },
+   "choices": [
+    {
+     "text": "Present with full drama",
+     "uses_block": false,
+     "check": {
+      "skill": "com",
+      "difficulty": 2
+     },
+     "result": {
+      "success": [
+       {
+        "chance": 0.5,
+        "text": "You bow. The trumpet plays. The room roars. You win the $200 prize!",
+        "effects": {
+         "rep": 4,
+         "money": 200,
+         "chain": {
+          "event_id": "EV_STY_HACK_SHIP",
+          "delay_days": 20
+         }
+        }
+       },
+       {
+        "chance": 0.5,
+        "text": "You bow. The trumpet plays. The room roars. A very tidy spreadsheet wins the prize.",
+        "effects": {
+         "rep": 4,
+         "chain": {
+          "event_id": "EV_STY_HACK_SHIP",
+          "delay_days": 20
+         }
+        }
+       }
+      ],
+      "fail": [
+       {
+        "text": "You bow too early. The trumpet plays into total silence. Theo claps, alone.",
+        "effects": {
+         "rep": -2,
+         "chain": {
+          "event_id": "EV_STY_HACK_SHIP",
+          "delay_days": 20
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "text": "Let Theo present",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "chance": 0.5,
+       "text": "Theo plays along on a real trumpet. You win $200, and one noise complaint.",
+       "effects": {
+        "collab": 1,
+        "money": 200,
+        "chain": {
+         "event_id": "EV_STY_HACK_SHIP",
+         "delay_days": 20
+        }
+       }
+      },
+      {
+       "chance": 0.5,
+       "text": "Theo plays along on a real trumpet. No prize, but a standing ovation.",
+       "effects": {
+        "collab": 1,
+        "chain": {
+         "event_id": "EV_STY_HACK_SHIP",
+         "delay_days": 20
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Demo it quietly",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "chance": 0.5,
+       "text": "You press it once. The whole room laughs, and you win the $200 prize.",
+       "effects": {
+        "stress": -3,
+        "money": 200
+       }
+      },
+      {
+       "chance": 0.5,
+       "text": "You press it once. People laugh, then clap. The prize goes to someone else.",
+       "effects": {
+        "stress": -3
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_STY_HACK_DEMO_USEFUL",
+   "category": "team",
+   "tags": [],
+   "title": "Demo Day: The Undo Button",
+   "text": "You built a button that undoes a bad release in one click. No trumpet, unlike Theo's, but Rin is in the front row taking notes.",
+   "portrait": "player",
+   "weight": 0,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": null,
+   "scheduled": true,
+   "conditions": {
+    "days_at_employer_gte": 3
+   },
+   "choices": [
+    {
+     "text": "Present with full drama",
+     "uses_block": false,
+     "check": {
+      "skill": "com",
+      "difficulty": 2
+     },
+     "result": {
+      "success": [
+       {
+        "text": "You break something on purpose, then undo it in one click. People gasp.",
+        "effects": {
+         "rep": 4,
+         "chain": {
+          "event_id": "EV_STY_HACK_SHIP",
+          "delay_days": 20
+         }
+        }
+       }
+      ],
+      "fail": [
+       {
+        "text": "You break something on purpose. The undo takes four tries. Rin keeps writing.",
+        "effects": {
+         "rep": -2,
+         "chain": {
+          "event_id": "EV_STY_HACK_SHIP",
+          "delay_days": 20
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "text": "Let Theo present",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "He sells it better than you ever could. Three teams ask for it by lunch.",
+       "effects": {
+        "collab": 1,
+        "chain": {
+         "event_id": "EV_STY_HACK_SHIP",
+         "delay_days": 20
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Demo it quietly",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "One click, no speech. Someone at the back whispers: 'Finally.'",
+       "effects": {
+        "stress": -3
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_STY_HACK_DEMO_SKIPPED",
+   "category": "team",
+   "tags": [],
+   "title": "Demo Day: From the Back",
+   "text": "You skipped hack week to catch up, so you watch the demos from the back. Theo has built a button that plays a trumpet.",
+   "portrait": "theo",
+   "weight": 0,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": null,
+   "scheduled": true,
+   "conditions": {
+    "days_at_employer_gte": 3
+   },
+   "choices": [
+    {
+     "text": "Cheer the loudest",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Theo points at you from the stage. The trumpet plays again, just for you.",
+       "effects": {
+        "rep": 1
+       }
+      }
+     ]
+    },
+    {
+     "text": "Ask a good question",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "'Can it play quietly?' Theo thinks about it for a long time. 'No.'",
+       "effects": {
+        "xp": {
+         "com": 10
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Enjoy the show",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "No slides to fix, nothing to present. Just you, a snack and a trumpet.",
+       "effects": {
+        "stress": -3
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_STY_HACK_SHIP",
+   "category": "team",
+   "tags": [],
+   "title": "Benji Wants Your Hack",
+   "text": "A month after hack week, Benji is at your desk. 'That thing you built for the demo. I want it in the real product. Who's on it?'",
+   "portrait": "benji",
+   "weight": 0,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": null,
+   "scheduled": true,
+   "conditions": {
+    "days_at_employer_gte": 23
+   },
+   "choices": [
+    {
+     "text": "Own it",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "if": {
+        "flags_all": [
+         "sty_hack_silly"
+        ]
+       },
+       "text": "You take it on. Soon the trumpet is a real setting. Customers love it, and nobody knows why.",
+       "effects": {
+        "add_task": {
+         "type": "feature",
+         "points": 3,
+         "title_key": "Hack week, for real",
+         "committed": true
+        },
+        "xp": {
+         "cod": 15
+        }
+       }
+      },
+      {
+       "else": true,
+       "text": "Your undo button saved a release last night, so nobody argues. You make it official.",
+       "effects": {
+        "rep": 4,
+        "add_task": {
+         "type": "feature",
+         "points": 3,
+         "title_key": "Hack week, for real",
+         "committed": true
+        },
+        "xp": {
+         "cod": 15
+        },
+        "debt": -4
+       }
+      }
+     ]
+    },
+    {
+     "text": "Hand it to someone else",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "if": {
+        "flags_all": [
+         "sty_hack_useful"
+        ]
+       },
+       "text": "Your undo button saved a release last night. You teach Theo how it works, and he takes it on.",
+       "effects": {
+        "rep": 4,
+        "xp": {
+         "ldr": 15
+        },
+        "debt": -4
+       }
+      },
+      {
+       "else": true,
+       "text": "Theo takes the trumpet. Soon it's a setting, and people love it far too much.",
+       "effects": {
+        "xp": {
+         "ldr": 15
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "It was a toy",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "if": {
+        "flags_all": [
+         "sty_hack_silly"
+        ]
+       },
+       "text": "Benji sighs. The trumpet becomes a setting anyway, and customers adore it.",
+       "effects": {
+        "stress": -4
+       }
+      },
+      {
+       "else": true,
+       "text": "'A toy that saved a release last night,' says Benji, with a long sigh.",
+       "effects": {
+        "rep": 4,
+        "stress": -4,
+        "debt": -4
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_STY_NULL_MISSING",
+   "category": "team",
+   "tags": [],
+   "title": "Where Is Null?",
+   "text": "Null, the office cat, didn't come to breakfast. The bowl is still full. Nobody can work, and nobody will admit why.",
+   "portrait": "rin",
+   "weight": 25,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": {
+    "per": "game",
+    "count": 1
+   },
+   "scheduled": false,
+   "conditions": {
+    "days_since_flag_gte": {
+     "sty_clock": 125
+    }
+   },
+   "choices": [
+    {
+     "text": "Organize a search",
+     "uses_block": true,
+     "outcomes": [
+      {
+       "text": "Two teams, one map, many treats. No cat yet, but spirits are high.",
+       "effects": {
+        "xp": {
+         "ldr": 10
+        },
+        "set_flags": [
+         "sty_null_search"
+        ],
+        "chain": {
+         "event_id": "EV_STY_NULL_FOUND",
+         "delay_days": 2
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Put up a poster",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "'Missing: Null. Does not answer to Null.' Rin prints forty copies.",
+       "effects": {
+        "xp": {
+         "com": 10
+        },
+        "chain": {
+         "event_id": "EV_STY_NULL_FOUND",
+         "delay_days": 2
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Work now, look later",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "You check the server room at five. It's warm and it hums, but there's no cat.",
+       "effects": {
+        "xp": {
+         "cod": 10
+        },
+        "chain": {
+         "event_id": "EV_STY_NULL_FOUND",
+         "delay_days": 2
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_STY_NULL_FOUND",
+   "category": "team",
+   "tags": [],
+   "title": "Null Drops In",
+   "text": "Null the cat is still missing. Then, mid-meeting, a ceiling tile slides open. A dusty face looks down. Null was up there all along.",
+   "portrait": "null",
+   "weight": 0,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": null,
+   "scheduled": true,
+   "conditions": {
+    "days_at_employer_gte": 3
+   },
+   "choices": [
+    {
+     "text": "Get Null down safely",
+     "uses_block": false,
+     "check": {
+      "skill": "dbg",
+      "difficulty": 2
+     },
+     "result": {
+      "success": [
+       {
+        "if": {
+         "flags_all": [
+          "sty_null_search"
+         ]
+        },
+        "text": "A table, a box, a treat. Null steps down, and the search leader gets a round of applause.",
+        "effects": {
+         "rep": 3,
+         "xp": {
+          "dbg": 15
+         },
+         "chain": {
+          "event_id": "EV_STY_NULL_CHAIR",
+          "delay_days": 12
+         }
+        }
+       },
+       {
+        "else": true,
+        "text": "A table, a box, a treat. Null steps down as if this was always the plan.",
+        "effects": {
+         "xp": {
+          "dbg": 15
+         },
+         "chain": {
+          "event_id": "EV_STY_NULL_CHAIR",
+          "delay_days": 12
+         }
+        }
+       }
+      ],
+      "fail": [
+       {
+        "if": {
+         "flags_all": [
+          "sty_null_search"
+         ]
+        },
+        "text": "You end up covered in dust. Null jumps down alone. The search leader still gets applause.",
+        "effects": {
+         "rep": 3,
+         "stress": 3,
+         "xp": {
+          "dbg": 5
+         },
+         "chain": {
+          "event_id": "EV_STY_NULL_CHAIR",
+          "delay_days": 12
+         }
+        }
+       },
+       {
+        "else": true,
+        "text": "You end up covered in ceiling dust. Null jumps down alone, unimpressed.",
+        "effects": {
+         "stress": 3,
+         "xp": {
+          "dbg": 5
+         },
+         "chain": {
+          "event_id": "EV_STY_NULL_CHAIR",
+          "delay_days": 12
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "text": "Bribe with snacks",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "if": {
+        "flags_all": [
+         "sty_null_search"
+        ]
+       },
+       "text": "Null comes down for tuna. You led the search, so everyone thanks you.",
+       "effects": {
+        "rep": 3,
+        "money": -20,
+        "chain": {
+         "event_id": "EV_STY_NULL_CHAIR",
+         "delay_days": 12
+        }
+       }
+      },
+      {
+       "else": true,
+       "text": "Null comes down for tuna, and stays for more tuna.",
+       "effects": {
+        "money": -20,
+        "chain": {
+         "event_id": "EV_STY_NULL_CHAIR",
+         "delay_days": 12
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "End the meeting for Null",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "if": {
+        "flags_all": [
+         "sty_null_search"
+        ]
+       },
+       "text": "'Null is the priority.' You led the search, so nobody argues. Best meeting all week.",
+       "effects": {
+        "rep": 3,
+        "meetings_per_week_delta": {
+         "value": -1,
+         "days": 5
+        }
+       }
+      },
+      {
+       "else": true,
+       "text": "'Null is the priority.' Nobody has ever left a meeting so happily.",
+       "effects": {
+        "meetings_per_week_delta": {
+         "value": -1,
+         "days": 5
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_STY_NULL_CHAIR",
+   "category": "team",
+   "tags": [],
+   "title": "Your Chair Is Taken",
+   "text": "Ever since the ceiling adventure, Null will only sleep in one place: your chair. You've tried asking nicely.",
+   "portrait": "null",
+   "weight": 0,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": null,
+   "scheduled": true,
+   "conditions": {
+    "days_at_employer_gte": 15
+   },
+   "choices": [
+    {
+     "text": "Surrender the chair",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "You work standing up. Null purrs. Your knees have questions.",
+       "effects": {
+        "stress": -8,
+        "modifier": {
+         "id": "sty_null_chair",
+         "stat": "efficiency",
+         "mult": 0.9,
+         "days": 2
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Buy Null a chair",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "It has a name plate. Null moves in, and the whole office takes photos.",
+       "effects": {
+        "money": -40,
+        "rep": 2
+       }
+      }
+     ]
+    },
+    {
+     "text": "Share it",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "You get one third of the chair. It's enough. It's nice, in fact.",
+       "effects": {
+        "stress": -4
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

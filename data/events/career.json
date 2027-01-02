@@ -169,7 +169,7 @@
      "outcomes": [
       {
        "chance": 0.6,
-       "text": "Callum apologises and fixes it.",
+       "text": "Callum apologizes and fixes it.",
        "effects": {
         "xp": {
          "com": 10

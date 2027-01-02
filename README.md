@@ -10,7 +10,7 @@ A cozy pixel-art management sim about a software engineer's career, built in **G
 - **Work loop** (GDD 3.2): Sprint Planning (plan 50-150% of what the team expects), tasks, bugs and hotfixes, tech debt, Sprint Reviews and pay.
 - **Career** (GDD 3.4-3.7): quarterly performance reviews, promotions from L1 Junior to L4 Staff (with the Staff Project), on-call weeks, and job switching between Pebblebyte, Harborline and Omnistack (job board, interviews, offers, counter-offers).
 - **Failure states** (GDD 3.9): burnout and extended leave, performance plan (after two low reviews in a row), Let go, layoff, unemployment, overdraft, and Fresh Start leading to New Game+.
-- **All 41 events** from the GDD catalogue, loaded from JSON, with skill checks, chained events and the CI validator.
+- **62 events:** the 41 in the GDD catalogue and 21 story cards, loaded from JSON, with skill checks, chained events and the CI validator.
 - **Desk Shop**, books, courses and treats (GDD 5.2).
 - **Save/load**: a single JSON slot including the RNG state. Autosaves every day and after reviews. Writes are atomic, and the previous save is kept as `save.json.bak` for recovery.
 - **Office Hub UI** (GDD 6): office scene built from the starter art pack, stat strip, task card, contextual action tray with Auto and More, event cards and review screens.
@@ -33,7 +33,7 @@ The window opens at 540×960. The game renders at 270×480 at 2x (see [Screen fi
 ## Tests and tools (headless)
 ```sh
 godot --headless --script res://tools/validate_events.gd                # event, text and tutorial validator (GDD 3.10)
-godot --headless --script res://tools/run_tests.gd                      # save round-trip, all 41 events x every choice, failure states, formulas
+godot --headless --script res://tools/run_tests.gd                      # save round-trip, all 62 events x every choice, failure states, formulas
 godot --headless --path . res://tools/tests/save_safety_test.tscn       # atomic save, .bak fallback, failed Continue never overwrites
 godot --headless --path . res://tools/tests/debug_menu_touch_test.tscn  # debug menu fits a 270 px phone and scrolls by dragging on buttons
 godot --headless --path . res://tools/tests/sheet_touch_test.tscn       # swipes on sheet and modal buttons reach the scroll container
@@ -63,7 +63,7 @@ CI (`.github/workflows/ci.yml`) runs the validator, the test suite and a 10-seed
 ## Project layout
 | Path | What |
 |---|---|
-| `data/` | **All designer-tunable content.** `balance.json` (every constant from GDD 1-5), `events/*.json` (41 events), `employers.json`, `shop.json`, `tasks.json` (task titles), `audio.json` (which sound plays when), `strings/en.json` (UI text), `cosmetics.json` (empty schema, GDD 8.4). |
+| `data/` | **All designer-tunable content.** `balance.json` (every constant from GDD 1-5), `events/*.json` (62 events), `employers.json`, `shop.json`, `tasks.json` (task titles), `audio.json` (which sound plays when), `strings/en.json` (UI text), `cosmetics.json` (empty schema, GDD 8.4). |
 | `scripts/core/` | `sim.gd`: the rules engine (pure logic, no nodes, no file IO): state, calendar, day pipeline and public API, with the rules split into `week_cycle.gd`, `sprint_model.gd`, `career_model.gd`, `next_step.gd`, `job_market.gd` and `action_tray.gd` (ARCHITECTURE.md §10). `event_engine.gd`: conditions, selection and effects. `data.gd` (autoload `Data`) and `game.gd` (autoload `Game`: save file and settings). |
 | `scripts/ui/` | Office Hub, office scene, modal layer, debug menu, title and avatar creator. The UI is built in code with the art pack theme. |
 | `scripts/bot/` | Auto-play bot used by tests, balance runs and the debug menu. |
