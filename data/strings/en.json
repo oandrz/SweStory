@@ -87,5 +87,33 @@
     "generic": "Stress builds up quietly. Watch the S bar and take a Walk when it turns orange."
   },
   "system": {"save_failed": "Couldn't save. Free up phone storage."},
+  "feedback": {
+    "menu": "Send feedback",
+    "title": "Send feedback",
+    "intro": "Tell us what you liked, what was hard, or what broke. You see everything before it leaves the game.",
+    "placeholder": "Write your message here",
+    "count": "%d/%d letters",
+    "need_message": "Write a message to go on.",
+    "include_log": "Add the game log",
+    "log_hint": "Recent errors, recent game steps, and when you opened the game. No name or device ID.",
+    "include_save": "Add my save",
+    "save_hint": "Your progress, so we can load it and see the problem. Your name is changed to Player.",
+    "next": "Next: see what is sent",
+    "cancel": "Cancel",
+    "review_title": "This is everything that is sent",
+    "review_intro": "Nothing leaves the game until you tap the button at the bottom. Scroll to read it all.",
+    "size": "%d letters in all",
+    "agree_hint": "The report is copied, and the feedback form opens in your browser.",
+    "agree": "Copy it and open the form",
+    "back": "Back",
+    "done_title": "Report copied",
+    "done_text": "Paste it into the answer box on the form, then tap Submit there. We only get it once you tap Submit.",
+    "no_browser": "The form didn't open. Open this link in a browser, paste the report, then tap Submit:",
+    "link": "The form is at:",
+    "copy_again": "Copy the report again",
+    "copied": "Copied again",
+    "open_again": "Open the form again",
+    "close": "Close"
+  },
   "npc": {"marisol": "Marisol", "benji": "Benji", "odessa": "Odessa", "rin": "Rin", "theo": "Theo", "callum": "Callum", "null": "Null"}
 }

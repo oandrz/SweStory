@@ -665,6 +665,10 @@ func _menu() -> void:
 			sim.push_modal({"type": "offer"}, true)
 			sim.changed.emit())
 	_button("Settings", func(): open_sheet("settings"))
+	if FeedbackSheet.available():  # OIN-164: hidden until data/feedback.json has a form link
+		_button(Data.s("feedback.menu"), func():
+			close_sheet()
+			add_child(FeedbackSheet.new()))
 	_button("Save and Quit", func():
 		close_sheet()
 		hub.save_and_quit())

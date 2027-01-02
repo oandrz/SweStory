@@ -101,7 +101,7 @@ func _ready() -> void:
 	_grid(v, [
 		["Export save to clipboard", func(): DisplayServer.clipboard_set(Game.export_save())],
 		["Import save from clipboard", func():
-			if Game.import_save(DisplayServer.clipboard_get()):
+			if Game.import_save(FeedbackReport.save_from(DisplayServer.clipboard_get())):  # a save or a whole feedback report
 				queue_free()],
 		["Print event log", func(): print("\n".join(sim.log_lines))],
 	])
