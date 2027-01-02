@@ -1,7 +1,8 @@
 ## OIN-162 repro: what save_game() does to save.json and save.json.bak when the disk is full.
 ## Needs the game's user folder on a really full volume, so run it through full_disk_repro.sh,
 ## which mounts a tiny disk image there. It deletes the save files in that folder, so never
-## point it at a real player folder.
+## point it at a real player folder. `full_disk_repro.sh --shot out.png` also opens the game
+## window and captures the notice the player sees after the first failed save.
 extends Node
 
 const FILLER := "user://filler.bin"
@@ -39,6 +40,12 @@ func _fill(leave: int) -> int:
 	return filler.size()
 
 
+func _shot_path() -> String:
+	var args := OS.get_cmdline_user_args()
+	var i := args.find("--shot")
+	return args[i + 1] if i >= 0 and i + 1 < args.size() else ""
+
+
 func _free_kb() -> String:
 	var out: Array = []
 	OS.execute("df", ["-k", OS.get_user_data_dir()], out)
@@ -58,7 +65,15 @@ func _ready() -> void:
 	var bot := BalancedBot.new(Game.sim, "balanced", 5)
 	while int(Game.sim.st.day) < 60 and bot.step():
 		pass
+	while not Game.sim.current_modal().is_empty() and bot.step():
+		pass  # stop with no sheet open, so a capture shows the office and the notice
 	Game.saving_enabled = true
+	var shot := _shot_path()
+	if shot != "":
+		add_child((load("res://scenes/main.tscn") as PackedScene).instantiate())
+		await get_tree().process_frame
+		Game.game_started.emit()  # shows the hub, as Continue does
+		await get_tree().process_frame
 	Game.save_game()
 	Game.sim.add_money(1)
 	Game.save_game()
@@ -70,6 +85,12 @@ func _ready() -> void:
 	Game.sim.add_money(2)
 	Game.save_game()
 	_state("2. save on a full disk:")
+	if shot != "":
+		for i in 20:
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(shot)
+		print("   saved the notice to ", shot.get_file())
 	_fill(size * 3 / 4)  # still full: the phone hasn't been cleaned up yet
 	print("   free: %s KB" % _free_kb())
 	Game.sim.add_money(3)

@@ -86,6 +86,6 @@
     "no_rest": "Weekends of Rest bring stress down a lot. Walks help during the day.",
     "generic": "Stress builds up quietly. Watch the S bar and take a Walk when it turns orange."
   },
-  "system": {"save_failed": "Couldn't save. Your phone may be full. Free up some space and the game will save again."},
+  "system": {"save_failed": "Couldn't save. Free up phone storage."},
   "npc": {"marisol": "Marisol", "benji": "Benji", "odessa": "Odessa", "rin": "Rin", "theo": "Theo", "callum": "Callum", "null": "Null"}
 }

@@ -1,7 +1,8 @@
 #!/bin/bash
 # OIN-162: run tools/dev/full_disk_repro.gd with the game's user folder on a tiny, really full
 # disk image. macOS only. Uses a throwaway HOME under build/, so the real save is never touched.
-#   tools/dev/full_disk_repro.sh
+#   tools/dev/full_disk_repro.sh                  # text report
+#   tools/dev/full_disk_repro.sh --shot out.png   # also opens a window and captures the notice
 set -euo pipefail
 REPO=$(cd "$(dirname "$0")/../.." && pwd -P)
 WORK="$REPO/build/full_disk"
@@ -16,5 +17,8 @@ hdiutil attach -quiet -nobrowse -mountpoint "$MNT" "$MNT.dmg"
 trap 'hdiutil detach -quiet "$MNT" || hdiutil detach -force -quiet "$MNT"; rm -rf "$MNT" "$MNT.dmg"' EXIT
 ln -s "$MNT" "$USERDIR"
 # --log-file keeps Godot's own log off the tiny volume.
-godot --headless --log-file "$WORK/godot.log" --path "$REPO" res://tools/dev/full_disk_repro.tscn 2>&1 \
-	| grep -E "^[0-9]\.|^   (free|save-failed)|^filled" || true
+HEADLESS=--headless
+SHOT=()
+if [ "${1:-}" = --shot ]; then HEADLESS=; SHOT=(-- --shot "$(cd "$(dirname "$2")" && pwd -P)/$(basename "$2")"); fi
+godot $HEADLESS --log-file "$WORK/godot.log" --path "$REPO" res://tools/dev/full_disk_repro.tscn "${SHOT[@]}" 2>&1 \
+	| grep -E "^[0-9]\.|^   (free|save|saved)|^filled" || true

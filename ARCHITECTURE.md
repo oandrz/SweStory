@@ -142,7 +142,18 @@ If a number has to appear both in `balance.json` and in an event condition (toda
 
 ## 7. Save data
 
-**Files:** `user://save.json`, written atomically through `save.json.tmp`, with the previous save kept as `save.json.bak`. `Game.continue_game()` tries the main file, then the `.bak`. A failed load never installs an empty `Sim`, so a later autosave can't overwrite the player's file. Settings live separately in `user://settings.json`. **JSON only: never `ResourceSaver`/`ResourceLoader` or `str_to_var` on `user://`.** A `.tres` loaded from a writable location can run embedded scripts.
+**Files:** `user://save.json`, with the previous save kept as `save.json.bak`. `Game.continue_game()` tries the main file, then the `.bak`. A failed load never installs an empty `Sim`, so a later autosave can't overwrite the player's file. Settings live separately in `user://settings.json`. **JSON only: never `ResourceSaver`/`ResourceLoader` or `str_to_var` on `user://`.** A `.tres` loaded from a writable location can run embedded scripts.
+
+**How `Game.save_game()` writes (OIN-162).** It assumes any write can stop partway, because a full phone does exactly that:
+1. If the new text is byte-identical to `save.json`, it writes nothing. Pause followed by shutdown used to save the same content twice and turn `.bak` into a copy of `save.json` (OIN-133). The check compares against the file, not a cached copy, so a deleted or replaced `save.json`, Continue and import still write.
+2. It writes `save.json.tmp`, checks the result of `store_string()`, then reads the file back and compares bytes. If that fails, it deletes the tmp file and stops. Neither existing copy has been touched.
+3. If `save.json` loads, it is renamed to `.bak`. A `save.json` that doesn't load (cut off by an older build, say) is never renamed: it gets replaced and the good `.bak` stays.
+4. The tmp file is renamed to `save.json`. Each rename replaces its target in one step (POSIX `rename`), so a crash at any point leaves a good `save.json` or a good `.bak`. `Game._rename()` deletes the target first only on a platform that won't replace it.
+5. If saving fails, the game keeps running and shows `strings.system.save_failed` once, until a save works again. It also waits until something is listening, so a save that fails before the hub exists is reported at the next try. Each later save retries, so saving resumes once space is free.
+
+`save_settings()` uses the same checked write through `settings.json.tmp`. Godot has no `fsync`, so a power cut straight after a save can still lose data the OS hadn't flushed yet. An app crash can't. Tests: `tools/tests/save_safety_test.gd` (cases 6 to 8b use `Game.simulate_full_disk_at` to cut writes short). `tools/dev/full_disk_repro.sh` runs the same steps on a really full 2 MB disk image on a Mac.
+
+**Android backup.** `user_data_backup/allow=true` in the Android preset sets `android:allowBackup="true"`, so Android Auto Backup copies the app's `files/` folder (`user://`): `save.json`, `save.json.bak`, `settings.json` and Godot's `shader_cache/` (about 1.5 MB). The non-Gradle export can't add backup-rules XML to exclude the cache. Godot checks restored cache entries and recompiles any that don't match the device ("Failed to load cached shader, recompiling" in logcat), so restoring it is harmless. A restored save from a newer game version is refused by `load_save()` like any other newer save: the title shows "Save could not be loaded" and neither file is touched. Test on the emulator with `bmgr` and the local transport, with no account (OIN-162 PR). The app must not be force-stopped before `bmgr backupnow`, or Android answers "Backup is not allowed".
 
 **Shape:** the save *is* `Sim.st`, written verbatim by `Sim.to_save()`:
 ```json
@@ -186,7 +197,7 @@ Follow the official GDScript style guide. On top of that:
 godot --headless --script res://tools/validate_events.gd                 # schema, chances, text caps, glyphs
 godot --headless --script res://tools/tests/event_validator_test.gd      # each validator rule against a broken event
 godot --headless --script res://tools/run_tests.gd                       # unit and integration checks, save round-trip
-godot --headless --path . res://tools/tests/save_safety_test.tscn        # atomic save, .bak fallback
+godot --headless --path . res://tools/tests/save_safety_test.tscn        # atomic save, .bak fallback, failed writes
 godot --headless --path . res://tools/tests/<touch|resize>_test.tscn     # layout and touch on real UI
 godot --path . res://tools/tests/sharp_present_test.tscn                 # sharp fractional scaling, read back from the GPU; needs a window (CI: Xvfb)
 godot --headless --path . res://tools/tests/sound_test.tscn              # one sound per tap, priorities, music, volume, every sound file exists
