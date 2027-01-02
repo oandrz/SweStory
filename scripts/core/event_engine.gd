@@ -407,11 +407,11 @@ func _cond(k: String, v) -> bool:
 		"tasks_completed_sprint_gte": return sprint_ok and int(sp.tasks_completed) >= int(v)
 		"days_since_task_completed_lte": return sprint_ok and int(st.day) - int(sp.last_task_completed_day) <= int(v)
 		"task_completed_sprint_points_gte": return sprint_ok and int(sp.points_completed_max) >= int(v)
-		"delivered_ratio_lt": return sprint_ok and float(sp.delivered) / maxf(float(sp.committed), 0.01) < float(v)
+		"delivered_ratio_lt": return sprint_ok and float(sp.delivered) / maxf(sim.committed_target(), 0.01) < float(v)
 		"behind_pace":
 			if not sprint_ok:
 				return false
-			var behind := float(sp.delivered) < float(sp.committed) * sim.sprint_day() / 10.0
+			var behind := float(sp.delivered) < sim.committed_target() * sim.sprint_day() / 10.0
 			return behind == bool(v)
 		"flags_all":
 			for f in v:

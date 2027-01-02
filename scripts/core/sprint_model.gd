@@ -240,6 +240,23 @@ func capacity() -> float:
 	return expected_points() * ramp_factor()
 
 
+## OIN-178: the share of this sprint the player was at work, (10 - days away) / 10, with no
+## minimum. Every kind of leave counts, on the day it is taken (CareerModel._count_away_today).
+func sprint_share() -> float:
+	return clampf(float(Sim.SPRINT_DAYS - int(st.sprint.away_days)) / Sim.SPRINT_DAYS, 0.0, 1.0)
+
+
+## OIN-178: the team's estimate for this sprint, lowered for days away. The sprint's own capacity
+## includes the new-job ramp.
+func sprint_target() -> float:
+	return float(st.sprint.capacity) * sprint_share()
+
+
+## OIN-178: the planned points the Sprint Review measures against, lowered for days away.
+func committed_target() -> float:
+	return float(st.sprint.committed) * sprint_share()
+
+
 func _sprint_start() -> void:
 	st.job.sprints_at_employer = int(st.job.sprints_at_employer) + 1
 	st.job.ramp_q.append(ramp_factor())
@@ -337,7 +354,7 @@ func _resolve_planning(commit: Array) -> bool:
 ## player can plan. The exact capacity stays in the rules. Screens read targets from here only, so
 ## a rule that lowers them changes one place (OIN-168).
 func planning_targets(m: Dictionary) -> Dictionary:
-	var cap := float(m.capacity)
+	var cap := float(m.capacity) * sprint_share()
 	return {"about": roundi(cap), "min": ceili(cap * float(D.b("planning.commit_min")) - 0.001),
 		"max": floori(cap * float(D.b("planning.commit_max")) + 0.001)}
 
@@ -345,7 +362,7 @@ func planning_targets(m: Dictionary) -> Dictionary:
 ## Commit must be 50-150% of capacity (GDD 3.2). Carry-over can't be uncommitted, so if it
 ## alone exceeds 150% you may start with no new cards; if all cards can't reach 50%, take all.
 func planning_valid(m: Dictionary, chosen_count: int, total: float) -> bool:
-	var cap := float(m.capacity)
+	var cap := float(m.capacity) * sprint_share()
 	if total > cap * float(D.b("planning.commit_max")) + 0.001 and chosen_count > 0:
 		return false
 	if total < cap * float(D.b("planning.commit_min")) - 0.001 and chosen_count < m.cards.size():
@@ -356,10 +373,14 @@ func planning_valid(m: Dictionary, chosen_count: int, total: float) -> bool:
 func _sprint_review() -> void:
 	var sp: Dictionary = st.sprint
 	var sr: Dictionary = D.b("sprint_review")
-	var committed := maxf(float(sp.committed), 0.01)
-	var ratio := float(sp.delivered) / committed
+	# OIN-178: days away lower the planned points. A sprint spent fully away has no target, so
+	# it neither earns nor costs Reputation.
+	var target := committed_target()
+	var ratio := float(sp.delivered) / maxf(target, 0.01)
 	var rep_delta := 0.0
-	if ratio >= float(sr.good_ratio):
+	if target < 0.01:
+		ratio = 1.0
+	elif ratio >= float(sr.good_ratio):
 		rep_delta = float(sr.rep_good)
 		if float(sp.committed) > float(sp.capacity) + 0.001:
 			rep_delta += float(sr.rep_overcommit_bonus)
@@ -377,8 +398,8 @@ func _sprint_review() -> void:
 		var mxp := float(D.b("mentor.sprint_review_xp"))
 		sim.add_xp(low, mxp)
 		mentor_note = D.s("sprint_review.mentor_note") % [int(mxp), D.s("skills." + low)]
-	sim.push_modal({"type": "sprint_review", "delivered": float(sp.delivered), "committed": float(sp.committed),
-		"capacity": float(sp.capacity), "ratio": ratio, "rep": rep_delta, "pay": pay, "note": mentor_note})
+	sim.push_modal({"type": "sprint_review", "delivered": float(sp.delivered), "committed": target,
+		"capacity": sprint_target(), "away_days": int(sp.away_days), "ratio": ratio, "rep": rep_delta, "pay": pay, "note": mentor_note})
 	if sp.pip_sprint:
 		sim.career_model._pip_review()
 	sp.active = false

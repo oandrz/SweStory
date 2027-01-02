@@ -19,7 +19,7 @@ signal toast(text: String)
 signal autosave_requested
 signal task_completed
 
-const SAVE_VERSION := 2  # ARCHITECTURE.md §7: any change to the shape of st bumps this and adds a _migrate step
+const SAVE_VERSION := 3  # ARCHITECTURE.md §7: any change to the shape of st bumps this and adds a _migrate step
 const SKILLS := ["cod", "dbg", "arc", "com", "ldr"]
 const BLOCK_NAMES := ["morning", "midday", "afternoon", "evening"]
 const RATING_ORDER := ["ni", "meets", "exceeds", "outstanding"]
@@ -101,20 +101,20 @@ func _init_state(player_name: String, avatar: Dictionary, seed_value: int) -> vo
 func _empty_sprint() -> Dictionary:
 	return {"active": false, "tasks": [], "active_task": -1, "backlog": [], "committed": 0.0, "delivered": 0.0,
 		"feature_delivered": 0.0, "capacity": 0.0, "escapes": 0, "tasks_completed": 0, "points_completed_max": 0,
-		"last_task_completed_day": -99, "pip_sprint": false}
+		"last_task_completed_day": -99, "pip_sprint": false, "away_days": 0, "away_precut": 0}
 
 
 func _empty_quarter_counters() -> Dictionary:
 	return {"delivered_points": 0.0, "feature_points_delivered": 0.0, "committed_points": 0.0, "escaped_bugs": 0.0,
 		"incidents_caused": 0, "reviews": 0, "helps": 0, "learn_blocks": 0, "skill_levelups": 0, "debt_tasks_done": 0,
-		"collab_event_points": 0, "burnouts": 0, "perf_bonus": 0, "extended_leave": false}
+		"collab_event_points": 0, "burnouts": 0, "perf_bonus": 0, "extended_leave": false, "away_days": 0}
 
 
 func _empty_day_state() -> Dictionary:
 	return {"coffees_today": 0, "overtime_last_night": false, "overtime_tonight": false, "overtime_streak": 0,
 		"hangout_this_week": false, "block_used": false, "skip_rest": false, "skipped": false, "block_kind": "work",
 		"forced_evening": null, "next_morning_delta": 0, "next_morning_set": -1, "meeting_also_code": 0.0,
-		"meeting_also_code_until": -1, "last_action": "", "burnout_warned": false}
+		"meeting_also_code_until": -1, "last_action": "", "burnout_warned": false, "away_counted": false}
 
 
 func to_save() -> Dictionary:
@@ -167,6 +167,7 @@ static func migrate(d: Dictionary) -> Dictionary:
 	while ver < SAVE_VERSION:
 		match ver:
 			1: d = Sim._migrate_1_to_2(d)
+			2: d = Sim._migrate_2_to_3(d)
 			_: return {}
 		if d.is_empty():
 			return {}
@@ -214,6 +215,27 @@ static func _migrate_1_to_2(d: Dictionary) -> Dictionary:
 			"perf_review":
 				if not m.has("committee"):
 					m.committee = -1.0
+	return d
+
+
+## v2 -> v3 (OIN-178): days away lower the sprint and quarter targets. Leave taken before the
+## update counts as zero. A burnout still running in an old save already cut the sprint's planned
+## points for all its days (the old rule), so those days must not lower the sprint target again:
+## `away_precut` holds how many of them are left. An empty sprint (unemployed) gets the keys too.
+static func _migrate_2_to_3(d: Dictionary) -> Dictionary:
+	for k in ["sprint", "quarter_counters", "day_state", "employment"]:
+		if not d.get(k) is Dictionary:
+			return {}
+	if not d.sprint.has("away_days"):
+		d.sprint.away_days = 0
+	d.sprint.away_precut = 0
+	if not d.quarter_counters.has("away_days"):
+		d.quarter_counters.away_days = 0
+	if not d.day_state.has("away_counted"):
+		d.day_state.away_counted = false
+	var left := int(d.employment.get("skip_days_left", 0))
+	if bool(d.sprint.get("active", false)) and left > 0 and String(d.employment.get("skip_kind", "")) in ["burnout", "extended"]:
+		d.sprint.away_precut = left
 	return d
 
 
@@ -547,6 +569,7 @@ func _day_start() -> void:
 		var total := int(st.employment.get("skip_total", st.employment.skip_days_left))
 		var n := total - int(st.employment.skip_days_left) + 1
 		push_modal({"type": "away", "kind": kind, "n": n, "total": total, "tip": st.employment.get("tip", "")})
+		career_model._count_away_today()
 		st.stage = "day_end"
 		return
 	if employed():
@@ -804,6 +827,9 @@ func hotfix_open() -> bool: return sprint_model.hotfix_open()
 func expected_points() -> float: return sprint_model.expected_points()
 func ramp_factor() -> float: return sprint_model.ramp_factor()
 func capacity() -> float: return sprint_model.capacity()
+func sprint_share() -> float: return sprint_model.sprint_share()
+func sprint_target() -> float: return sprint_model.sprint_target()
+func committed_target() -> float: return sprint_model.committed_target()
 func quality_scaled_text(breakdown: Dictionary) -> String: return career_model.quality_scaled_text(breakdown)
 func pip_standup_line() -> String: return career_model.pip_standup_line()
 func planning_targets(m: Dictionary) -> Dictionary: return sprint_model.planning_targets(m)
@@ -813,6 +839,7 @@ func take_home_per_sprint() -> float: return sprint_model.take_home_per_sprint()
 
 # ---- CareerModel forwarders (bodies in scripts/core/career_model.gd) ----
 func perf_review_breakdown() -> Dictionary: return career_model.perf_review_breakdown()
+func quarter_share() -> float: return career_model.quarter_share()
 func rating_info(id: String) -> Dictionary: return career_model.rating_info(id)
 func promotion_checklist() -> Array: return career_model.promotion_checklist()
 func _promotion_check() -> bool: return career_model._promotion_check()

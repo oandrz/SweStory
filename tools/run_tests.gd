@@ -37,6 +37,11 @@ func _init() -> void:
 	test_save_migration_v1()
 	test_save_migration_v1_pre_oin27()
 	test_save_v2_from_0_1_8()
+	test_oin178_migrate_2_to_3()
+	test_oin178_away_day_counting()
+	test_oin178_lowered_targets()
+	test_oin178_leave_check_in()
+	test_oin178_no_layoff_roll_on_leave()
 	test_save_version_refused()
 	test_oin75_choices_reordered()
 	test_oin75_choice_reworded_or_removed()
@@ -826,13 +831,204 @@ func test_save_v2_from_0_1_8() -> void:
 	if not sim.load_save(d):
 		check(false, "save_v2 did not load")
 		return
-	check(Sim.save_json(sim.to_save()) == FileAccess.get_file_as_string(FIXTURES + "save_v2.json"), "save_v2: load -> save is not byte-identical to the file v0.1.8 wrote")
+	# Nothing changes but what the v2 -> v3 step adds (OIN-178).
+	var want := d.duplicate(true)
+	want.version = Sim.SAVE_VERSION
+	want.sprint.away_days = 0
+	want.sprint.away_precut = 0
+	want.quarter_counters.away_days = 0
+	want.day_state.away_counted = false
+	check(Sim.save_json(sim.to_save()) == Sim.save_json(Sim.normalize(want)), "save_v2: load -> save changed more than the v3 step adds")
 	check(sim.current_modal().get("type") == "event" and sim.current_modal().get("id") == "EV_DL_SCOPE_CREEP", "save_v2: open event card lost")
 	var day0 := int(sim.st.day)
 	var bot := BalancedBot.new(sim, "balanced", 1078)
 	check(play_days(sim, bot, 15), "save_v2: bot got stuck")
 	check(int(sim.st.day) >= day0 + 15, "save_v2: did not play on")
 	check_roundtrip(sim, "save_v2 after 15 days")
+
+
+## OIN-178: v2 -> v3 adds the day-away counts at zero (leave before the update counts as
+## zero). A burnout running in an old save already cut the planned points, so its remaining
+## days don't lower the sprint target a second time, but still count for the quarter.
+func test_oin178_migrate_2_to_3() -> void:
+	var d := load_fixture("save_v2.json")
+	var sim := Sim.new(data)
+	check(sim.load_save(d), "v3: save_v2 did not load")
+	check(int(sim.st.version) == 3 and int(sim.st.sprint.away_days) == 0 and int(sim.st.quarter_counters.away_days) == 0
+		and not bool(sim.st.day_state.away_counted) and int(sim.st.sprint.away_precut) == 0, "v3: wrong new fields")
+	var b := d.duplicate(true)
+	b.employment.skip_days_left = 2
+	b.employment.skip_total = 3
+	b.employment.skip_kind = "burnout"
+	var sb := Sim.new(data)
+	check(sb.load_save(b), "v3: mid-burnout save did not load")
+	check(int(sb.st.sprint.away_precut) == 2, "v3: old burnout cut not remembered")
+	for i in 3:
+		sb.st.day_state.away_counted = false
+		sb.career_model._count_away_today()
+	check(int(sb.st.sprint.away_days) == 1 and int(sb.st.quarter_counters.away_days) == 3, "v3: old burnout days counted twice in the sprint")
+	check_roundtrip(sb, "v3 mid-burnout")
+	# A v3 save loads as it is.
+	var again := Sim.new(data)
+	check(again.load_save(JSON.parse_string(Sim.save_json(sim.to_save()))) and int(again.st.version) == 3, "v3: a v3 save did not load")
+
+
+## A fresh sim at the start of a workday turn with no cards up, for the OIN-178 tests.
+func _at_turn(seed_value: int, block: int, stage: String) -> Sim:
+	var p := fresh(seed_value)
+	var sim: Sim = p[0]
+	p[1].play_until_day(12)
+	sim.st.modals = []
+	sim.st.block = block
+	sim.st.stage = stage
+	sim.st.day_state = sim._empty_day_state()
+	sim.st.employment.skip_days_left = 0
+	sim.st.sprint.away_days = 0
+	sim.st.quarter_counters.away_days = 0
+	return sim
+
+
+## OIN-178 (CPO, 2027-01-02): a day counts as away if leave costs any of its three work turns,
+## once, on the day it is taken. skip_blocks is not leave.
+func test_oin178_away_day_counting() -> void:
+	# Burnout in the first turn: turns 2 and 3 are lost, so today counts, plus each leave day.
+	var sim := _at_turn(51, 0, "block_end")
+	sim.st.stats.stress = 100.0
+	sim._end_of_block_checks()
+	check(int(sim.st.sprint.away_days) == 1 and int(sim.st.quarter_counters.away_days) == 1, "burnout in turn 1: day not counted")
+	sim.career_model._count_away_today()
+	check(int(sim.st.quarter_counters.away_days) == 1, "a day was counted twice")
+	# Burnout after the third turn costs only the evening.
+	sim = _at_turn(52, 2, "block_end")
+	sim.st.stats.stress = 100.0
+	sim._end_of_block_checks()
+	check(sim.st.employment.skip_kind == "burnout" and int(sim.st.quarter_counters.away_days) == 0, "burnout after turn 3 counted")
+	# The leave days themselves count as they start, in the sprint they fall in.
+	sim.st.modals = []
+	sim.st.stage = "day_start"
+	sim._day_start()
+	check(bool(sim.st.day_state.skipped) and int(sim.st.quarter_counters.away_days) == 1, "a burnout leave day was not counted")
+	# A day off booked for tomorrow doesn't lower today's target; it counts when taken.
+	sim = _at_turn(53, 1, "block_action")
+	var t0 := sim.sprint_target()
+	sim.events.apply_effects({"skip_days": {"n": 1, "start": "tomorrow", "kind": "pto"}}, {})
+	check(int(sim.st.sprint.away_days) == 0 and is_equal_approx(sim.sprint_target(), t0), "booking a day off lowered today's target")
+	sim.st.modals = []
+	sim.st.stage = "day_start"
+	sim._day_start()
+	check(int(sim.st.sprint.away_days) == 1 and int(sim.st.quarter_counters.away_days) == 1, "the booked day off was not counted once")
+	# Sick from the current turn on: today is one of its days and counts once.
+	sim = _at_turn(54, 1, "block_action")
+	sim.events.apply_effects({"skip_days": {"n": 1, "start": "today", "kind": "sick"}}, {})
+	check(int(sim.st.quarter_counters.away_days) == 1 and int(sim.st.employment.skip_days_left) == 0, "sick today: wrong count")
+	# The last turn already used by the card: no work turn is lost.
+	sim = _at_turn(55, 2, "block_action")
+	sim.st.day_state.block_used = true
+	sim.events.apply_effects({"skip_days": {"n": 1, "start": "today", "kind": "sick"}}, {})
+	check(int(sim.st.quarter_counters.away_days) == 0, "leave after the last turn counted")
+	# Evening and weekend have no work turns.
+	for stage in ["evening", "weekend_action"]:
+		sim = _at_turn(56, 3, stage)
+		sim.events.apply_effects({"skip_days": {"n": 2, "start": "today", "kind": "pto"}}, {})
+		check(int(sim.st.quarter_counters.away_days) == 0, "leave starting in %s counted today" % stage)
+	# skip_blocks uses up a turn; it isn't leave.
+	sim = _at_turn(57, 0, "block_action")
+	sim.events.apply_effects({"skip_blocks": 1}, {})
+	check(int(sim.st.quarter_counters.away_days) == 0, "skip_blocks counted as leave")
+	# Burnout no longer cuts the planned points up front.
+	sim = _at_turn(58, 0, "block_end")
+	var committed := float(sim.st.sprint.committed)
+	sim.st.stats.stress = 100.0
+	sim._end_of_block_checks()
+	check(is_equal_approx(float(sim.st.sprint.committed), committed), "burnout still cuts the planned points up front")
+
+
+## OIN-178: targets fall in proportion to workdays away, with no minimum.
+func test_oin178_lowered_targets() -> void:
+	var sim := _at_turn(61, 0, "block_action")
+	sim.st.sprint.capacity = 10.0
+	sim.st.sprint.committed = 12.0
+	sim.st.sprint.away_days = 3
+	check(is_equal_approx(sim.sprint_target(), 7.0) and is_equal_approx(sim.committed_target(), 8.4), "sprint targets not lowered")
+	var pt := sim.planning_targets({"capacity": 10.0})
+	check(int(pt.about) == 7 and int(pt.min) == 4 and int(pt.max) == 10, "planning targets not lowered: %s" % [pt])
+	# Sprint Review measures against the lowered plan.
+	sim.st.sprint.delivered = 8.4
+	var rep0 := sim.rep()
+	sim.sprint_model._sprint_review()
+	var sr: Dictionary = sim.st.modals.filter(func(m): return m.type == "sprint_review")[0]
+	check(is_equal_approx(float(sr.committed), 8.4) and is_equal_approx(float(sr.ratio), 1.0), "Sprint Review not lowered: %s" % [sr])
+	check(sim.rep() > rep0 - 0.01, "a fully delivered lowered plan cost Reputation")
+	# A sprint spent fully away has no target: Reputation doesn't move.
+	sim = _at_turn(62, 0, "block_action")
+	sim.st.sprint.away_days = 10
+	sim.st.sprint.delivered = 0.0
+	sim.st.job.rep = 50.0
+	sim.sprint_model._sprint_review()
+	check(is_equal_approx(sim.rep(), 50.0), "a sprint fully away moved Reputation")
+	# Quarter review: Delivery's target, Teamwork and Growth fall with the quarter's share.
+	sim = _at_turn(63, 0, "block_action")
+	var qc: Dictionary = sim.st.quarter_counters
+	qc.delivered_points = 20.0
+	qc.reviews = 2
+	qc.helps = 1
+	qc.learn_blocks = 3
+	qc.skill_levelups = 0
+	qc.away_days = 0
+	var b0 := sim.perf_review_breakdown()
+	qc.away_days = 10
+	var b1 := sim.perf_review_breakdown()
+	check(is_equal_approx(float(b1.share), 20.0 / 30.0), "quarter share wrong")
+	check(is_equal_approx(float(b1.delivery), minf(float(data.b("perf.delivery_cap")), float(b0.delivery) * 1.5)), "Delivery target not lowered")
+	check(is_equal_approx(float(b1.collab), minf(100.0, float(b0.collab) * 1.5)) and is_equal_approx(float(b1.growth), minf(100.0, float(b0.growth) * 1.5)), "Teamwork/Growth not divided by the share")
+	qc.away_days = 0
+	var b2 := sim.perf_review_breakdown()
+	check(b2.score == b0.score and b2.rating == b0.rating, "no leave changed the review")
+
+
+## OIN-178: away for 15 of 30 days or more: a check-in with no rating and the Meets raise.
+func test_oin178_leave_check_in() -> void:
+	var sim := _at_turn(71, 0, "day_end")
+	sim.st.job.sprints_this_quarter_here = 3
+	sim.st.job.level_sprints_q = 1
+	sim.st.quarter_counters.away_days = 15
+	var hist: Array = sim.st.job.rating_history.duplicate()
+	var salary := float(sim.st.job.salary)
+	var q_at := int(sim.st.job.quarters_at_level)
+	var held := int(sim.st.career.reviews_held)
+	sim.career_model._quarter_end()
+	check(sim.st.job.rating_history == hist and int(sim.st.career.reviews_held) == held, "leave check-in gave a rating")
+	check(is_equal_approx(float(sim.st.job.salary), salary * (1.0 + float(sim.rating_info("meets").raise))), "leave check-in did not pay the Meets raise")
+	check(int(sim.st.job.quarters_at_level) == q_at + 1, "leave check-in did not count as time at level")
+	var ci: Array = sim.st.modals.filter(func(m): return m.type == "info" and String(m.get("text", "")).contains("15 of 30"))
+	check(ci.size() == 1 and String(ci[0].title) == data.s("career.check_in_title") and String(ci[0].tip) == data.s("career.checkin_leave_tip"), "no leave check-in card")
+	check(sim.st.modals.filter(func(m): return m.type == "perf_review").is_empty(), "a review showed with the leave check-in")
+	# One day fewer gets a normal review.
+	sim = _at_turn(72, 0, "day_end")
+	sim.st.job.sprints_this_quarter_here = 3
+	sim.st.quarter_counters.away_days = 14
+	sim.career_model._quarter_end()
+	check(sim.st.modals.filter(func(m): return m.type == "perf_review").size() == 1, "14 days away did not get a review")
+
+
+## OIN-178 (CPO): no quarter-end layoff roll while the player is on leave that day. The check
+## comes before the draw, so a day at work makes exactly the same draws as before.
+func test_oin178_no_layoff_roll_on_leave() -> void:
+	var emp: Dictionary = data.employers[String(fresh(81)[0].st.job.employer_id)]
+	var old_chance = emp.get("layoff_chance", 0.0)
+	emp.layoff_chance = 1.0
+	for away in [true, false]:
+		var sim := _at_turn(81, 0, "day_end")
+		sim.st.job.sprints_this_quarter_here = 0  # new-starter check-in: no other draws
+		sim.st.day_state.away_counted = away
+		var state := sim.rng.state
+		sim.career_model._quarter_end()
+		var laid_off: bool = not sim.st.modals.filter(func(m): return m.type == "event" and m.id == "EV_TEAM_LAYOFF").is_empty()
+		if away:
+			check(not laid_off and sim.rng.state == state, "layoff rolled while on leave")
+		else:
+			check(laid_off, "layoff did not roll at work")
+	emp.layoff_chance = old_chance
 
 
 ## OIN-46: a save from a newer build, or with no or a garbage version, is refused without touching state.
@@ -965,7 +1161,7 @@ func test_oin75_deleted_event_cards() -> void:
 	var s := _load_with(changed, save_text)
 	var left: Array = s.st.modals.map(func(m): return [m.type, m.get("id", "")])
 	check(left == [["standup", ""], ["event", kept]], "OIN-75 wrong cards left after load: %s" % [left])
-	check(int(s.st.version) == 2, "OIN-75 save version changed")
+	check(int(s.st.version) == Sim.SAVE_VERSION, "OIN-75 save version changed")
 	check_roundtrip(s, "OIN-75 deleted event")
 	s.advance()
 	var bot := BalancedBot.new(s, "balanced", 75)

@@ -16,6 +16,7 @@ var last_day := -1
 var apply_jobs := true
 var searched_day := -1
 var buy_treats := false
+var avoid_leave := false  # run_bot --no-leave: never pick an event choice that can start days off (OIN-178)
 const TREAT_STRESS_AT := 50.0
 const TREAT_CASH_CUSHION := 3000.0
 
@@ -60,7 +61,13 @@ func step() -> bool:
 func answer_for(m: Dictionary) -> Dictionary:
 	match m.type:
 		"event":
-			return {"choice": rng.randi_range(0, m.choices.size() - 1)}
+			var pick := rng.randi_range(0, m.choices.size() - 1)
+			if avoid_leave and _gives_leave(m, pick):
+				for i in m.choices.size():
+					if not _gives_leave(m, i):
+						pick = i
+						break
+			return {"choice": pick}
 		"planning":
 			return {"commit": plan_commit(m)}
 		"job_board":
@@ -68,6 +75,16 @@ func answer_for(m: Dictionary) -> Dictionary:
 		"offer":
 			return {"decision": offer_decision()}
 	return {}
+
+
+## True if the card's choice `i` can start days off (any outcome with skip_days).
+func _gives_leave(m: Dictionary, i: int) -> bool:
+	var shown = m.choices[i]
+	var text := String(shown.get("text", "")) if shown is Dictionary else String(shown)
+	for c in sim.D.events.get(String(m.id), {}).get("choices", []):
+		if String(c.get("text", "")) == text:
+			return JSON.stringify(c).contains("\"skip_days\"")
+	return false
 
 
 func fallback_answer(m: Dictionary) -> Dictionary:
@@ -80,7 +97,7 @@ func fallback_answer(m: Dictionary) -> Dictionary:
 
 
 func plan_commit(m: Dictionary) -> Array:
-	var cap := float(m.capacity)
+	var cap := float(m.capacity) * sim.sprint_share()  # the lowered target the planning sheet shows (OIN-178)
 	var total := float(m.carry_points)
 	var target := cap * (1.0 if style != "grinder" else 1.2)
 	var chosen: Array = []
