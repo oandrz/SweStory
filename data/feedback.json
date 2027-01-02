@@ -1,0 +1,11 @@
+{
+  "_doc": "Send feedback (OIN-164). form_url is where reports go: the game copies the report and opens this page. Leave it empty to hide the button. Sizes are in letters. opens_kept covers two weeks at four opens a day. resume_gap_minutes: coming back from the background counts as an open after this long away.",
+  "form_url": "",
+  "message_max_chars": 1000,
+  "log_max_chars": 2000,
+  "line_max_chars": 160,
+  "opens_kept": 60,
+  "errors_kept": 20,
+  "steps_kept": 20,
+  "resume_gap_minutes": 30
+}
