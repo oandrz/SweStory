@@ -1164,14 +1164,12 @@ func test_oin164_feedback_report() -> void:
 	var sim := Sim.new(data)
 	sim.new_game("Zed", {"skin": 0, "hair": 0, "shirt": 0}, 164)
 	BalancedBot.new(sim, "balanced", 164).play_until_day(40)
-	sim.st.flags["test_note"] = "zed wrote ZED here, not Zedd"  # a string value holding the name (keys are data ids, never typed)
 	var real := Sim.save_json(sim.to_save())
 	sim.log_lines.append("[Y1] zed pressed Code")
 	var log := FeedbackReport.log_text(["2027-01-09 19:42 opened"], ["ERROR boom, Zed"], sim.log_lines, "Zed", [], data.feedback)
-	var save := FeedbackReport.scrub_save(real, "Zed")
+	var save := FeedbackReport.scrub_save(real)
 	var report := FeedbackReport.build("Loved it", "0.1.8, macOS, release build", log, save)
 	check(RegEx.create_from_string("(?i)(?<![a-z])zed(?![a-z])").search(report) == null, "OIN-164: the typed name is in the report")
-	check(report.contains("Zedd"), "OIN-164: a longer word that starts with the name was changed")
 	check(report.begins_with(FeedbackReport.TITLE + "\nVersion: 0.1.8"), "OIN-164: the report doesn't start with the title and version")
 	check(report.find("Message:\nLoved it") < report.find("Log:\n") and report.find("Log:\n") < report.find(FeedbackReport.SAVE_START), "OIN-164: message, log and save are out of order")
 	var sent := FeedbackReport.save_from(report)
@@ -1189,11 +1187,31 @@ func test_oin164_feedback_report() -> void:
 	# Left out.
 	var bare := FeedbackReport.build("Hi", "v", "", "")
 	check(bare.contains("Log: left out") and bare.contains("Save: left out") and not bare.contains(FeedbackReport.SAVE_START), "OIN-164: a left-out log or save is still in the report")
-	check(FeedbackReport.scrub_save("not json", "Zed") == "", "OIN-164: scrub_save() accepted a non-save")
+	check(FeedbackReport.scrub_save("not json") == "", "OIN-164: scrub_save() accepted a non-save")
 	# Names with regex characters, and an empty name.
 	check(FeedbackReport.scrub_text("hi a.b and axb", "a.b", []) == "hi Player and axb", "OIN-164: a name with a dot matched too much")
 	check(FeedbackReport.scrub_text("hi (x)", "(x)", []) == "hi Player", "OIN-164: a name with brackets was not removed")
 	check(FeedbackReport.scrub_text("same", "", []) == "same", "OIN-164: an empty name changed the text")
+	check(FeedbackReport.scrub_text("Zedd met zed", "Zed", []) == "Zedd met Player", "OIN-164: the name matched inside a longer word")
+	# OIN-194: a name that is also part of an id leaves ids whole, in the log and in the save.
+	check(FeedbackReport.scrub_text("[Y1] event EV_BUG_FRIDAY, block_start. Bug said hi", "Bug", []) == "[Y1] event EV_BUG_FRIDAY, block_start. Player said hi",
+		"OIN-194: the log scrub rewrote an id: " + FeedbackReport.scrub_text("[Y1] event EV_BUG_FRIDAY, block_start. Bug said hi", "Bug", []))
+	for n in ["Block", "Bug", "Mid", "Startup", "1"]:
+		var s2 := Sim.new(data)
+		s2.new_game(n, {"skin": 0, "hair": 0, "shirt": 0}, 164)
+		BalancedBot.new(s2, "balanced", 164).play_until_day(45)
+		var real2: Dictionary = JSON.parse_string(Sim.save_json(s2.to_save()))
+		var sent2 = JSON.parse_string(FeedbackReport.scrub_save(Sim.save_json(s2.to_save())))
+		real2.player.name = FeedbackReport.PLAYER_STAND_IN
+		check(sent2 is Dictionary and Sim.save_json(Sim.normalize(sent2)) == Sim.save_json(Sim.normalize(real2)),
+			"OIN-194: with the name '%s' the sent save differs from the real one by more than player.name" % n)
+	# The save stores the typed name in one place only. If this fails, something new stores
+	# it, and scrub_save() must learn that place too.
+	var s3 := Sim.new(data)
+	s3.new_game("Qvzx", {"skin": 0, "hair": 0, "shirt": 0}, 7)
+	BalancedBot.new(s3, "balanced", 7).play_until_day(120)
+	check(Sim.save_json(s3.to_save()).count("Qvzx") == 1, "OIN-194: the save stores the typed name in more than one place")
+	check(not "\n".join(s3.log_lines).contains("Qvzx"), "OIN-194: the game log holds the typed name")
 
 
 # OIN-164: the log has no private paths or email addresses, lines are cut, and errors and
@@ -1263,3 +1281,13 @@ func test_oin164_play_log() -> void:
 	check(errs.size() == 2 and String(errs[0]).contains("feedback test error") and String(errs[1]).contains("feedback test printerr"),
 		"OIN-164: PlayLog caught %s" % str(errs))
 	check(String(errs[0]).contains("res://tools/run_tests.gd:"), "OIN-164: push_error doesn't point at the script: " + String(errs[0]))
+	# OIN-194 nits: a return with no earlier open isn't a visit, and a name crossing the line
+	# cut is scrubbed before the cut.
+	var fresh_log := PlayLog.new(data.feedback)
+	fresh_log.path = path
+	fresh_log.record_resume(t0)
+	check(fresh_log.opens.is_empty(), "OIN-194: a resume with no open before it was logged")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	fresh_log._add_error("x".repeat(150) + " Alexander crashed")
+	var cut := FeedbackReport.log_text([], fresh_log.errors(), [], "Alexander", [], data.feedback)
+	check(not cut.contains("Alexa"), "OIN-194: part of the name survived the line cut: " + cut)

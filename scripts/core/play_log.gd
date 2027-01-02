@@ -53,6 +53,8 @@ func record_open(now_unix := -1.0) -> void:
 ## switching apps for a moment isn't a new visit.
 func record_resume(now_unix := -1.0) -> void:
 	var t := Time.get_unix_time_from_system() if now_unix < 0 else now_unix
+	if _last_open_unix <= 0.0:
+		return  # no open or pause recorded in this run yet, so this can't be a return
 	if t - _last_open_unix >= float(limits.get("resume_gap_minutes", 30)) * 60.0:
 		_add_open("came back", t)
 
@@ -93,7 +95,9 @@ func _log_message(message: String, error: bool) -> void:
 
 func _add_error(line: String) -> void:
 	_mutex.lock()
-	_errors.append(line.left(int(limits.get("line_max_chars", 160))))
+	# Kept long here and cut in FeedbackReport after scrubbing, so a name or email crossing
+	# the cut can't be left half in place. This cap only bounds memory.
+	_errors.append(line.left(int(limits.get("line_max_chars", 160)) * 4))
 	while _errors.size() > int(limits.get("errors_kept", 20)):
 		_errors.pop_front()
 	_mutex.unlock()

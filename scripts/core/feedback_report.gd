@@ -43,14 +43,16 @@ static func save_from(report: String) -> String:
 
 ## A copy of the save with the typed name replaced, one top-level key per line so it reads
 ## on a phone. Still valid JSON that Sim.load_save() accepts. The real save is not touched.
-## Keys are left alone: they are ids from data/, never typed by the player.
+## Only player.name changes: it is the one place the save stores the name (run_tests checks
+## this). Every other string is an id or an enum, and a name such as Block or Bug would
+## rewrite them and give us a save the player never had (OIN-194 review).
 ## Returns "" if `save_json` isn't a save.
-static func scrub_save(save_json: String, player_name: String) -> String:
+static func scrub_save(save_json: String) -> String:
 	var json := JSON.new()  # not JSON.parse_string(): a bad save shouldn't print an engine error
 	if json.parse(save_json) != OK or not (json.data is Dictionary):
 		return ""
 	var d: Variant = json.data
-	d = _replace_in_values(Sim.normalize(d), player_name)  # normalize: 42, not 42.0
+	d = Sim.normalize(d)  # 42, not 42.0
 	if d.get("player") is Dictionary:
 		d.player.name = PLAYER_STAND_IN
 	var keys: Array = d.keys()
@@ -100,7 +102,8 @@ static func scrub_text(t: String, player_name: String, private_dirs: Array) -> S
 	return re.sub(t, PLAYER_STAND_IN, true) if re != null else t
 
 
-## Matches the name as a whole word, in any case. null for an empty name.
+## Matches the name as a whole word, in any case. `_` counts as part of a word, so ids such
+## as EV_BUG_FRIDAY stay whole when the name is Bug. null for an empty name.
 static func _name_regex(player_name: String) -> RegEx:
 	var n := player_name.strip_edges()
 	if n == "":
@@ -108,30 +111,7 @@ static func _name_regex(player_name: String) -> RegEx:
 	var esc := ""
 	for ch in n:
 		esc += ("\\" + ch) if "\\^$.|?*+()[]{}/-".contains(ch) else ch
-	return RegEx.create_from_string("(?i)(?<![A-Za-z0-9])" + esc + "(?![A-Za-z0-9])")
-
-
-static func _replace_in_values(v: Variant, player_name: String) -> Variant:
-	var re := _name_regex(player_name)
-	if re == null:
-		return v
-	return _walk(v, re)
-
-
-static func _walk(v: Variant, re: RegEx) -> Variant:
-	if v is Dictionary:
-		var d := {}
-		for k in v:
-			d[k] = _walk(v[k], re)
-		return d
-	if v is Array:
-		var a: Array = []
-		for x in v:
-			a.append(_walk(x, re))
-		return a
-	if v is String:
-		return re.sub(v, PLAYER_STAND_IN, true)
-	return v
+	return RegEx.create_from_string("(?i)(?<![A-Za-z0-9_])" + esc + "(?![A-Za-z0-9_])")
 
 
 static func _chars(lines: Array) -> int:

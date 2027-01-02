@@ -110,7 +110,7 @@ func build_report() -> String:
 		var keep := int(limits.get("steps_kept", 20))
 		log_part = FeedbackReport.log_text(Game.play_log.opens if Game.play_log else [], Game.play_log.errors() if Game.play_log else [],
 			steps.slice(maxi(0, steps.size() - keep)), player_name, _private_dirs(), limits)
-	var save_part := FeedbackReport.scrub_save(Game.export_save(), player_name) if include_save else ""
+	var save_part := FeedbackReport.scrub_save(Game.export_save()) if include_save else ""
 	return FeedbackReport.build(message_text.left(int(limits.get("message_max_chars", 1000))), _version_line(), log_part, save_part)
 
 
