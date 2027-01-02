@@ -6,7 +6,10 @@ extends SceneTree
 
 const MUSIC_MAX := 1_300_000
 const SFX_MAX := 25_000
-const TOTAL_MAX := 1_500_000
+## Effects that are allowed to be longer than the rest (OIN-179).
+const SFX_MAX_BY_FILE := {"sfx_promotion.wav": 40_000}
+## Three music pieces of about 1.25 MB each plus the effects (OIN-179).
+const TOTAL_MAX := 4_500_000
 
 var _fails := 0
 
@@ -26,7 +29,7 @@ func _init() -> void:
 			total += size
 			var frames := roundi(s.get_length() * s.mix_rate)
 			_check(s.format == AudioStreamWAV.FORMAT_QOA, f, "isn't QOA compressed")
-			_check(size <= (MUSIC_MAX if music else SFX_MAX), f, "is too big: %d bytes" % size)
+			_check(size <= (MUSIC_MAX if music else int(SFX_MAX_BY_FILE.get(f, SFX_MAX))), f, "is too big: %d bytes" % size)
 			if music:
 				_check(s.loop_mode == AudioStreamWAV.LOOP_FORWARD, f, "doesn't loop")
 				_check(s.loop_begin == 0 and s.loop_end == frames, f, "loops %d..%d, not 0..%d" % [s.loop_begin, s.loop_end, frames])
