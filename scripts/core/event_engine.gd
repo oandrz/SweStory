@@ -601,8 +601,8 @@ func _forced_blocks(v: Dictionary) -> void:
 			continue
 		st.forced_blocks.append({"key": key, "action": v.action, "group": group})
 		placed += 1
-	if v.has("then"):
-		st.forced_rewards.append({"group": group, "effects": v.then})
+	if v.has("then") and placed > 0:
+		st.forced_rewards.append({"group": group, "effects": v.then, "attended": false})
 
 
 func _meeting_to_action() -> void:

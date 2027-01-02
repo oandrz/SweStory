@@ -258,22 +258,45 @@ func _side_project() -> void:
 		sim._toast(D.s("toasts.side_project"))
 
 
+## The player attends the help session booked for this turn. If it was the last one still to come,
+## the reward is paid now.
 func _consume_forced_block() -> void:
+	var now := int(st.day) * 3 + int(st.block)
 	var key := "%d:%d" % [int(st.day), int(st.block)]
-	for i in range(st.forced_blocks.size() - 1, -1, -1):
-		if st.forced_blocks[i].key == key:
-			var group: int = st.forced_blocks[i].group
-			st.forced_blocks.remove_at(i)
-			var left := 0
-			for fb in st.forced_blocks:
-				if fb.group == group:
-					left += 1
-			if left == 0:
-				for r in st.forced_rewards:
-					if r.group == group:
-						events.apply_effects(r.effects, {})
-						sim._toast(D.s("events.buddy_toast"))
-				st.forced_rewards = st.forced_rewards.filter(func(r): return r.group != group)
+	for booked in st.forced_blocks.filter(func(fb): return fb.key == key):
+		var group: int = booked.group
+		for r in st.forced_rewards:
+			if r.group == group:
+				r.attended = true
+		# One missed earlier today is over too, so it doesn't hold the reward back.
+		st.forced_blocks = st.forced_blocks.filter(func(fb): return fb.group != group or _turn_of(fb.key) > now)
+		_settle_sessions(group)
+
+
+## OIN-217, every morning: sessions missed up to yesterday are off the calendar by now
+## (Sim._expire_timed), so a group whose last one was missed is settled here.
+func settle_missed_sessions() -> void:
+	for r in st.forced_rewards.duplicate():
+		_settle_sessions(int(r.group))
+
+
+## Once a group has no sessions left: the full reward if the player attended at least one, or a
+## message if they attended none (OIN-234). Either way nothing stays in forced_rewards.
+func _settle_sessions(group: int) -> void:
+	if st.forced_blocks.any(func(fb): return fb.group == group):
+		return
+	var done: Array = st.forced_rewards.filter(func(r): return r.group == group)
+	st.forced_rewards = st.forced_rewards.filter(func(r): return r.group != group)
+	for r in done:
+		if r.attended:
+			events.apply_effects(r.effects, {})
+			sim._toast(D.s("events.buddy_toast"))
+		else:
+			sim._toast(D.s("events.sessions_missed_toast"))
+
+
+func _turn_of(key: String) -> int:
+	return int(key.get_slice(":", 0)) * 3 + int(key.get_slice(":", 1))
 
 
 # ---- evening actions ---------------------------------------------------------------------

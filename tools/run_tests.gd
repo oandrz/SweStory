@@ -64,6 +64,9 @@ func _init() -> void:
 	test_oin79_hint_rules()
 	test_oin80_effect_texts_and_skip_kind()
 	test_oin216_sessions_end_with_the_job()
+	test_oin217_missed_sessions()
+	test_oin217_same_day_and_no_room()
+	test_oin217_migrate_4_to_5()
 	test_oin90_task_titles()
 	test_oin168_string_keys_exist()
 	test_oin168_placeholders()
@@ -217,6 +220,145 @@ func test_oin216_sessions_end_with_the_job() -> void:
 				got.sessions += 1
 			check(p[1].step(), "OIN-216 %s: stuck on day %d" % [how, int(sim.st.day)])
 		check(got == ({"sessions": 3, "paid": 1} if stays else {"sessions": 0, "paid": 0}), "OIN-216 %s: %s" % [how, got])
+
+
+## OIN-217: attending at least one booked help session pays the full reward once none are left, and
+## attending none pays nothing and says so. Which one was missed makes no difference. Missed here the
+## three ways a player misses one: a card that uses up the turn, leave, and an interview on the turn.
+func test_oin217_missed_sessions() -> void:
+	var cases := {
+		"all attended": ["go", "go", "go"],
+		"last missed": ["go", "go", "card"],
+		"last missed on leave": ["go", "go", "leave"],
+		"last missed for an interview": ["go", "go", "interview"],
+		"first two missed": ["card", "card", "go"],
+		"only the middle one attended": ["card", "go", "card"],
+		"all missed": ["card", "card", "card"],
+	}
+	for how: String in cases:
+		var plan: Array = cases[how]
+		var s := _booked_sim(plan.size())
+		var sim: Sim = s[0]
+		var seen := _session_toasts(sim)
+		var last := 12 + plan.size()
+		var attended := 0
+		var guard := 0
+		while int(sim.st.day) <= last and guard < 500:
+			guard += 1
+			var i := int(sim.st.day) - 13
+			var at_turn: bool = sim.st.stage == "block_action" and sim.current_modal().is_empty() and int(sim.st.block) == 1 and i >= 0
+			# The day before, so the last session's day is a day off, or has an interview on its turn.
+			if at_turn and i == plan.size() - 2:
+				if plan[-1] == "leave":
+					sim.skip_days(1, false, "pto")
+				elif plan[-1] == "interview":
+					sim.st.job_market.interviews = [{"key": "%d:1" % last, "posting": sim.st.job_market.postings[0]}]
+			if at_turn and sim.st.day_state.block_kind == "forced_help":
+				if plan[i] == "card":
+					sim.events.apply_effects({"skip_blocks": 1}, {})
+					sim.advance()
+					continue
+				attended += 1
+			if int(sim.st.day) == last and plan[-1] != "go":
+				check(seen.is_empty(), "OIN-217 %s: settled before the next morning: %s" % [how, seen])
+			check(s[1].step(), "OIN-217 %s: stuck on day %d" % [how, int(sim.st.day)])
+		check(attended == plan.count("go"), "OIN-217 %s: attended %d" % [how, attended])
+		var want: String = data.s("events.buddy_toast" if attended > 0 else "events.sessions_missed_toast")
+		check(seen == [want], "OIN-217 %s: messages %s" % [how, seen])
+		check(sim.st.flags.has("oin217_paid") == (attended > 0), "OIN-217 %s: paid %s" % [how, sim.st.flags.has("oin217_paid")])
+		check(sim.st.forced_blocks.is_empty() and sim.st.forced_rewards.is_empty(), "OIN-217 %s: sessions or reward left" % how)
+		# Settled in the morning: the End of Day sheet counts from the snapshot, so it must be older.
+		if plan[-1] != "go":
+			check(is_equal_approx(sim.clout() - float(sim.st.day_state.snapshot.clout), 5.0 if attended > 0 else 0.0), "OIN-217 %s: not in the day's summary" % how)
+
+
+## OIN-217: two sessions of one booking on the same day. Missing the first doesn't hold back the
+## reward when the second is attended. And a booking that found no free turn leaves no reward waiting.
+func test_oin217_same_day_and_no_room() -> void:
+	var s := _booked_sim(1)
+	var sim: Sim = s[0]
+	var seen := _session_toasts(sim)
+	sim.st.forced_blocks = [{"key": "13:0", "action": "help", "group": 900}, {"key": "13:1", "action": "help", "group": 900}]
+	var guard := 0
+	while int(sim.st.day) < 14 and seen.is_empty() and guard < 200:
+		guard += 1
+		if sim.st.stage == "block_action" and sim.current_modal().is_empty() and int(sim.st.day) == 13 and int(sim.st.block) == 0:
+			sim.events.apply_effects({"skip_blocks": 1}, {})
+			sim.advance()
+			continue
+		s[1].step()
+	check(int(sim.st.day) == 13 and seen == [data.s("events.buddy_toast")] and sim.st.forced_blocks.is_empty() and sim.st.forced_rewards.is_empty(),
+		"OIN-217 same day: day %d, %s, %s" % [int(sim.st.day), seen, sim.st.forced_blocks])
+	var day := int(sim.st.day)
+	sim.st.job.meeting_slots = ["%d:0" % (day + 1), "%d:1" % (day + 1), "%d:2" % (day + 1)]
+	sim.events.apply_effects({"forced_blocks": {"action": "help", "count": 1, "within_days": 1, "then": {"clout": 5}}}, {})
+	check(sim.st.forced_blocks.is_empty() and sim.st.forced_rewards.is_empty(), "OIN-217 no room: a reward waits for no session")
+
+
+## OIN-217, v4 -> v5: a real 0.2.0 save with a help session booked for today and a reward stuck since
+## an earlier one was missed. Both count as attended, so both are paid: the stuck one next morning.
+func test_oin217_migrate_4_to_5() -> void:
+	for miss: bool in [false, true]:
+		var d := load_fixture("save_v4.json")
+		check(int(d.get("version", 0)) == 4 and d.forced_blocks.size() == 1 and d.forced_rewards.size() == 2
+			and d.forced_blocks[0].key == "%d:2" % int(d.day), "save_v4: no session booked today, or no stuck reward")
+		var sim := Sim.new(data)
+		if not sim.load_save(d):
+			check(false, "save_v4 did not load")
+			return
+		var want := d.duplicate(true)
+		want.version = Sim.SAVE_VERSION
+		for r in want.forced_rewards:
+			r.attended = true
+		check(Sim.save_json(sim.to_save()) == Sim.save_json(Sim.normalize(want)), "save_v4: load -> save changed more than the v5 step adds")
+		check_roundtrip(sim, "save_v4 on load")
+		var bot := BalancedBot.new(sim, "balanced", 1094)
+		for id in data.event_order:  # no event cards: they can book sessions too
+			sim.st.event_state.cooldowns[id] = 9999
+		var seen := _session_toasts(sim)
+		var day := int(sim.st.day)
+		var guard := 0
+		while int(sim.st.day) == day and guard < 200:
+			guard += 1
+			if miss and sim.st.stage == "block_action" and sim.current_modal().is_empty() and sim.st.day_state.block_kind == "forced_help":
+				sim.events.apply_effects({"skip_blocks": 1}, {})
+				sim.advance()
+				continue
+			if int(sim.st.day) == day and int(sim.st.block) < 2:
+				check(seen.is_empty(), "save_v4: paid too early")
+			bot.step()
+		check(seen == [data.s("events.buddy_toast"), data.s("events.buddy_toast")], "save_v4 (missed: %s): messages %s" % [miss, seen])
+		check(sim.st.forced_blocks.is_empty() and sim.st.forced_rewards.is_empty(), "save_v4 (missed: %s): sessions or reward left" % miss)
+		check(play_days(sim, bot, 15), "save_v4: bot got stuck")
+		check_roundtrip(sim, "save_v4 after 15 days")
+
+
+## A game on day 12 with no event cards to come and `n` help sessions booked, midday on day 13 and the
+## days after. Returns [sim, bot].
+func _booked_sim(n: int) -> Array:
+	var p := fresh(217)
+	var sim: Sim = p[0]
+	p[1].avoid_leave = true
+	p[1].apply_jobs = false
+	p[1].play_until_day(12)
+	for id in data.event_order:
+		sim.st.event_state.cooldowns[id] = 9999
+	sim.st.job.meeting_slots = []
+	sim.events.apply_effects({"forced_blocks": {"action": "help", "count": 1, "within_days": 1, "then": {"clout": 5, "set_flags": ["oin217_paid"]}}}, {})
+	check(sim.st.forced_rewards.size() == 1 and sim.st.forced_rewards[0].attended == false, "OIN-217: not booked: %s" % [sim.st.forced_rewards])
+	sim.st.forced_rewards[0].group = 900
+	sim.st.forced_blocks = range(n).map(func(i): return {"key": "%d:1" % (13 + i), "action": "help", "group": 900})
+	return p
+
+
+## The help-session messages shown from now on, in order.
+func _session_toasts(sim: Sim) -> Array:
+	var seen: Array = []
+	var ours := [data.s("events.buddy_toast"), data.s("events.sessions_missed_toast")]
+	sim.toast.connect(func(text: String) -> void:
+		if ours.has(text):
+			seen.append(text))
+	return seen
 
 
 ## OIN-80 (G15): the texts that event effects show come from strings/en.json, and the away screen's
@@ -920,7 +1062,10 @@ func test_save_v2_from_0_1_8() -> void:
 	want.sprint.light_days = 0
 	want.quarter_counters.light_days = 0
 	want.day_state.light_counted = false
-	check(Sim.save_json(sim.to_save()) == Sim.save_json(Sim.normalize(want)), "save_v2: load -> save changed more than the v3 and v4 steps add")
+	# And what the v4 -> v5 step adds (OIN-217).
+	for r in want.forced_rewards:
+		r.attended = true
+	check(Sim.save_json(sim.to_save()) == Sim.save_json(Sim.normalize(want)), "save_v2: load -> save changed more than the later steps add")
 	check(sim.current_modal().get("type") == "event" and sim.current_modal().get("id") == "EV_DL_SCOPE_CREEP", "save_v2: open event card lost")
 	_check_step(sim, "Next: raise Communication to 3 - now 2", "save_v2")
 	var day0 := int(sim.st.day)
