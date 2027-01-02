@@ -362,7 +362,7 @@ func _standup() -> void:
 		var t := sim.active_task()
 		if not t.is_empty():
 			_line(Data.s("standup.today") % t.title)
-	var mt := sim.meetings_on_day(int(sim.st.day))
+	var mt := sim.standup_meetings()
 	_line(Data.s("standup.meetings") % mt if mt > 0 else Data.s("standup.no_meetings"))
 	if sim.on_call():
 		_text(Data.s("standup.on_call"))
