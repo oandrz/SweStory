@@ -1,11 +1,14 @@
 ## Headless bot runs (GDD 7.3 acceptance 1, 2, 4, 6).
-##   godot --headless --script res://tools/run_bot.gd -- [--seeds 20] [--days 120] [--style balanced] [--treats] [--roundtrip] [--ratings] [--no-leave] [--ignore-warning] [--force-pip DAY]
+##   godot --headless --script res://tools/run_bot.gd -- [--seeds 20] [--days 120] [--style balanced] [--treats] [--roundtrip] [--ratings] [--no-leave] [--ignore-warning] [--force-pip DAY] [--force-burnout DAY,DAY]
 ## Prints one line per seed and a summary. Exit code 1 on a stuck game or save mismatch.
 ## --ratings adds a "ratings seed N: ..." line per seed (each review in order, and whether the
 ## career had any leave), for comparing two builds seed by seed (OIN-178). --no-leave makes the
 ## bot turn down every event choice that can start days off. --force-pip DAY starts a performance
 ## plan on the first workday from DAY on, once per career, with the real start cards (OIN-178:
-## normal runs start too few plans to measure how often players pass one).
+## normal runs start too few plans to measure how often players pass one). --force-burnout DAY,DAY
+## burns the player out on the first workday turn from each DAY on, once each, the way the debug
+## menu does (OIN-213: only the grinder burns out on its own, so this measures the return for the
+## other styles; two days in one quarter give a burnout and then an extended leave).
 extends SceneTree
 
 const DataScript := preload("res://scripts/core/data.gd")
@@ -25,6 +28,9 @@ func _init() -> void:
 	var no_leave := args.has("--no-leave")
 	var force_pip := _arg(args, "--force-pip", -1)
 	var ignore_warning := args.has("--ignore-warning")
+	var force_burn: Array = []
+	for x in _sarg(args, "--force-burnout", "").split(",", false):
+		force_burn.append(int(x))
 	data = DataScript.new()
 	if not data.load_errors.is_empty():
 		printerr("data errors: ", data.load_errors)
@@ -47,6 +53,10 @@ func _init() -> void:
 	var careers_let_go := 0
 	var away_cards := 0
 	var away_days_total := 0
+	# OIN-213: after each burnout or extended leave, the first light_days (5) or light_days_extended
+	# (10) workdays back. Same window on builds without light days, so two builds compare directly.
+	var ret := {"returns": 0, "returns_ext": 0, "stayed_under_warning": 0, "reburn_in_window": 0, "max_sum": 0.0, "end_sum": 0.0, "end_n": 0}
+	var extended_total := 0
 	for i in seeds:
 		var seed_value := 1000 + i
 		var sim := Sim.new(data)
@@ -68,7 +78,12 @@ func _init() -> void:
 		var last_away_q := 0
 		var last_modal = null
 		var forced := false
+		var burn_forced := 0
 		var in_ext := false
+		var was_leave_kind := ""
+		var win_left := 0
+		var win_max := 0.0
+		var win_day := -1
 		while int(sim.st.day) < days and steps < 100000:
 			if force_pip >= 0 and not forced and int(sim.st.day) >= force_pip and sim.employed() \
 					and sim.current_modal().is_empty() and String(sim.st.stage) == "block_action" \
@@ -76,6 +91,13 @@ func _init() -> void:
 				forced = true
 				outcome.pip_forced += 1
 				sim.career_model._start_pip("delivery")
+			if burn_forced < force_burn.size() and int(sim.st.day) >= int(force_burn[burn_forced]) and sim.employed() \
+					and sim.current_modal().is_empty() and String(sim.st.stage) == "block_action" \
+					and int(sim.st.employment.skip_days_left) == 0:
+				burn_forced += 1
+				sim.st.stats.stress = 100.0
+				sim.career_model._start_burnout()
+				sim.advance()
 			var m := sim.current_modal()
 			if not m.is_empty() and not is_same(m, last_modal):
 				modal_types[m.type] = int(modal_types.get(m.type, 0)) + 1
@@ -130,7 +152,32 @@ func _init() -> void:
 			var qb := int(sim.st.quarter_counters.burnouts)
 			if qb > last_burn:
 				burn += qb - last_burn
+				if win_left > 0:
+					ret.reburn_in_window += 1
+					win_left = 0
 			last_burn = qb
+			# OIN-213: a burnout or extended leave just ended: watch Stress over the next workdays.
+			var kind_now := String(sim.st.employment.skip_kind) if int(sim.st.employment.skip_days_left) > 0 else ""
+			if was_leave_kind in ["burnout", "extended"] and kind_now == "" and sim.employed():
+				ret.returns += 1
+				if was_leave_kind == "extended":
+					ret.returns_ext += 1
+					extended_total += 1
+				win_left = int(data.b("leave.light_days_extended" if was_leave_kind == "extended" else "leave.light_days", 10 if was_leave_kind == "extended" else 5))
+				win_max = 0.0
+				win_day = int(sim.st.day)
+			was_leave_kind = kind_now
+			if win_left > 0 and not String(sim.st.stage).begins_with("weekend"):
+				win_max = maxf(win_max, sim.stress())
+				if int(sim.st.day) != win_day:
+					win_day = int(sim.st.day)
+					win_left -= 1
+					if win_left == 0:
+						ret.max_sum += win_max
+						ret.end_sum += sim.stress()
+						ret.end_n += 1
+						if win_max < float(data.b("stress.warning_at")):
+							ret.stayed_under_warning += 1
 			if roundtrip and steps % 997 == 0:
 				var s1 := Sim.save_json(sim.to_save())
 				var sim2 := Sim.new(data)
@@ -170,7 +217,7 @@ func _init() -> void:
 		if verbose:
 			print("   modals: ", modal_types)
 	print("---")
-	print("style=%s treats=%s seeds=%d days=%d force_pip=%d" % [style, treats, seeds, days, force_pip])
+	print("style=%s treats=%s seeds=%d days=%d force_pip=%d force_burnout=%s" % [style, treats, seeds, days, force_pip, str(force_burn)])
 	for l in [2, 3, 4]:
 		var arr: Array = promo_q[l]
 		arr.sort()
@@ -180,6 +227,9 @@ func _init() -> void:
 	print("perf reviews per run min %d; ratings %s; burnouts total %d; mean review score %.1f" % [min_reviews, str(ratings), burnouts, score_sum / maxf(score_n, 1)])
 	print("careers let go %d/%d; cards: %s; away-day cards %d; days away counted %d (%.1f per career)" % [
 		careers_let_go, seeds, str(outcome), away_cards, away_days_total, float(away_days_total) / seeds])
+	print("returns from burnout %d (extended %d, extended leaves %.2f per career); window done %d: Stress stayed under %d in %d (%.0f%%), mean max %.1f, mean at end %.1f; burnout again inside the window %d" % [
+		ret.returns, ret.returns_ext, float(extended_total) / seeds, ret.end_n, int(data.b("stress.warning_at")), ret.stayed_under_warning,
+		100.0 * ret.stayed_under_warning / maxf(ret.end_n, 1), ret.max_sum / maxf(ret.end_n, 1), ret.end_sum / maxf(ret.end_n, 1), ret.reburn_in_window])
 	var never: Array = []
 	for id in data.event_order:
 		if not all_seen.has(id):
