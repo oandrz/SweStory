@@ -188,7 +188,7 @@ Follow the official GDScript style guide. On top of that:
 - Script member order: `class_name`, `extends`, `##` doc comment, signals, enums, constants, `@export`, vars, `@onready`, built-ins (`_init`, `_ready`, …), public methods, private methods.
 - Every script starts with a `##` comment saying what it owns. Long scripts use `# ====` section banners, as `sim.gd` does.
 - Tabs for indentation.
-- Player-facing strings live in `data/` (events, `strings/en.json`). Keep text within the Desk 9 glyph set (no `( ) & " # < > =`). The validator checks this for data files.
+- Player-facing strings live in `data/` (events, `strings/en.json`). Code reads them with `Data.s()`, or `D.s()` in `scripts/core/`. `run_tests.gd` fails on text written in a script or a key that isn't in `en.json` (OIN-168). Keep text within the Desk 9 glyph set (no `( ) & " # < > =`). The validator checks this for data files.
 - Comments that cite the design reference the GDD section or the task (`GDD 3.10`, `OIN-27 5a`). Keep doing that.
 
 ## 9. Testing, performance, PRs

@@ -46,6 +46,8 @@ func _init() -> void:
 	test_oin79_hint_rules()
 	test_oin80_effect_texts_and_skip_kind()
 	test_oin90_task_titles()
+	test_oin168_string_keys_exist()
+	test_oin168_no_text_in_code()
 	test_frame_stats()
 	for f in failures:
 		printerr("FAIL: ", f)
@@ -1153,3 +1155,73 @@ func test_frame_stats() -> void:
 	check(absf(fs.worst_ms() - 2500.0) < 0.01, "frame_stats: stall is the worst frame")
 	fs.reset()
 	check(fs.frames == 0 and fs.slow_frames == 0 and fs.worst_ms() == 0.0 and fs.low_fps() == 0.0, "frame_stats: reset clears everything")
+
+
+## OIN-168: data.gd's s() shows the key itself when a string is missing, so every key the scripts
+## ask for must be in strings/en.json. A key that is only the start of one ("avatar." + key) must
+## be a group there.
+func test_oin168_string_keys_exist() -> void:
+	var literal := RegEx.create_from_string("\"([^\"]*)\"")
+	var found := 0
+	for path in _script_files():
+		var code := FileAccess.get_file_as_string(path)
+		for call_name in [".s(", "_count("]:
+			var at := code.find(call_name)
+			while at >= 0:
+				for m in literal.search_all(_call_arguments(code, at + call_name.length() - 1)):
+					var key := m.get_string(1)
+					if not key.contains("."):
+						continue
+					found += 1
+					var is_group := key.ends_with(".") or key.contains("%")
+					var want: Variant = _string_at(key.get_slice("%", 0).trim_suffix("."))
+					check(want is Dictionary if is_group else want is String,
+						"%s asks for '%s', which isn't in strings/en.json" % [path, key])
+					if call_name == "_count(":
+						check(_string_at(key + "_plural") is String, "%s: '%s' has no _plural" % [path, key])
+				at = code.find(call_name, at + 1)
+	check(found > 200, "only %d string keys found in scripts/, the search is broken" % found)
+
+
+## OIN-168: player-facing text lives in data, so nothing that draws text or makes a card or a
+## toast gets it as a literal. The debug and dev tools are for us, not players.
+func test_oin168_no_text_in_code() -> void:
+	var draws := RegEx.create_from_string("(?:\\b(?:_title|_line|_text|_button|_continue|_stamp|_bar_row|_toast|UIKit\\.label|UIKit\\.button|UIKit\\.rich)\\(|\\.text \\+?= |\\.placeholder_text = |\"(?:title|text|tip|note|label|reason)\": )\\(?\"([^\"]*)\"")
+	var words := RegEx.create_from_string("[A-Za-z]{2}|^[A-Z]")
+	check(draws.search("_line(\"Done for today\")") != null, "the search for text in code is broken")
+	for path in _script_files():
+		if path.get_file() in ["debug_menu.gd", "dev_shots.gd", "fps_overlay.gd"]:
+			continue
+		for m in draws.search_all(FileAccess.get_file_as_string(path)):
+			check(words.search(m.get_string(1)) == null, "%s has the text '%s', move it to strings/en.json" % [path, m.get_string(1)])
+
+
+func _script_files() -> Array:
+	var out: Array = []
+	for dir in ["res://scripts/core/", "res://scripts/ui/", "res://scripts/bot/"]:
+		for f in DirAccess.get_files_at(dir):
+			if f.ends_with(".gd"):
+				out.append(dir + f)
+	return out
+
+
+## The text between a call's brackets. `open` is the index of the opening one.
+func _call_arguments(code: String, open: int) -> String:
+	var depth := 0
+	for i in range(open, code.length()):
+		if code[i] == "(":
+			depth += 1
+		elif code[i] == ")":
+			depth -= 1
+			if depth == 0:
+				return code.substr(open + 1, i - open - 1)
+	return ""
+
+
+func _string_at(path: String) -> Variant:
+	var cur: Variant = data.strings
+	for part in path.split("."):
+		if not (cur is Dictionary and cur.has(part)):
+			return null
+		cur = cur[part]
+	return cur

@@ -1,5 +1,59 @@
 {
-  "_doc": "UI strings. Only glyphs in the Desk 9 font: letters, digits and $:.,!?/+-%' plus [i:icon] tags.",
+  "_doc": "UI strings. Only glyphs in the Desk 9 font: letters, digits and $:.,!?/+-%' plus [i:icon] tags. %d and %s are filled in by the game: keep each one, in the same order. Write a percent sign as %% in a line that has any. Where a key has a twin ending in _plural, the plain one is for exactly 1.",
+  "common": {
+    "continue": "Continue",
+    "ok": "OK",
+    "close": "Close",
+    "tip": "Tip: %s",
+    "reputation": "Reputation %s"
+  },
+  "title": {
+    "name": "SWEStory",
+    "sub": "A cozy engineering career sim",
+    "version": "Prototype v0.1",
+    "new_game": "New Game",
+    "load_failed": "Save could not be loaded.",
+    "overwrite_1": "Start over? Your current",
+    "overwrite_2": "save will be replaced.",
+    "overwrite_yes": "Start a new career",
+    "overwrite_no": "Back"
+  },
+  "avatar": {
+    "title": "Who are you?",
+    "name_hint": "Your name",
+    "default_name": "Sam",
+    "skin": "Skin %d/%d",
+    "hair": "Hair %d/%d",
+    "shirt": "Shirt %d/%d",
+    "start": "Start my career"
+  },
+  "hub": {
+    "calendar": "Y%d Q%d W%d %s - %s",
+    "calendar_weekend": "Y%d Q%d W%d %s",
+    "calendar_unemployed": "Unemployed - Week %d",
+    "menu": "Menu",
+    "menu_offer": "Menu!",
+    "auto": "Auto",
+    "more": "More",
+    "stat_stress": "S",
+    "tip_energy": "Energy %d/100. Work costs energy. Below 50 you work slower.",
+    "tip_stress": "Stress %d/100. Slower at 60, more bugs at 80, burnout at 100.",
+    "tip_money": "Money %s. Paid at each Sprint Review. Weekly costs %s.",
+    "tip_rep": "Reputation %d/100 at %s. Counts in your performance score.",
+    "last_job": "your last job",
+    "banner_overdrawn": "Overdrawn: shop and treats locked",
+    "banner_pip_next": "PIP next sprint: 100% delivery, 50% features",
+    "banner_pip_now": "PIP: 100% delivery, 50% features, 1 bug max",
+    "banner_oncall": "[i:pager] On call this week",
+    "task_none": "No open tasks - tap to pull one, %d in backlog",
+    "task_no_sprint": "No sprint yet",
+    "task_job_hunting": "Job hunting",
+    "task_rushed": " - rushed",
+    "task_pts": "%.1f / %d pt",
+    "meeting_tap": "%s... tap to attend",
+    "cost_energy": "E%s",
+    "cost_stress": "S%s"
+  },
   "actions": {
     "code": {"label": "Code", "tip": "Work on a feature or chore task"},
     "fix_bug": {"label": "Fix Bug", "tip": "Work on a bug or hotfix task"},
@@ -25,20 +79,48 @@
   },
   "disabled": {
     "no_task": "No %s tasks - pull one from the backlog",
+    "no_open_task": "No open tasks - pull one from the backlog",
     "tired": "Too tired. Grab a coffee or take a walk",
     "locked_level": "Unlocks at level %d",
     "overdraft": "Locked while overdrawn",
     "once_week": "Already done this week",
     "once_weekend": "Already done this weekend",
-    "evening_only": "Open the Job Board in the evening or weekend"
+    "evening_only": "Open the Job Board in the evening or weekend",
+    "no_treat": "No treat available"
   },
   "promo": {
     "committee_row": "Promotion committee: %d%%",
-    "committee_miss": "Calibration didn't land this time. You're first in line next quarter.",
+    "committee_miss": "Marisol: 'Calibration didn't land this time. You're first in line next quarter.'",
     "committee_next": "Next quarter's committee odds: %d%%",
-    "committee_title": "Not this quarter"
+    "committee_title": "Not this quarter",
+    "title": "Promotion!",
+    "text": "Marisol: 'You've earned this. Congratulations!'",
+    "salary": "New salary: %s a year",
+    "final": "[i:star] Staff Engineer! You reached the top of the prototype ladder. The sandbox keeps going.",
+    "manager_track": "Manager track - coming soon.",
+    "celebrate": "Celebrate",
+    "next": "Next promotion:",
+    "met": "OK",
+    "unmet": "--",
+    "checklist": {
+      "quarters": "Quarters at level: %d - you: %d",
+      "skill": "%s %d - you: %d",
+      "last_rating": "Last rating %s or better",
+      "ratings": "%d of last %d at %s+",
+      "rep": "Reputation %d - you: %d",
+      "oncall": "On-call week completed",
+      "staff": "Ship the Staff Project"
+    }
   },
   "perf": {
+    "title": "Performance Review",
+    "delivery": "Delivery",
+    "quality": "Quality",
+    "collab": "Collab",
+    "growth": "Growth",
+    "score": "Score %d",
+    "raise": "Raise +%d%%",
+    "bonus": "Bonus %s",
     "quality_scaled": "Quality %d x %d%% shipped: %d",
     "gate_fail": "Outstanding needs Delivery %d and Collab or Growth %d."
   },
@@ -53,7 +135,182 @@
     "zero_hint": "Raise skills or Clout"
   },
   "standup": {
-    "pip_line": "PIP week %d of %d: %d pts, max %d escaped bug"
+    "title": "Standup",
+    "pip_line": "PIP week %d of %d: %d pts, max %d escaped bug",
+    "day": "Sprint day %d/10. %d open tasks.",
+    "today": "Today: %s",
+    "meetings": "Meetings today: %d",
+    "no_meetings": "No meetings today.",
+    "on_call": "[i:pager] You're on call this week.",
+    "interview": "[i:tooth] Dentist appointment today.",
+    "start": "Start day"
+  },
+  "planning": {
+    "title": "Sprint Planning",
+    "meter": "Committed %d / %.1f pt - %d%%%s",
+    "verdict": {
+      "over": "+ over",
+      "way_over": "++ way over"
+    },
+    "range": "Commit 50-150% of capacity.",
+    "card": "%d  %s: %s%s",
+    "carry": "Carried over: %d pt, auto-committed",
+    "tag_caught": " - caught",
+    "tag_staff": " - Staff",
+    "start": "Start Sprint"
+  },
+  "event": {
+    "check": "%s %d - %d%%",
+    "uses_block": "Uses block",
+    "success": "SUCCESS",
+    "fail": "FAIL",
+    "you_chose": "You: %s"
+  },
+  "hints": {
+    "labels": {"rep": "Rep", "stress": "S", "energy": "E", "next_morning_energy": "E", "money": "$", "debt": "Debt", "clout": "Clout"}
+  },
+  "deltas": {"energy": "E", "stress": "S", "rep": "Rep", "clout": "Clout", "debt": "Debt", "xp": "XP"},
+  "end_of_day": {
+    "title": "End of Day",
+    "quiet": "A quiet day.",
+    "tomorrow": "Tomorrow: %d meeting",
+    "tomorrow_plural": "Tomorrow: %d meetings",
+    "next": "Next day"
+  },
+  "sprint_review": {
+    "title": "Sprint Review",
+    "delivered": "Delivered",
+    "points": "%.1f of %.1f points - %d%%",
+    "pay": "[i:coin] Paycheck: %s",
+    "mentor_note": "Odessa's mentoring: +%d %s XP"
+  },
+  "career": {
+    "pip_title": "Performance Plan",
+    "pip_text": "Marisol: 'Next sprint is a PIP. Hit these goals and we're good.' Goals are in the banner.",
+    "pip_pass_title": "PIP passed",
+    "pip_pass_text": "Marisol: 'Great sprint. The plan is closed. Rep +5.'",
+    "check_in_title": "Check-in",
+    "check_in_text": "Marisol: 'You're still new here, so this quarter is a check-in. No rating yet.'",
+    "almost_title": "Almost there",
+    "almost_text": "Marisol: 'You're close - one more quarter.'",
+    "burnout_title": "Burnout",
+    "burnout_text": "You hit the wall. Time to recover at home for a few days.",
+    "extended_title": "Extended Leave",
+    "extended_text": "You hit the wall again. %d days of leave.",
+    "let_go_title": "Let Go",
+    "let_go_text": "Marisol: 'I'm sorry. We have to let you go.' Severance: %s.",
+    "laid_off_title": "Laid Off",
+    "laid_off_text": "Your role was cut. Severance: %s. Interviewers will be kind about it.",
+    "offer_accepted_title": "Offer accepted",
+    "offer_accepted_text": "You start at %s on day 1 of the next sprint.",
+    "first_day_title": "First day at %s",
+    "first_day_text": "Welcome, %s! Salary: %s a year.",
+    "ng_plus_title": "New Game+",
+    "ng_plus_text": "A fresh start at Harborline as %s. Your skills and Clout came with you."
+  },
+  "fresh_start": {
+    "title": "A Fresh Start",
+    "text": "Money ran out. It's time to start over, a little wiser.",
+    "keep": "You keep: Clout %d and 25%% of your skill XP.",
+    "start_as": "You start as: %s at Harborline",
+    "begin": "Begin New Game+"
+  },
+  "away": {
+    "burnout": "Recovering at home",
+    "extended": "Extended leave",
+    "pto": "Day off",
+    "conference": "At the conference",
+    "sick": "Sick day",
+    "other": "Away",
+    "day": "Day %d of %d"
+  },
+  "job_board": {
+    "title": "Job Board",
+    "none": "No postings right now. Check back later.",
+    "via_recruiter": " - via recruiter",
+    "pay": "%s - %s   Pass %d%%",
+    "apply": "Apply - uses block",
+    "applied": "Applied"
+  },
+  "interview": {
+    "title": "Interview at %s",
+    "passed": "PASSED",
+    "failed": "NOT THIS TIME",
+    "passed_text": "They want to make you an offer!",
+    "failed_text": "They went with another candidate. Keep at it."
+  },
+  "offer": {
+    "title": "Job Offer",
+    "gone": "The offer is no longer available.",
+    "salary": "Salary: %s a year",
+    "expires": "Expires in %d day",
+    "expires_plural": "Expires in %d days",
+    "current": "Current: %s a year",
+    "accept": "Accept",
+    "decline": "Decline",
+    "later": "Decide later"
+  },
+  "menu": {
+    "title": "Menu",
+    "profile": "Profile and Skills",
+    "tasks": "Tasks",
+    "shop": "Desk Shop",
+    "job_board": "Job Board",
+    "job_board_closed": "Job Board - evening only",
+    "offer": "Job offer waiting!",
+    "settings": "Settings",
+    "quit": "Save and Quit"
+  },
+  "tasks": {
+    "title": "Tasks",
+    "no_sprint": "No active sprint.",
+    "totals": "Committed %.1f - Delivered %.1f",
+    "row": "%s %s: %s  %.1f/%d",
+    "done": "Done",
+    "now": "Now",
+    "backlog": "Backlog - tap to pull into the sprint",
+    "backlog_row": "+ %d %s: %s",
+    "hotfix_title": "Hotfix: %s"
+  },
+  "skill_picker": {
+    "title": {"learn": "Pick a skill to learn", "study": "Pick a skill to study"},
+    "course": "Use course - %d left",
+    "book": "Book",
+    "have_book": "Have book"
+  },
+  "treats": {
+    "title": "Treats",
+    "row": "%s - %s, %d block, S%d",
+    "row_plural": "%s - %s, %d blocks, S%d"
+  },
+  "more": {"title": "More actions"},
+  "shop": {
+    "title": "Desk Shop",
+    "money": "Money: %s",
+    "owned": "owned",
+    "course": "Online course - %s for %d",
+    "books_hint": "Books are in the Learn skill picker."
+  },
+  "profile": {
+    "job": "%s at %s",
+    "salary": "Salary %s a year",
+    "between_jobs": "Between jobs - last level L%d",
+    "stats": "Clout %d   Rep %d   Debt %d",
+    "manager_track": "Manager track - coming soon",
+    "company": "Found a company - coming later"
+  },
+  "toasts": {
+    "skill_level": "%s level %d!",
+    "offer_expired": "The job offer expired.",
+    "review_catch": "You caught a teammate's bug. Rep +1",
+    "side_project": "Side project: Clout +1",
+    "flaky_ci": "Flaky CI ate half your progress.",
+    "staff_shipped": "Staff Project shipped!",
+    "task_done": "Done: %s",
+    "theo_fixed": "Theo fixed it.",
+    "bug_caught": "QA caught a bug. It's in the backlog.",
+    "bug_escaped": "A bug escaped to production! Hotfix added.",
+    "interview_booked": "Interview booked. It shows as a 'Dentist appointment'."
   },
   "pacing": {
     "standup_toast": "Standup: %s",
@@ -66,9 +323,14 @@
     "week_header": "Week done",
     "weekly_costs": "[i:coin] Weekly costs: -%s",
     "weekend_title": "Weekend!",
-    "weekend_blocks": "Sat and Sun: %d free block%s. Rest, learn or work on a side project.",
+    "weekend_blocks": "Sat and Sun: %d free block. Rest, learn or work on a side project.",
+    "weekend_blocks_plural": "Sat and Sun: %d free blocks. Rest, learn or work on a side project.",
+    "weekend_intro": "You have %d free block. Rest, learn or work on a side project.",
+    "weekend_intro_plural": "You have %d free blocks. Rest, learn or work on a side project.",
     "weekend_on_call": "[i:pager] Still on call this weekend.",
-    "weekend_start": "Start the weekend"
+    "weekend_start": "Start the weekend",
+    "oncall_quiet": "Quiet on-call week: Rep +2, Stress -5",
+    "new_week": "New week"
   },
   "events": {
     "sharing_ask_title": "Benji's sharing ask",
@@ -80,7 +342,7 @@
   "skills": {"cod": "Coding", "dbg": "Debugging", "arc": "Architecture", "com": "Communication", "ldr": "Leadership"},
   "skills_short": {"cod": "Cod", "dbg": "Dbg", "arc": "Arc", "com": "Com", "ldr": "Ldr"},
   "task_types": {"feature": "Feature", "bug": "Bug", "debt": "Debt", "design": "Design", "chore": "Chore"},
-  "settings": {"music": "Music", "sfx": "Effects"},
+  "settings": {"title": "Settings", "auto_dismiss_standup": "Skip the standup sheet", "reduce_motion": "Reduce motion", "music": "Music", "sfx": "Effects"},
   "tips": {
     "overtime": "You worked late %d nights in a row. Evenings at home bring stress down.",
     "no_rest": "Weekends of Rest bring stress down a lot. Walks help during the day.",

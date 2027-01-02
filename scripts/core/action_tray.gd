@@ -91,7 +91,7 @@ func _evening_entry(id: String) -> Dictionary:
 		"overtime":
 			if sim.open_tasks().is_empty():
 				e.enabled = false
-				e.reason = D.s("disabled.no_task") % "open"
+				e.reason = D.s("disabled.no_open_task")
 			elif sim.energy() < float(D.b("energy.min_to_work")):
 				e.enabled = false
 				e.reason = D.s("disabled.tired")
@@ -128,7 +128,7 @@ func _weekend_entry(id: String) -> Dictionary:
 				e.reason = D.s("disabled.overdraft")
 			elif available_treats().is_empty():
 				e.enabled = false
-				e.reason = "No treat available"
+				e.reason = D.s("disabled.no_treat")
 	return e
 
 
@@ -195,7 +195,7 @@ func _do_day_action(id: String, params: Dictionary) -> void:
 			st.quarter_counters.reviews += 1
 			if rng.randf() < float(conf.catch_chance):
 				sim.add_rep(float(conf.catch_rep))
-				sim._toast("You caught a teammate's bug. Rep +1")
+				sim._toast(D.s("toasts.review_catch"))
 		"help":
 			sim._apply_cost(conf)
 			sim._grant_xp(conf.xp)
@@ -253,7 +253,7 @@ func _side_project() -> void:
 	st.career.side_project_blocks = int(st.career.side_project_blocks) + 1
 	if int(st.career.side_project_blocks) % int(conf.clout_every) == 0:
 		sim.add_clout(1)
-		sim._toast("Side project: Clout +1")
+		sim._toast(D.s("toasts.side_project"))
 
 
 func _consume_forced_block() -> void:
