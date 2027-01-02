@@ -214,16 +214,16 @@ A behaviour change needs a check in `run_tests.gd`. A UI layout or touch fix nee
   - Docs-only or CI-only: a screenshot of the rendered page or of the passing check run.
 - How to attach proof: commit small images to `docs/screenshots/` named `oin<task>_<what>.png`, or drag the image or video into the GitHub description box. Link committed images by commit SHA (`https://github.com/oandrz/SweStory/blob/<sha>/docs/screenshots/<file>?raw=1`), not by branch name, so the links still work after the branch is deleted. Keep each image under about 500 KB. Crop or downscale it, or use a short GIF or MP4 for recordings.
 - The repo is public, so captures must not show secrets, tokens, signing keys, personal data, or private paths. Crop them out, or capture from a clean window.
-- **Every PR is reviewed before merge, never by its author (OIN-154).** What the PR changes decides who reviews it. A mixed PR goes to the Software Architect.
+- **Every PR is reviewed before merge, never by its author (OIN-154).** What the PR changes decides who reviews it. A PR that touches more than one reviewer's rows goes to the Software Architect.
 
   | Change | Reviewer |
   |---|---|
-  | Code, tests, tools, CI and build settings | Software Architect |
+  | Code, tests, tools, CI and build settings, art, scenes, and anything not listed below | Software Architect |
   | Anything that could break saves, renamed or removed IDs, and new kinds of event rule (condition, effect or hook), even if the PR only touches data or docs | Software Architect |
-  | Data (`data/`), documents, audio files and version bumps | CTO. Backup: the game engineer who didn't write it |
+  | Data (`data/`), documents, audio files and version bumps (version fields only) | CTO. Backup: the game engineer who didn't write it |
 
-  - A PR that changes numbers needs a simulated run in its description, whoever reviews it (the bot table above).
-  - The architect's own PRs are reviewed by the CTO. The CTO's own PRs are reviewed by the architect or the backup engineer.
+  - A PR that changes balance numbers needs a simulated run in its description, whoever reviews it (the bot table above).
+  - The architect's own PRs are reviewed by the CTO. The CTO's own PRs follow the table: the architect reviews anything in the first two rows, and the backup engineer or the architect reviews the rest.
   - Style nits are labelled **nit** and never block a merge. GitHub won't let the shared account approve its own PRs, so the review is recorded as a comment that says who reviewed it and Approved or Request changes.
 - **Review gate for proof:** the reviewer opens every capture and checks that it matches the diff and the latest commit. A review can't say Approved while the proof is missing, doesn't show the change, or is stale (the code changed after the capture). In any of those cases the review is Request changes, whatever the code looks like.
 - Bump `config/version` and the export preset versions only in release PRs.
