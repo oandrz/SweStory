@@ -406,7 +406,7 @@ Saved names stay even where they no longer fit. `employment.skip_days_left` and 
 - **The engine answers only the 11 shared conditions:** `weekday`, `weekday_in`, `block`, `quarter_day`, `stress_gte`, `energy_lt`, `clout_gte`, `skill_gte`, `flags_all`, `flags_none` and `days_since_flag_gte`.
 - **The other 20 go to `event_condition()`**, and only `CareerPath` knows them. On any other path **they are false, whatever value they ask for**: `tier`, `days_at_employer_gte`, and also `on_call: false` and `level_max: 4`. A missing job must never make an event eligible. In an if/else, the `else` outcome is used.
 - **Between jobs, nothing changes.** `CareerPath` keeps today's answers: `tier` and `days_at_employer_gte` are false, `level_min` and `rep_gte` read the last job, and `on_call: false` is true.
-- **Chained cards skip the pool filter.** Of today's 28 chained events, 26 have a career condition and would drop themselves. `EV_LRN_EARLY_EXPERT` and `EV_ONCALL_POSTMORTEM` have none and would show up on the new path. The PR that adds a second path must clear `event_state.chains` when the player changes path.
+- **Chained cards skip the pool filter.** Of today's 39 chained events (counted at `f1f42f9`), 36 have a career condition and would drop themselves. `EV_LRN_EARLY_EXPERT`, `EV_ONCALL_POSTMORTEM` and `EV_STY_ODE_PHOTO` have none and would show up on the new path. The PR that adds a second path must clear `event_state.chains` when the player changes path.
 - **Effects stay in the engine.** An effect only runs from a card that was shown. The first path with its own effects adds the hook for them.
 - The validator and the key lists don't change. For a new condition, §6.2 step 2 becomes: put a shared one in `_cond()`, a career one in `CareerPath.event_condition()`.
 
@@ -480,5 +480,9 @@ None of these block the work. The defaults hold until the design says otherwise.
 | What happens to waiting career things when the path changes? | Cleared in one function: chains, booked help sessions, interviews, the offer, the pending switch, meeting changes, light days, booked days away (`skip_days_left`). |
 | Do burnout, days away and the weekend work the same? | Yes, they are shared. The path supplies its own warning and tip. |
 | Does it use the 10-day and 30-day periods? | Yes. Shared counters still reset every 30 days. |
-| Is there an evening turn? | The company design decides. If it has none, the PR that adds the path lets an empty `actions("evening")` go straight to the day end, with no new hook. The career never returns an empty list, so nothing changes for it. Until that PR, the evening list needs an always-enabled action too. |
+| Is there an evening turn? | **No** (CPO, OIN-263). A founder's day is three work blocks, then the End of Day card. The PR that adds the path lets an empty `actions("evening")` go straight to the day end, with no new hook. The career never returns an empty list, so nothing changes for it. Until that PR, the evening list needs an always-enabled action too. |
 | Can Fresh Start happen during a company? | No. The company ends first, and the player returns to the career. |
+
+Two notes for whoever builds the company path:
+- **Stress still falls by 4 at the end of each founding day.** In the career, that recovery comes from the evening turn, which a founder doesn't have.
+- **The path key also takes the value `notice`**, for the days between handing in notice and the company starting. The player still has the job then, so `_pick_path()` returns `CareerPath` for it.
