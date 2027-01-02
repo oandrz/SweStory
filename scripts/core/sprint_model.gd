@@ -298,7 +298,7 @@ func _sprint_start() -> void:
 	cards.append_array(extra)
 	sim.push_modal({"type": "planning", "cards": cards, "carry_points": _sum_points(carry), "capacity": st.sprint.capacity})
 	if sim.has_flag("mentor"):
-		sim.week_cycle._add_mentor_meeting()
+		sim.work_week._add_mentor_meeting()
 
 
 ## OIN-178: Marisol takes a meeting off each week of a plan sprint. This week's meetings were
@@ -441,3 +441,21 @@ func _sprint_review() -> void:
 
 func take_home_per_sprint() -> float:
 	return float(st.job.salary) / float(D.b("pay.periods_per_year")) * float(D.b("pay.take_home"))
+
+
+## An event's add_task effect (docs/EVENTS.md). Moved from EventEngine (OIN-253).
+func _add_task(v: Dictionary) -> void:
+	if not sim.employed():
+		return
+	var t := sim.make_task(String(v.type), int(v.points), String(v.get("title_key", "")))
+	t.hotfix = bool(v.get("hotfix", false))
+	t.delivery_mult = float(v.get("delivery_mult", 1.0))
+	if v.has("on_complete"):
+		t.on_complete = v.on_complete
+	if v.has("on_quarter_end_unfinished"):
+		t.on_quarter_end_unfinished = v.on_quarter_end_unfinished
+	if v.get("committed", false) and st.sprint.active:
+		sim.add_committed_task(t)
+	else:
+		t.keep = true
+		st.sprint.backlog.append(t)

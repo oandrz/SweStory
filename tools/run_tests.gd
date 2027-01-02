@@ -820,12 +820,12 @@ func test_oin25_standup_must_show() -> void:
 	sim.st.day = 3  # sprint day 4, mid-week
 	sim.st.job.pip = {"active": false}
 	check(not sim.events.has_event_due_today(), "test day 3 is not a plain day (event due)")
-	check(not sim._standup_must_show(), "standup forced on a plain day")
+	check(not sim.work_week._standup_must_show(), "standup forced on a plain day")
 	sim.st.job.pip = {"active": true, "goals": []}
-	check(sim._standup_must_show(), "standup not forced during a PIP")
+	check(sim.work_week._standup_must_show(), "standup not forced during a PIP")
 	sim.st.job.pip = {"active": false}
 	sim.st.day = 10
-	check(sim.sprint_day() == 1 and sim._standup_must_show(), "standup not forced on sprint day 1")
+	check(sim.sprint_day() == 1 and sim.work_week._standup_must_show(), "standup not forced on sprint day 1")
 	sim.st.day = 3
 	var chain_id := ""
 	for id in sim.D.events:
@@ -834,7 +834,7 @@ func test_oin25_standup_must_show() -> void:
 			break
 	check(chain_id != "", "no event with passing conditions for the chain check")
 	sim.st.event_state.chains = [{"event_id": chain_id, "due_day": 3}]
-	check(sim.events.has_event_due_today() and sim._standup_must_show(), "standup ignores a chained event due today")
+	check(sim.events.has_event_due_today() and sim.work_week._standup_must_show(), "standup ignores a chained event due today")
 
 
 # OIN-248: the standup counts the all-hands, so it never says "No meetings today" right before one.
@@ -1495,13 +1495,13 @@ func test_oin213_review_fixes_and_cooldown() -> void:
 		sim._day_start()
 		check(int(sim.current_modal().get("stress", 0)) == -1 and is_equal_approx(sim.stress(), 8.0), "review 2 %s: Stress under the end value moved or showed" % kind)
 		sim.st.employment.skip_days_left = 1
-		sim._end_skip()
+		sim.time_off._end_skip()
 		check(is_equal_approx(sim.stress(), 8.0), "review 2 %s: leave end raised Stress to %.1f" % [kind, sim.stress()])
 	# A v3 save on its last leave day (Stress still 100) still lands on the end value.
 	sim = _at_turn(83, 0, "block_action")
 	sim.st.employment.skip_kind = "burnout"
 	sim.st.stats.stress = 100.0
-	sim._end_skip()
+	sim.time_off._end_skip()
 	check(is_equal_approx(sim.stress(), float(data.b("burnout.stress_after"))), "review 2: a v3 leave didn't end at the usual Stress")
 	# A new job: the light days and the card stay with the old one.
 	sim = _at_turn(84, 0, "block_action")
@@ -1818,7 +1818,7 @@ func test_oin178_warning_each_climb() -> void:
 func test_oin178_burnout_tips() -> void:
 	var sim := _at_turn(93, 0, "block_end")
 	sim.st.job.oncall_this_week = true
-	check(sim.career_model.burnout_tip() == data.s("tips.oncall"), "on-call tip not first")
+	check(sim.time_off.burnout_tip() == data.s("tips.oncall"), "on-call tip not first")
 	sim.st.job.oncall_this_week = false
 	sim.st.job.extra_oncall_week = -1
 	var oncall_last := sim._oncall_for_week(sim.week_abs() - 1)
@@ -1826,14 +1826,14 @@ func test_oin178_burnout_tips() -> void:
 	sim.st.sprint.committed = 13.0
 	sim.st.sprint.away_days = 1
 	if not oncall_last:
-		check(sim.career_model.burnout_tip() == data.s("tips.overcommit") % 10, "overcommit tip (a normal sprint's 10, not 9 after a day away): %s" % sim.career_model.burnout_tip())
+		check(sim.time_off.burnout_tip() == data.s("tips.overcommit") % 10, "overcommit tip (a normal sprint's 10, not 9 after a day away): %s" % sim.time_off.burnout_tip())
 		sim.st.sprint.committed = 10.0
 		sim.st.day_state.overtime_streak = 2
-		check(sim.career_model.burnout_tip() == data.s("tips.overtime") % 2, "overtime tip wrong")
+		check(sim.time_off.burnout_tip() == data.s("tips.overtime") % 2, "overtime tip wrong")
 		sim.st.day_state.overtime_streak = 0
-		check(sim.career_model.burnout_tip() == data.s("tips.generic"), "generic tip wrong")
+		check(sim.time_off.burnout_tip() == data.s("tips.generic"), "generic tip wrong")
 	else:
-		check(sim.career_model.burnout_tip() == data.s("tips.oncall"), "last week's on-call tip missing")
+		check(sim.time_off.burnout_tip() == data.s("tips.oncall"), "last week's on-call tip missing")
 	# The card says how many days.
 	sim.st.stats.stress = 100.0
 	sim._end_of_block_checks()

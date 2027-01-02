@@ -356,7 +356,7 @@ func _do_evening_action(id: String, params: Dictionary) -> void:
 func _finish_evening(decay: float) -> void:
 	sim.add_stress(-decay)
 	if sim.stress() >= float(D.b("stress.burnout_at")):
-		sim.career_model._start_burnout()
+		sim.time_off._start_burnout()
 	st.block = 3
 	st.stage = "day_end"
 

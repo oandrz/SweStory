@@ -116,7 +116,7 @@ func _init() -> void:
 					and int(sim.st.employment.skip_days_left) == 0:
 				burn_forced += 1
 				sim.st.stats.stress = 100.0
-				sim.career_model._start_burnout()
+				sim.time_off._start_burnout()
 				sim.advance()
 			if force_let_go >= 0 and not let_go_forced and int(sim.st.day) >= force_let_go and sim.employed() \
 					and sim.current_modal().is_empty() and String(sim.st.stage) == "block_action":

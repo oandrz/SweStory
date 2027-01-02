@@ -521,7 +521,7 @@ func apply_effects(fx: Dictionary, ctx: Dictionary) -> void:
 			"bug_chance_next":
 				if not st.job.is_empty():
 					st.job.bug_chance_next = float(st.job.get("bug_chance_next", 0.0)) + float(v)
-			"add_task": _add_task(v)
+			"add_task": sim.sprint_model._add_task(v)
 			"remove_active_task":
 				var t := sim.active_task()
 				if not t.is_empty():
@@ -593,24 +593,6 @@ func apply_effects(fx: Dictionary, ctx: Dictionary) -> void:
 			"hook": _effect_hook(String(v))
 			_:
 				push_warning("unknown effect " + k)
-
-
-func _add_task(v: Dictionary) -> void:
-	var st := sim.st
-	if not sim.employed():
-		return
-	var t := sim.make_task(String(v.type), int(v.points), String(v.get("title_key", "")))
-	t.hotfix = bool(v.get("hotfix", false))
-	t.delivery_mult = float(v.get("delivery_mult", 1.0))
-	if v.has("on_complete"):
-		t.on_complete = v.on_complete
-	if v.has("on_quarter_end_unfinished"):
-		t.on_quarter_end_unfinished = v.on_quarter_end_unfinished
-	if v.get("committed", false) and st.sprint.active:
-		sim.add_committed_task(t)
-	else:
-		t.keep = true
-		st.sprint.backlog.append(t)
 
 
 func _swap_task_out() -> void:

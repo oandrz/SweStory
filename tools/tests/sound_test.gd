@@ -409,10 +409,10 @@ func _check_bad_news() -> void:
 			sim.st.job.sprints_this_quarter_here = 3
 			sim.st.quarter_counters.committed_points = 50.0
 			career.call()._quarter_end(),
-		"Burnout": func(): career.call()._start_burnout(),
+		"Burnout": func(): sim.time_off._start_burnout(),
 		"Extended leave": func():
 			sim.st.quarter_counters.burnouts = 1
-			career.call()._start_burnout(),
+			sim.time_off._start_burnout(),
 		"Let go": func(): career.call()._let_go(),
 		"Laid off": func(): career.call().layoff(),
 		"fresh_start": func(): career.call()._fresh_start(),

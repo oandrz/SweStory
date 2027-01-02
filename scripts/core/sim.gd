@@ -9,7 +9,7 @@
 ##
 ## Sim owns the state, the calendar, the day pipeline (advance()) and the public API. The game
 ## rules live in helper models that work on the same `st` (ARCHITECTURE.md §10): WeekCycle,
-## SprintModel, CareerModel, JobMarket and ActionTray, plus EventEngine for events. Their
+## WorkWeek, TimeOff, SprintModel, CareerModel, JobMarket and ActionTray, plus EventEngine for events. Their
 ## public methods are forwarded below, so callers only ever talk to Sim.
 class_name Sim
 extends RefCounted
@@ -32,6 +32,8 @@ var rng := RandomNumberGenerator.new()
 var events: EventEngine
 var log_lines: Array = []  # debug event/roll log, not saved
 var week_cycle: WeekCycle
+var work_week: WorkWeek
+var time_off: TimeOff
 var sprint_model: SprintModel
 var career_model: CareerModel
 var next_step: NextStep
@@ -44,6 +46,8 @@ func _init(data) -> void:
 	D = data
 	events = EventEngine.new(self)
 	week_cycle = WeekCycle.new(self)
+	work_week = WorkWeek.new(self)
+	time_off = TimeOff.new(self)
 	sprint_model = SprintModel.new(self)
 	career_model = CareerModel.new(self)
 	next_step = NextStep.new(self)
@@ -691,8 +695,8 @@ func _day_start() -> void:
 		var shown := -1
 		# OIN-213: no line once Stress is at or under the end value (a restful weekend): it isn't
 		# falling any more, and it isn't pulled back up either.
-		if (kind == "burnout" or kind == "extended") and stress() > _recovery_stress_target(kind):
-			_recovery_stress_step(kind)
+		if (kind == "burnout" or kind == "extended") and stress() > time_off._recovery_stress_target(kind):
+			time_off._recovery_stress_step(kind)
 			shown = roundi(stress())
 		push_modal({"type": "away", "kind": kind, "n": n, "total": total, "tip": st.employment.get("tip", ""), "stress": shown})
 		career_model._count_away_today(kind)
@@ -702,41 +706,8 @@ func _day_start() -> void:
 		st.job.days_at_employer = int(st.job.days_at_employer) + 1
 		career_model._count_light_today()
 		career_model._welcome_back_card()
-		push_modal({"type": "standup", "must_show": _standup_must_show(), "badges": standup_badges()})
+		push_modal({"type": "standup", "must_show": work_week._standup_must_show(), "badges": standup_badges()})
 	st.stage = "block_start"
-
-
-## OIN-27 5a / OIN-25: the standup sheet still opens on an interview day, the first day of an
-## on-call week, sprint day 1, a day with a scheduled or chained event, and during a PIP.
-func _standup_must_show() -> bool:
-	if on_call() and weekday() == 0:
-		return true
-	if sprint_day() == 1 or bool(st.job.pip.get("active", false)):
-		return true
-	if events.has_event_due_today():
-		return true
-	for iv in st.job_market.interviews:
-		if int(String(iv.key).get_slice(":", 0)) == int(st.day):
-			return true
-	return false
-
-
-## OIN-248: what the standup calls today's meetings: the booked turns plus today's meeting cards.
-func standup_meetings() -> int:
-	return meetings_on_day(int(st.day)) + events.meeting_cards_due_today()
-
-
-## OIN-27 5a: the toast text shown when the standup is auto-dismissed.
-func standup_badges() -> String:
-	var parts: Array = []
-	if on_call():
-		parts.append(D.s("pacing.on_call"))
-	var mt := standup_meetings()
-	if mt <= 0:
-		parts.append(D.s("pacing.no_meetings"))
-	else:
-		parts.append(D.s("pacing.meetings" if mt == 1 else "pacing.meetings_plural") % mt)
-	return D.s("pacing.standup_toast") % ", ".join(parts)
 
 
 func _quarter_start() -> void:
@@ -780,7 +751,7 @@ func _block_end() -> void:
 ## of a turn: once per climb, not once a quarter and not every turn while it stays high.
 func _end_of_block_checks() -> void:
 	if stress() >= float(D.b("stress.burnout_at")):
-		career_model._start_burnout()
+		time_off._start_burnout()
 	elif stress() >= float(D.b("stress.warning_at")) and employed() and not bool(st.career.stress_warned):
 		if events.try_scheduled("EV_WB_BURNOUT_WARNING"):
 			st.day_state.burnout_warned = true
@@ -798,7 +769,7 @@ func _day_end() -> void:
 	var ds: Dictionary = st.day_state
 	# 4. On-call night roll.
 	if on_call() and not ds.skipped and not ds.skip_rest and int(st.employment.skip_days_left) == 0:
-		week_cycle._oncall_roll()
+		work_week._oncall_roll()
 	# 5. End-of-Day summary.
 	var snap: Dictionary = ds.get("snapshot", _snapshot())
 	var now := _snapshot()
@@ -824,7 +795,7 @@ func _day_end() -> void:
 	if ds.skipped and int(st.employment.skip_days_left) > 0:
 		st.employment.skip_days_left = int(st.employment.skip_days_left) - 1
 		if int(st.employment.skip_days_left) == 0:
-			_end_skip()
+			time_off._end_skip()
 	# Offer expiry.
 	var offer = st.job_market.offer
 	if offer != null and int(offer.expires_day) <= int(st.day):
@@ -855,33 +826,6 @@ func _eod_notable(snap: Dictionary) -> bool:
 	if st.job_market.offer != null or bool(st.day_state.burnout_warned):
 		return true
 	return int(st.quarter_counters.skill_levelups) > int(snap.levelups)
-
-
-func _end_skip() -> void:
-	var kind: String = st.employment.skip_kind
-	if kind == "burnout" or kind == "extended":
-		# Already there after the last day's step (_recovery_stress_step), or under it after a
-		# restful weekend; this is for a v3 save, whose Stress didn't fall during the leave.
-		st.stats.stress = minf(stress(), _recovery_stress_target(kind))
-		st.stats.energy = 100.0
-	st.employment.skip_kind = ""
-	st.employment.erase("tip")
-	if kind == "burnout" or kind == "extended":
-		career_model._start_light_days(kind)
-
-
-## OIN-213: Stress after a burnout or extended leave.
-func _recovery_stress_target(kind: String) -> float:
-	return float(D.b("burnout.extended_stress_after" if kind == "extended" else "burnout.stress_after"))
-
-
-## OIN-213: on each day of a burnout or extended leave, Stress falls by an even share of what is
-## left to fall, so it reaches the target on the last day, when it used to jump there. Worked out
-## from today's value, so anything that moved Stress in between (a weekend) is evened out too.
-func _recovery_stress_step(kind: String) -> void:
-	var target := _recovery_stress_target(kind)
-	var left := maxi(int(st.employment.skip_days_left), 1)
-	st.stats.stress = stress() - (stress() - target) / float(left)
 
 
 func _expire_timed() -> void:
@@ -961,13 +905,22 @@ func item_effect_xp(skill_id: String) -> float:
 # the model scripts under scripts/core/, so UI, bot and tools code keeps calling Sim.
 # =====================================================================================
 # ---- WeekCycle forwarders (bodies in scripts/core/week_cycle.gd) ----
-func _oncall_for_week(w: int) -> bool: return week_cycle._oncall_for_week(w)
-func on_call() -> bool: return week_cycle.on_call()
-func meetings_per_week() -> int: return week_cycle.meetings_per_week()
-func meetings_on_day(d: int) -> int: return week_cycle.meetings_on_day(d)
 func _weekend_end() -> void: week_cycle._weekend_end()
 func weekly_expenses() -> float: return week_cycle.weekly_expenses()
-func oncall_incident_chance() -> float: return week_cycle.oncall_incident_chance()
+
+
+# ---- WorkWeek forwarders (bodies in scripts/core/work_week.gd) ----
+func _oncall_for_week(w: int) -> bool: return work_week._oncall_for_week(w)
+func on_call() -> bool: return work_week.on_call()
+func meetings_per_week() -> int: return work_week.meetings_per_week()
+func meetings_on_day(d: int) -> int: return work_week.meetings_on_day(d)
+func oncall_incident_chance() -> float: return work_week.oncall_incident_chance()
+func standup_meetings() -> int: return work_week.standup_meetings()
+func standup_badges() -> String: return work_week.standup_badges()
+
+
+# ---- TimeOff forwarders (bodies in scripts/core/time_off.gd) ----
+func skip_days(n: int, start_today: bool, kind: String) -> void: time_off.skip_days(n, start_today, kind)
 
 
 # ---- SprintModel forwarders (bodies in scripts/core/sprint_model.gd) ----
@@ -1012,7 +965,6 @@ func _promotion_check() -> bool: return career_model._promotion_check()
 func promotion_committee_chance(extra_q := 0) -> float: return career_model.promotion_committee_chance(extra_q)
 func promotion_committee_row() -> float: return career_model.promotion_committee_row()
 func _promote() -> void: career_model._promote()
-func skip_days(n: int, start_today: bool, kind: String) -> void: career_model.skip_days(n, start_today, kind)
 func layoff() -> void: career_model.layoff()
 
 
@@ -1083,7 +1035,7 @@ func debug_force_event(id: String) -> void:
 
 func debug_burnout() -> void:
 	st.stats.stress = 100.0
-	career_model._start_burnout()
+	time_off._start_burnout()
 	advance()
 
 
