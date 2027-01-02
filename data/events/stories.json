@@ -1,5 +1,5 @@
 {
- "_doc": "Event stories (OIN-159 plan, OIN-183 batch 1). IDs EV_STY_<STORY>_<STEP>, flags sty_<story>_<word>. Every outcome of EV_STY_PLANT_ARRIVES sets sty_clock, and later openers wait for it with days_since_flag_gte. Each later step has days_at_employer_gte = all the story's chain delays so far + 1, so a story ends quietly if the player changed or lost the job it began in.",
+ "_doc": "Event stories (OIN-159 plan, batch 1 in OIN-183, batch 2 in OIN-186). IDs EV_STY_<STORY>_<STEP>, flags sty_<story>_<word>. Every outcome of EV_STY_PLANT_ARRIVES sets sty_clock, and later openers wait for it with days_since_flag_gte. Each later step has days_at_employer_gte = all the story's chain delays so far + 1, so a story ends quietly if the player changed or lost the job it began in.",
  "events": [
   {
    "id": "EV_STY_PLANT_ARRIVES",
@@ -1967,6 +1967,1578 @@
        "text": "You get one third of the chair. It's enough. It's nice, in fact.",
        "effects": {
         "stress": -4
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_STY_VISIT_NEWS",
+   "category": "deadline",
+   "tags": [],
+   "title": "The Big Visit",
+   "text": "Benji is pacing. 'Our biggest customer visits in a week. Everything has to be perfect.' Nothing here has ever been perfect.",
+   "portrait": "benji",
+   "weight": 25,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": {
+    "per": "game",
+    "count": 1
+   },
+   "scheduled": false,
+   "conditions": {
+    "days_since_flag_gte": {
+     "sty_clock": 130
+    }
+   },
+   "choices": [
+    {
+     "text": "Polish the demo",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "You give the demo some love. It's almost ready. It's been almost ready for a year.",
+       "effects": {
+        "add_task": {
+         "type": "feature",
+         "points": 3,
+         "title_key": "Customer visit demo",
+         "committed": true
+        },
+        "chain": {
+         "event_id": "EV_STY_VISIT_DAY",
+         "delay_days": 5
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Write a backup plan",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "One page: what to do when everything breaks. Benji asks you to stop saying 'when'.",
+       "effects": {
+        "xp": {
+         "arc": 10
+        },
+        "chain": {
+         "event_id": "EV_STY_VISIT_DAY_BACKUP",
+         "delay_days": 5
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "It'll be fine",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "'Fine,' repeats Benji, like a word from another language.",
+       "effects": {
+        "stress": -3,
+        "chain": {
+         "event_id": "EV_STY_VISIT_DAY",
+         "delay_days": 5
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_STY_VISIT_DAY",
+   "category": "deadline",
+   "tags": [],
+   "title": "Visit Day",
+   "text": "The big customer is here. The demo dies on the first click. Then Null the cat walks across the keyboard. Everyone looks at you.",
+   "portrait": "benji",
+   "weight": 0,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": null,
+   "scheduled": true,
+   "conditions": {
+    "days_at_employer_gte": 6
+   },
+   "choices": [
+    {
+     "text": "Explain it on a whiteboard",
+     "uses_block": false,
+     "check": {
+      "skill": "com",
+      "difficulty": 3
+     },
+     "result": {
+      "success": [
+       {
+        "text": "You draw the whole app by hand. They ask if they can keep the whiteboard.",
+        "effects": {
+         "rep": 5,
+         "chain": {
+          "event_id": "EV_STY_VISIT_THANKS",
+          "delay_days": 10
+         }
+        }
+       }
+      ],
+      "fail": [
+       {
+        "text": "You draw the whole app by hand. Someone asks if it's a map.",
+        "effects": {
+         "rep": -4,
+         "chain": {
+          "event_id": "EV_STY_VISIT_THANKS",
+          "delay_days": 10
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "text": "Blame the cat, charmingly",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "chance": 0.5,
+       "text": "'Null finds our bugs for us.' The customer laughs, and takes a photo of our best tester.",
+       "effects": {
+        "rep": 2,
+        "chain": {
+         "event_id": "EV_STY_VISIT_THANKS",
+         "delay_days": 10
+        }
+       }
+      },
+      {
+       "chance": 0.5,
+       "text": "'It was the cat.' It wasn't the cat. Everyone can see that it wasn't the cat.",
+       "effects": {
+        "rep": -1,
+        "chain": {
+         "event_id": "EV_STY_VISIT_THANKS",
+         "delay_days": 10
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Ask for another day",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "'It's broken today. Let's do this properly.' They nod. You can breathe again.",
+       "effects": {
+        "rep": -2,
+        "stress": -5
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_STY_VISIT_DAY_BACKUP",
+   "category": "deadline",
+   "tags": [],
+   "title": "Visit Day, Plan B",
+   "text": "The big customer is here. The demo dies on the first click. Null the cat walks across the keyboard. You calmly open your backup plan.",
+   "portrait": "benji",
+   "weight": 0,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": null,
+   "scheduled": true,
+   "conditions": {
+    "days_at_employer_gte": 6
+   },
+   "choices": [
+    {
+     "text": "Explain it on a whiteboard",
+     "uses_block": false,
+     "check": {
+      "skill": "com",
+      "difficulty": 3
+     },
+     "result": {
+      "success": [
+       {
+        "text": "The backup runs while you draw. They ask if they can keep the whiteboard.",
+        "effects": {
+         "rep": 6,
+         "chain": {
+          "event_id": "EV_STY_VISIT_THANKS",
+          "delay_days": 10
+         }
+        }
+       }
+      ],
+      "fail": [
+       {
+        "text": "Someone asks if your drawing is a map. Luckily, the backup runs without a hitch.",
+        "effects": {
+         "chain": {
+          "event_id": "EV_STY_VISIT_THANKS",
+          "delay_days": 10
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "text": "Blame the cat, charmingly",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "chance": 0.5,
+       "text": "'Null tests our backups.' You switch over in ten seconds. The whole room laughs.",
+       "effects": {
+        "rep": 6,
+        "chain": {
+         "event_id": "EV_STY_VISIT_THANKS",
+         "delay_days": 10
+        }
+       }
+      },
+      {
+       "chance": 0.5,
+       "text": "'It was the cat.' Nobody believes you, but the backup works, so nobody minds.",
+       "effects": {
+        "rep": 3,
+        "chain": {
+         "event_id": "EV_STY_VISIT_THANKS",
+         "delay_days": 10
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Ask for another day",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "You show them the backup, then ask for a second visit to see the real thing. They like that.",
+       "effects": {
+        "rep": 2,
+        "stress": -5
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_STY_VISIT_THANKS",
+   "category": "team",
+   "tags": [],
+   "title": "They Said Yes",
+   "text": "A note from the big customer, two weeks after the demo that Null walked all over: 'We're in. We loved the team. And the cat.'",
+   "portrait": "benji",
+   "weight": 0,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": null,
+   "scheduled": true,
+   "conditions": {
+    "days_at_employer_gte": 16
+   },
+   "choices": [
+    {
+     "text": "Reply with a cat photo",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "They answer in one minute. It's now the picture on their office door.",
+       "effects": {
+        "rep": 3,
+        "clout": 3
+       }
+      }
+     ]
+    },
+    {
+     "text": "Thank the whole team",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "You name everyone who helped. Benji reads his part out loud, twice.",
+       "effects": {
+        "rep": 3,
+        "clout": 3
+       }
+      }
+     ]
+    },
+    {
+     "text": "Ask how we can help",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "'Keep being like that,' they write. 'And maybe fix the demo.'",
+       "effects": {
+        "rep": 3,
+        "clout": 3
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_STY_BAKERY_APP",
+   "category": "team",
+   "tags": [],
+   "title": "Theo's Bakery App",
+   "text": "Theo built an ordering app for his aunt's bakery over the weekend. 'It's just bread and buttons,' he says. 'Want to see?'",
+   "portrait": "theo",
+   "weight": 25,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": {
+    "per": "game",
+    "count": 1
+   },
+   "scheduled": false,
+   "conditions": {
+    "days_since_flag_gte": {
+     "sty_clock": 135
+    }
+   },
+   "choices": [
+    {
+     "text": "Help him next weekend",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "He's thrilled. His aunt has already promised to pay you in croissants.",
+       "effects": {
+        "consume_weekend_block": 1,
+        "xp": {
+         "cod": 20
+        },
+        "set_flags": [
+         "sty_bakery_help"
+        ],
+        "chain": {
+         "event_id": "EV_STY_BAKERY_RUSH",
+         "delay_days": 10
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Give notes over lunch",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "All your notes fit on one napkin. Theo keeps the napkin.",
+       "effects": {
+        "xp": {
+         "arc": 10
+        },
+        "chain": {
+         "event_id": "EV_STY_BAKERY_RUSH",
+         "delay_days": 10
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Cute, but focus on work",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "'Right. Work,' says Theo. He closes the laptop a little slowly.",
+       "effects": {
+        "stress": -2,
+        "set_flags": [
+         "sty_bakery_doubt"
+        ],
+        "chain": {
+         "event_id": "EV_STY_BAKERY_RUSH",
+         "delay_days": 10
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_STY_BAKERY_RUSH",
+   "category": "bug",
+   "tags": [],
+   "title": "Sold Out by Nine",
+   "text": "Theo: 'There's a line around the block at my aunt's bakery! Everyone is using my app, and it crashes every ten minutes. Help?'",
+   "portrait": "theo",
+   "weight": 0,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": null,
+   "scheduled": true,
+   "conditions": {
+    "days_at_employer_gte": 11
+   },
+   "choices": [
+    {
+     "text": "Fix it with him tonight",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "if": {
+        "flags_all": [
+         "sty_bakery_help"
+        ]
+       },
+       "text": "You helped build it, so you know where to look. By ten, the orders are flowing again.",
+       "effects": {
+        "force_evening": "overtime",
+        "xp": {
+         "dbg": 20
+        },
+        "chain": {
+         "event_id": "EV_STY_BAKERY_CHOICE",
+         "delay_days": 15
+        }
+       }
+      },
+      {
+       "else": true,
+       "text": "By ten it stops crashing. In the morning there are warm rolls on your desk.",
+       "effects": {
+        "force_evening": "overtime",
+        "xp": {
+         "dbg": 20
+        },
+        "chain": {
+         "event_id": "EV_STY_BAKERY_CHOICE",
+         "delay_days": 15
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Teach him to fix it",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "if": {
+        "flags_all": [
+         "sty_bakery_help"
+        ]
+       },
+       "text": "'Remember the part we built together?' He does. He fixes it, and two things you missed.",
+       "effects": {
+        "xp": {
+         "com": 15,
+         "ldr": 10
+        },
+        "chain": {
+         "event_id": "EV_STY_BAKERY_CHOICE",
+         "delay_days": 15
+        }
+       }
+      },
+      {
+       "else": true,
+       "text": "You ask questions, he finds answers. One of the answers is the bug. He fixes it himself.",
+       "effects": {
+        "xp": {
+         "com": 15,
+         "ldr": 10
+        },
+        "chain": {
+         "event_id": "EV_STY_BAKERY_CHOICE",
+         "delay_days": 15
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Told you it'd get big",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "if": {
+        "flags_all": [
+         "sty_bakery_doubt"
+        ]
+       },
+       "text": "'You told me to focus on work,' writes Theo. Ouch. He's right.",
+       "effects": {
+        "rep": -1
+       }
+      },
+      {
+       "else": true,
+       "text": "'You did!' writes Theo. An hour later: 'Fixed it! My aunt says you still get free bread.'",
+       "effects": {}
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_STY_BAKERY_CHOICE",
+   "category": "career",
+   "tags": [],
+   "title": "Bread or Code?",
+   "text": "The app Theo built for his aunt's bakery is a real business now. 'Do I bake, or do I code?' he asks. 'What would you do?'",
+   "portrait": "theo",
+   "weight": 0,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": null,
+   "scheduled": true,
+   "conditions": {
+    "days_at_employer_gte": 26
+   },
+   "choices": [
+    {
+     "text": "Follow it",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Theo goes part-time here, and part-time bakery. Fridays now come with pastries.",
+       "effects": {
+        "rep": 2,
+        "xp": {
+         "com": 10
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Keep it a side thing",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "'A side thing,' he agrees, and looks relieved. He still brings pastries every Friday.",
+       "effects": {
+        "rep": 2,
+        "xp": {
+         "com": 10
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Ask your aunt",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "'She says: sleep first, then decide.' He sleeps, then does a bit of both. Friday pastries begin.",
+       "effects": {
+        "rep": 2,
+        "xp": {
+         "com": 10
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_STY_MIG_PLAN",
+   "category": "debt",
+   "tags": [],
+   "title": "The Great Migration",
+   "text": "Odessa wants to move our ancient database over one weekend. 'It has a table called Old New Old,' she says. 'Who's with me?'",
+   "portrait": "odessa",
+   "weight": 25,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": {
+    "per": "game",
+    "count": 1
+   },
+   "scheduled": false,
+   "conditions": {
+    "days_since_flag_gte": {
+     "sty_clock": 140
+    }
+   },
+   "choices": [
+    {
+     "text": "I'll lead it",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Odessa hands you a checklist with 40 steps. Step one: 'Don't panic.'",
+       "effects": {
+        "xp": {
+         "arc": 15
+        },
+        "set_flags": [
+         "sty_mig_lead"
+        ],
+        "chain": {
+         "event_id": "EV_STY_MIG_LEAD",
+         "delay_days": 10
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "I'll back you up",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "You pack snacks, spare cables, and a checklist for the checklist.",
+       "effects": {
+        "chain": {
+         "event_id": "EV_STY_MIG_SUPPORT",
+         "delay_days": 10
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Let's wait",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "You make a good case. Odessa listens, nods, and picks a date anyway.",
+       "effects": {
+        "debt": 2,
+        "xp": {
+         "com": 10
+        },
+        "set_flags": [
+         "sty_mig_wait"
+        ],
+        "chain": {
+         "event_id": "EV_STY_MIG_WAIT",
+         "delay_days": 10
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_STY_MIG_LEAD",
+   "category": "debt",
+   "tags": [],
+   "title": "Step 31 of 40",
+   "text": "You're leading the big database move with Odessa. Step 31 of 40 just failed. Finishing it will take a piece of your weekend.",
+   "portrait": "odessa",
+   "weight": 0,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": null,
+   "scheduled": true,
+   "conditions": {
+    "days_at_employer_gte": 11
+   },
+   "choices": [
+    {
+     "text": "Keep going",
+     "uses_block": false,
+     "check": {
+      "skill": "arc",
+      "difficulty": 3
+     },
+     "result": {
+      "success": [
+       {
+        "text": "You find the gap, close it, and reach step 40. Odessa high-fives you without looking up.",
+        "effects": {
+         "rep": 5,
+         "xp": {
+          "arc": 30
+         },
+         "consume_weekend_block": 1,
+         "chain": {
+          "event_id": "EV_STY_MIG_RETRO",
+          "delay_days": 10
+         }
+        }
+       }
+      ],
+      "fail": [
+       {
+        "text": "It works in the end, very late. A few pieces are still held together with notes.",
+        "effects": {
+         "stress": 8,
+         "consume_weekend_block": 1,
+         "add_task": {
+          "type": "debt",
+          "points": 3,
+          "title_key": "Database move leftovers",
+          "committed": true
+         },
+         "chain": {
+          "event_id": "EV_STY_MIG_RETRO",
+          "delay_days": 10
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "text": "Undo it and try again",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "You put everything back, carefully, and try again on Saturday. This time, no surprises.",
+       "effects": {
+        "rep": 1,
+        "xp": {
+         "arc": 10
+        },
+        "consume_weekend_block": 1,
+        "chain": {
+         "event_id": "EV_STY_MIG_RETRO",
+         "delay_days": 10
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Stop at a safe point",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "You stop and go home. Odessa finishes the last ten steps with you next week.",
+       "effects": {
+        "rep": -1,
+        "stress": -4,
+        "chain": {
+         "event_id": "EV_STY_MIG_RETRO",
+         "delay_days": 10
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_STY_MIG_SUPPORT",
+   "category": "debt",
+   "tags": [],
+   "title": "The Second Checklist",
+   "text": "You're backing up Odessa on the big database move. Step 31 of 40 just failed. Finishing it will take a piece of your weekend.",
+   "portrait": "odessa",
+   "weight": 0,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": null,
+   "scheduled": true,
+   "conditions": {
+    "days_at_employer_gte": 11
+   },
+   "choices": [
+    {
+     "text": "Keep going",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "You read the errors out loud, she fixes them. Step 40 lands on Saturday. There is cake.",
+       "effects": {
+        "rep": 1,
+        "xp": {
+         "dbg": 15
+        },
+        "consume_weekend_block": 1,
+        "chain": {
+         "event_id": "EV_STY_MIG_RETRO",
+         "delay_days": 10
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Undo it and try again",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "You put everything back together and start fresh on Saturday. Steady hands, no drama.",
+       "effects": {
+        "stress": -2,
+        "xp": {
+         "dbg": 10
+        },
+        "consume_weekend_block": 1,
+        "chain": {
+         "event_id": "EV_STY_MIG_RETRO",
+         "delay_days": 10
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Stop at a safe point",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "'Good call,' says Odessa. The last ten steps can wait a week. You both go home.",
+       "effects": {
+        "stress": -4,
+        "chain": {
+         "event_id": "EV_STY_MIG_RETRO",
+         "delay_days": 10
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_STY_MIG_WAIT",
+   "category": "debt",
+   "tags": [],
+   "title": "Moving Day, Without You",
+   "text": "You said to wait, so Odessa is running the big database move without you. Step 31 of 40 just failed. She doesn't look worried.",
+   "portrait": "odessa",
+   "weight": 0,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": null,
+   "scheduled": true,
+   "conditions": {
+    "days_at_employer_gte": 11
+   },
+   "choices": [
+    {
+     "text": "Cheer her on",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "You bring her tea. 'Step 32,' she says, like a sailor who has seen land.",
+       "effects": {
+        "rep": 1,
+        "chain": {
+         "event_id": "EV_STY_MIG_RETRO",
+         "delay_days": 10
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Offer to check the data",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "She slides you a chair. You find two odd rows. She finds the reason.",
+       "effects": {
+        "xp": {
+         "dbg": 10
+        },
+        "chain": {
+         "event_id": "EV_STY_MIG_RETRO",
+         "delay_days": 10
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Log off on time",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "In the morning, it's done. You slept well. So, somehow, did Odessa.",
+       "effects": {
+        "stress": -3,
+        "chain": {
+         "event_id": "EV_STY_MIG_RETRO",
+         "delay_days": 10
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_STY_MIG_RETRO",
+   "category": "debt",
+   "tags": [],
+   "title": "What Did We Learn?",
+   "text": "Two weeks after the big database move, Odessa gathers the team. 'What went well? What didn't? We fix things here, not people.'",
+   "portrait": "odessa",
+   "weight": 0,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": null,
+   "scheduled": true,
+   "conditions": {
+    "days_at_employer_gte": 21
+   },
+   "choices": [
+    {
+     "text": "Share the credit",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "if": {
+        "flags_all": [
+         "sty_mig_lead"
+        ]
+       },
+       "text": "You own the write-up, and every name from the checklist is in it. It gets passed around.",
+       "effects": {
+        "perf_bonus": 4,
+        "collab": 2
+       }
+      },
+      {
+       "if": {
+        "flags_all": [
+         "sty_mig_wait"
+        ]
+       },
+       "text": "You were half right: there was an outage last week. It's fixed now, and you thank the fixers.",
+       "effects": {
+        "debt": -4,
+        "collab": 2
+       }
+      },
+      {
+       "else": true,
+       "text": "You name everyone who helped. Even the snacks get a round of applause.",
+       "effects": {
+        "collab": 2
+       }
+      }
+     ]
+    },
+    {
+     "text": "Write everything down",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "if": {
+        "flags_all": [
+         "sty_mig_wait"
+        ]
+       },
+       "text": "You were half right: there was an outage last week. You write down why, and it won't come back.",
+       "effects": {
+        "debt": -8,
+        "xp": {
+         "arc": 15
+        }
+       }
+      },
+      {
+       "if": {
+        "flags_all": [
+         "sty_mig_lead"
+        ]
+       },
+       "text": "You own the write-up. It's so clear that the next team copies it, typos and all.",
+       "effects": {
+        "perf_bonus": 4,
+        "debt": -5,
+        "xp": {
+         "arc": 15
+        }
+       }
+      },
+      {
+       "else": true,
+       "text": "Every step and every surprise, on one page. The next move will be boring. Perfect.",
+       "effects": {
+        "debt": -5,
+        "xp": {
+         "arc": 15
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Take a breather",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "if": {
+        "flags_all": [
+         "sty_mig_lead"
+        ]
+       },
+       "text": "You hand in the write-up, close the laptop and take a long walk. Both were overdue.",
+       "effects": {
+        "perf_bonus": 4,
+        "stress": -10
+       }
+      },
+      {
+       "if": {
+        "flags_all": [
+         "sty_mig_wait"
+        ]
+       },
+       "text": "You were half right: there was an outage last week. It's fixed now. You take a long walk.",
+       "effects": {
+        "debt": -4,
+        "stress": -10
+       }
+      },
+      {
+       "else": true,
+       "text": "Others talk. You drink your tea and enjoy a database that just works.",
+       "effects": {
+        "stress": -10
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_STY_BET_IDEA",
+   "category": "deadline",
+   "tags": [],
+   "title": "Everyone's App Talks Now",
+   "text": "Benji runs in. 'Everyone's app talks now. Can ours talk by Friday?' 'What would it say?' you ask. 'Something smart!'",
+   "portrait": "benji",
+   "weight": 25,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": {
+    "per": "game",
+    "count": 1
+   },
+   "scheduled": false,
+   "conditions": {
+    "days_since_flag_gte": {
+     "sty_clock": 145
+    }
+   },
+   "choices": [
+    {
+     "text": "Build it fast",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "By Friday, then. Or the Friday after. Benji is already practicing his speech.",
+       "effects": {
+        "add_task": {
+         "type": "feature",
+         "points": 5,
+         "title_key": "Make the app talk",
+         "committed": true
+        },
+        "chain": {
+         "event_id": "EV_STY_BET_LAUNCH_FAST",
+         "delay_days": 12
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Push back with numbers",
+     "uses_block": false,
+     "check": {
+      "skill": "com",
+      "difficulty": 3
+     },
+     "result": {
+      "success": [
+       {
+        "text": "You show him what it would cost. Benji sulks, then agrees: 'Fine. One small version.'",
+        "effects": {
+         "rep": 2,
+         "xp": {
+          "com": 15
+         },
+         "chain": {
+          "event_id": "EV_STY_BET_LAUNCH_SMALL",
+          "delay_days": 12
+         }
+        }
+       }
+      ],
+      "fail": [
+       {
+        "text": "Your chart has too many lines. Benji sulks, then agrees: 'Fine. One small version.'",
+        "effects": {
+         "stress": 3,
+         "xp": {
+          "com": 5
+         },
+         "chain": {
+          "event_id": "EV_STY_BET_LAUNCH_SMALL",
+          "delay_days": 12
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "text": "Test one small version",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "It will say one useful thing. Benji had a list of forty. You frame the list.",
+       "effects": {
+        "xp": {
+         "arc": 10
+        },
+        "set_flags": [
+         "sty_bet_small"
+        ],
+        "chain": {
+         "event_id": "EV_STY_BET_LAUNCH_SMALL",
+         "delay_days": 12
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_STY_BET_LAUNCH_FAST",
+   "category": "deadline",
+   "tags": [],
+   "title": "It Talks",
+   "text": "Benji's talking app is live, only a little after 'by Friday'. A customer asks for a refund. It says: 'Have you tried being happy?'",
+   "portrait": "benji",
+   "weight": 0,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": null,
+   "scheduled": true,
+   "conditions": {
+    "days_at_employer_gte": 13
+   },
+   "choices": [
+    {
+     "text": "Apologize and fix it",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "You write to the customer and fix the answer. They forgive you. They also keep a screenshot.",
+       "effects": {
+        "rep": -3,
+        "escaped_bugs_team": 1,
+        "xp": {
+         "com": 10
+        },
+        "chain": {
+         "event_id": "EV_STY_BET_LESSON",
+         "delay_days": 10
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Double down",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "You call it 'a personality'. The internet has opinions. A few are even nice.",
+       "effects": {
+        "rep": -6,
+        "clout": 2,
+        "escaped_bugs_team": 1,
+        "chain": {
+         "event_id": "EV_STY_BET_LESSON",
+         "delay_days": 10
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Turn it off",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Click. Silence. It's the smartest thing the app has said all day.",
+       "effects": {
+        "rep": -3,
+        "stress": -4,
+        "escaped_bugs_team": 1
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_STY_BET_LAUNCH_SMALL",
+   "category": "deadline",
+   "tags": [],
+   "title": "It Says One Thing",
+   "text": "Benji's talking app is live, the small version. It says one thing: when your order will arrive. Benji is watching the numbers.",
+   "portrait": "benji",
+   "weight": 0,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": null,
+   "scheduled": true,
+   "conditions": {
+    "days_at_employer_gte": 13
+   },
+   "choices": [
+    {
+     "text": "Add the next small thing",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "if": {
+        "flags_all": [
+         "sty_bet_small"
+        ]
+       },
+       "text": "People love it. You add one more thing it can say. Benji picks it very, very carefully.",
+       "effects": {
+        "rep": 4,
+        "xp": {
+         "cod": 10
+        },
+        "chain": {
+         "event_id": "EV_STY_BET_LESSON",
+         "delay_days": 10
+        }
+       }
+      },
+      {
+       "else": true,
+       "text": "It works, and Benji stops sulking. You add one more thing it can say. He picks it.",
+       "effects": {
+        "xp": {
+         "cod": 10
+        },
+        "chain": {
+         "event_id": "EV_STY_BET_LESSON",
+         "delay_days": 10
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Thank the testers",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "if": {
+        "flags_all": [
+         "sty_bet_small"
+        ]
+       },
+       "text": "'It just tells me. No fuss,' says one. People love it. You thank every tester by name.",
+       "effects": {
+        "rep": 4,
+        "xp": {
+         "com": 10
+        },
+        "chain": {
+         "event_id": "EV_STY_BET_LESSON",
+         "delay_days": 10
+        }
+       }
+      },
+      {
+       "else": true,
+       "text": "They like it. Benji stops sulking and signs the thank-you note too, in large letters.",
+       "effects": {
+        "xp": {
+         "com": 10
+        },
+        "chain": {
+         "event_id": "EV_STY_BET_LESSON",
+         "delay_days": 10
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Stop while it's good",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "if": {
+        "flags_all": [
+         "sty_bet_small"
+        ]
+       },
+       "text": "People love it. One useful thing, said well. You leave it exactly like that.",
+       "effects": {
+        "rep": 4,
+        "stress": -4
+       }
+      },
+      {
+       "else": true,
+       "text": "It says one thing, and it's right. Benji stops sulking. 'Fine,' he says. 'It's nice.'",
+       "effects": {
+        "stress": -4
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_STY_BET_LESSON",
+   "category": "team",
+   "tags": [],
+   "title": "Benji's Next Bet",
+   "text": "Two weeks after the talking app went live, Benji pulls up a chair. 'I wanted it all by Friday. Help me plan the next one better?'",
+   "portrait": "benji",
+   "weight": 0,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": null,
+   "scheduled": true,
+   "conditions": {
+    "days_at_employer_gte": 23
+   },
+   "choices": [
+    {
+     "text": "Start with one question",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "'What do customers need?' Benji writes it at the top of the page. In pen.",
+       "effects": {
+        "rep": 2,
+        "xp": {
+         "com": 15
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Ask the customers first",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "He calls three of them and listens the whole time. Marisol takes a photo.",
+       "effects": {
+        "rep": 2,
+        "xp": {
+         "com": 15
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Only if you bring snacks",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "He brings snacks, and a plan that fits on one page. Both are good.",
+       "effects": {
+        "rep": 2,
+        "xp": {
+         "com": 15
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_STY_G_NOTES",
+   "category": "debt",
+   "tags": [],
+   "title": "Signed, G.",
+   "text": "The scariest old code we have is full of kind notes. 'Sorry about this part. Be brave. - G.' Nobody seems to know who G. is.",
+   "portrait": "?",
+   "weight": 25,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": {
+    "per": "game",
+    "count": 1
+   },
+   "scheduled": false,
+   "conditions": {
+    "days_since_flag_gte": {
+     "sty_clock": 150
+    }
+   },
+   "choices": [
+    {
+     "text": "Ask around",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "Callum says G. is a legend. Theo says it's the cat. Odessa only smiles into her tea.",
+       "effects": {
+        "set_flags": [
+         "sty_g_ask"
+        ],
+        "chain": {
+         "event_id": "EV_STY_G_REVEAL",
+         "delay_days": 8
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Add a note of your own",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "'Was brave. It worked. Thank you.' It feels less lonely in there now.",
+       "effects": {
+        "xp": {
+         "com": 10
+        },
+        "chain": {
+         "event_id": "EV_STY_G_REVEAL",
+         "delay_days": 8
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Just fix the code",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "text": "You fix the worst part. You leave G.'s note right where it was.",
+       "effects": {
+        "debt": -3,
+        "xp": {
+         "cod": 15
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EV_STY_G_REVEAL",
+   "category": "team",
+   "tags": [],
+   "title": "G. Is for Goose",
+   "text": "Marisol stops by. 'The notes in the scary old code, signed G.? Mine. I wrote code here once. They called me Goose.'",
+   "portrait": "marisol",
+   "weight": 0,
+   "weight_formula": null,
+   "cooldown_days": 0,
+   "limit": null,
+   "scheduled": true,
+   "conditions": {
+    "days_at_employer_gte": 9
+   },
+   "choices": [
+    {
+     "text": "Ask her to pair for an hour",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "if": {
+        "flags_all": [
+         "sty_g_ask"
+        ]
+       },
+       "text": "'I heard you were asking.' For one hour, your manager is the fastest typist in the room.",
+       "effects": {
+        "xp": {
+         "arc": 20
+        }
+       }
+      },
+      {
+       "else": true,
+       "text": "'I read your note.' For one hour, your manager is the fastest typist in the room.",
+       "effects": {
+        "xp": {
+         "arc": 20
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Thank her",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "if": {
+        "flags_all": [
+         "sty_g_ask"
+        ]
+       },
+       "text": "'You asked everyone but me,' she laughs. 'I wrote them for whoever came next. So, for you.'",
+       "effects": {
+        "stress": -4,
+        "xp": {
+         "com": 10
+        }
+       }
+      },
+      {
+       "else": true,
+       "text": "'I found your note,' she says. 'I wrote mine for whoever came next. So, for you.'",
+       "effects": {
+        "stress": -4,
+        "xp": {
+         "com": 10
+        }
+       }
+      }
+     ]
+    },
+    {
+     "text": "Show the team",
+     "uses_block": false,
+     "outcomes": [
+      {
+       "if": {
+        "flags_all": [
+         "sty_g_ask"
+        ]
+       },
+       "text": "You had asked everyone, so everyone cheers. By lunch there's a toy goose on her desk.",
+       "effects": {
+        "rep": 2,
+        "stress": -5
+       }
+      },
+      {
+       "else": true,
+       "text": "You read out the best notes, hers and yours. By lunch there's a toy goose on her desk.",
+       "effects": {
+        "rep": 2,
+        "stress": -5
        }
       }
      ]
