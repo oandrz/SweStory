@@ -1,6 +1,6 @@
 {
  "pack": "swestory_art",
- "version": "1.1.0",
+ "version": "1.2.0",
  "style": "art-style-guide v2 (approved)",
  "base_viewport": [
   270,
@@ -1005,16 +1005,37 @@
    "height": 16
   },
   {
+   "path": "ui/icons/icon_rep_16.png",
+   "kind": "ui_icon",
+   "width": 16,
+   "height": 16,
+   "notes": "OIN-167. Reputation (how the team sees you): thumbs-up. Reads at 11x11 on dark and cream."
+  },
+  {
+   "path": "ui/icons/icon_stress_16.png",
+   "kind": "ui_icon",
+   "width": 16,
+   "height": 16,
+   "notes": "OIN-167. Stress: storm cloud with a red zigzag. Reads at 11x11 on dark and cream."
+  },
+  {
+   "path": "ui/icons/icon_pager_16.png",
+   "kind": "ui_icon",
+   "width": 16,
+   "height": 16,
+   "notes": "OIN-167. On call this week: pager with a red light. Reads at 11x11 on dark and cream."
+  },
+  {
    "path": "ui/icons/icons_atlas_16.png",
    "kind": "ui_icon_atlas",
-   "width": 112,
+   "width": 160,
    "height": 16,
    "frames": {
     "cell": [
      16,
      16
     ],
-    "hframes": 7,
+    "hframes": 10,
     "names": [
      "money",
      "energy",
@@ -1022,10 +1043,13 @@
      "code",
      "social",
      "heart",
-     "star"
+     "star",
+     "rep",
+     "stress",
+     "pager"
     ]
    },
-   "notes": "money=coin, energy=bolt, calendar, code=work/coding skill, social, heart=mood, star=XP/learning."
+   "notes": "money=coin, energy=bolt, calendar, code=work/coding skill, social, heart=mood, star=XP/learning, rep=reputation, stress, pager=on call."
   },
   {
    "path": "ui/chips/chip_done_11x9.png",
