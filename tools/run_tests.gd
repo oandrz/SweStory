@@ -58,6 +58,7 @@ func _init() -> void:
 	test_oin79_hint_if_else()
 	test_oin79_hint_rules()
 	test_oin80_effect_texts_and_skip_kind()
+	test_oin216_sessions_end_with_the_job()
 	test_oin90_task_titles()
 	test_oin168_string_keys_exist()
 	test_oin168_placeholders()
@@ -179,6 +180,40 @@ func test_all_events_resolve() -> void:
 	check(played.size() == shipped.size(), "played %d choices, but data/events has %d" % [played.size(), shipped.size()])
 
 
+## OIN-216: booked help sessions and their waiting reward end with the job they were booked in.
+## A player who stays still does them and is paid.
+func test_oin216_sessions_end_with_the_job() -> void:
+	var ends := {
+		"stay": func(_s: Sim) -> void: pass,
+		"layoff": func(s: Sim) -> void: s.layoff(),
+		"let go": func(s: Sim) -> void: s.career_model._let_go(),
+		"job change": func(s: Sim) -> void: s.job_market_model._do_switch({"employer_id": "omnistack", "level": s.level(), "salary": 99000.0}),
+	}
+	for how: String in ends:
+		var p := fresh(216)
+		var sim: Sim = p[0]
+		p[1].avoid_leave = true
+		p[1].apply_jobs = false
+		p[1].play_until_day(12)
+		for id in data.event_order:  # no event cards: they can book sessions too, or use up a booked turn
+			sim.st.event_state.cooldowns[id] = 9999
+		sim.events.apply_effects({"forced_blocks": {"action": "help", "count": 3, "within_days": 10, "then": {"clout": 5}}}, {})
+		check(sim.st.forced_blocks.size() == 3 and sim.st.forced_rewards.size() == 1, "OIN-216 %s: not booked" % how)
+		ends[how].call(sim)
+		var stays := how == "stay"
+		if not stays:
+			check(sim.st.forced_blocks.is_empty() and sim.st.forced_rewards.is_empty(), "OIN-216 %s: sessions or reward left" % how)
+		var got := {"sessions": 0, "paid": 0}
+		sim.toast.connect(func(text: String) -> void: got.paid += 1 if text == data.s("events.buddy_toast") else 0)
+		var guard := 0
+		while int(sim.st.day) < 26 and guard < 2000:
+			guard += 1
+			if sim.st.stage == "block_action" and sim.current_modal().is_empty() and sim.st.day_state.block_kind == "forced_help":
+				got.sessions += 1
+			check(p[1].step(), "OIN-216 %s: stuck on day %d" % [how, int(sim.st.day)])
+		check(got == ({"sessions": 3, "paid": 1} if stays else {"sessions": 0, "paid": 0}), "OIN-216 %s: %s" % [how, got])
+
+
 ## OIN-80 (G15): the texts that event effects show come from strings/en.json, and the away screen's
 ## kind comes from the event data.
 func test_oin80_effect_texts_and_skip_kind() -> void:
@@ -190,7 +225,7 @@ func test_oin80_effect_texts_and_skip_kind() -> void:
 	sim.st.forced_blocks = [{"key": key, "action": "help", "group": 1}]
 	sim.st.forced_rewards = [{"group": 1, "effects": {}}]
 	sim.action_tray._consume_forced_block()
-	check(toasts == ["Odessa is now your mentor.", "Onboarding buddy done!"], "OIN-80 toasts: %s" % [toasts])
+	check(toasts == ["Odessa is now your mentor.", "Help sessions done!"], "OIN-80 toasts: %s" % [toasts])
 	sim.st.sprint.tasks = [sim.make_task("chore", 2, "Something else")]
 	sim.events.apply_effects({"swap_task_out": true}, {})
 	check(sim.st.sprint.tasks[0].title == "Benji's sharing ask", "OIN-80 swapped task: %s" % [sim.st.sprint.tasks[0].title])
