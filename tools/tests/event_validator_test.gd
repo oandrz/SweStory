@@ -23,6 +23,9 @@ func _init() -> void:
 	test_shipped_content()
 	test_fixture_cases()
 	test_every_key_has_a_value_check()
+	test_every_number_has_a_limit()
+	test_broken_limits()
+	test_money_limit_against_pay()
 	test_chains_reach_scheduled_events()
 	test_code_events_must_exist()
 	test_code_flags_need_content()
@@ -47,9 +50,9 @@ func check(cond: bool, msg: String) -> void:
 		failures.append(msg)
 
 
-## The validator must print exactly these errors, in any order.
-func expect(what: String, want: Array) -> void:
-	var got: Array = EventValidator.new(data).validate()
+## The validator must print exactly these errors, in any order. counts: which ones to look at.
+func expect(what: String, want: Array, counts := func(_e): return true) -> void:
+	var got: Array = EventValidator.new(data).validate().filter(counts)
 	got.sort()
 	want = want.duplicate()
 	want.sort()
@@ -83,10 +86,14 @@ func test_shipped_content() -> void:
 	expect("the shipped events", [])
 
 
+## The cases use the fixture's own limits, so the Game Designer can change the real ones without
+## editing them. The shipped events only have to fit the real limits (OIN-161).
 func test_fixture_cases() -> void:
+	var shipped: Array = data.events.keys()
 	for c in fixture.cases:
+		data.balance.events.effect_limits = fixture.limits
 		add_event(c.set)
-		expect(c.name, c.errors)
+		expect(c.name, c.errors, func(e): return not (e.contains(", but the limit is ") and shipped.has(e.get_slice(".", 0))))
 
 
 ## The "good value" cases cover every condition and effect key, so a new key must be added there too.
@@ -97,6 +104,56 @@ func test_every_key_has_a_value_check() -> void:
 	var effects: Dictionary = _case("every effect key with a good value").get("choices.0.outcomes.0.effects", {})
 	for k in EventEngine.EFFECT_KEYS:
 		check(effects.has(k), "effect '%s' has no good value in %s" % [k, FIXTURE])
+
+
+## Every line in the limits table is needed: without it, a good value fails. So a limit under a
+## misspelt name is noticed here, and so is a new numeric effect nobody gave a limit. Only the names
+## in the table matter here, so any value the Game Designer picks is fine (OIN-161).
+func test_every_number_has_a_limit() -> void:
+	const ANY := [-1.0e9, 1.0e9]
+	const TOO_HIGH := [1.0e9, 1.0e9]
+	var effects: Dictionary = _case("every effect key with a good value").get("choices.0.outcomes.0.effects", {}).duplicate(true)
+	effects.force_evening = {"action": "study", "xp": 20}  # the fixture case uses the short form
+	var later := effects.duplicate(true)  # every effect again, as one that runs later
+	later.erase("open_screen")
+	effects.add_task.on_complete = later
+	var names: Array = data.balance.events.effect_limits.keys()
+	names.erase("_doc")
+	for k: String in [""] + names:
+		var limits := {}
+		for n in names:
+			limits[n] = ANY
+		limits.erase(k)
+		var want := "has no limit, add '%s' to balance.json events.effect_limits" % k
+		if k.begins_with("later."):  # without it, the direct limit counts
+			limits[k.trim_prefix("later.")] = TOO_HIGH
+			want = ".on_complete: %s" % k.trim_prefix("later.")
+		data.balance.events.effect_limits = limits
+		add_event({"choices.0.outcomes.0.effects": effects})
+		var got: Array = EventValidator.new(data).validate().filter(func(e): return e.begins_with("EV_TEST_BROKEN."))
+		if k == "":
+			check(got.is_empty(), "OIN-161 numbers with no limit: %s" % [got])
+		else:
+			check(got.any(func(e): return e.contains(want)), "OIN-161 the limit '%s' isn't used by any effect, got %s" % [k, got])
+		data.reload()
+
+
+func test_broken_limits() -> void:
+	data.balance.events.effect_limits.merge({"rep": [5, -5], "stress": [1], "energy": ["low", "high"], "debt": 6}, true)
+	var where := "balance.json events.effect_limits: "
+	expect("OIN-161 limits of the wrong shape", [where + "rep must be [lowest, highest], got [5,-5]",
+		where + "stress must be [lowest, highest], got [1]", where + "energy must be [lowest, highest], got [\"low\",\"high\"]",
+		where + "debt must be [lowest, highest], got 6"])
+
+
+## One event must not outweigh a week of normal work, for the worst paid player too (OIN-161).
+func test_money_limit_against_pay() -> void:
+	var lowest := INF
+	for id in data.employers:
+		lowest = minf(lowest, float(data.level_info(1).base_salary) * float(data.employers[id].salary_mult))
+	var week := lowest / 52.0 * float(data.b("pay.take_home"))
+	for amount in data.b("events.effect_limits.money"):
+		check(absf(amount) <= week, "OIN-161 the money limit %s is more than a week of the lowest take-home pay (%d)" % [amount, week])
 
 
 ## What the named fixture case changes.
@@ -207,11 +264,8 @@ func test_icons_match_ui_kit() -> void:
 
 ## The away screen falls back to "Away" for a kind it has no title for (OIN-80, G15).
 func test_skip_kinds_have_a_title() -> void:
-	var text := FileAccess.get_file_as_string("res://scripts/ui/modal_layer.gd")
-	var titles := RegEx.create_from_string("func _away\\(.*\\n\\tvar titles := \\{(.*)\\}").search(text)
-	check(titles != null, "G15 no titles in ModalLayer._away()")
 	for kind in EventEngine.SKIP_KINDS:
-		check(titles != null and titles.get_string(1).contains("\"%s\": " % kind), "G15 skip_days kind '%s' has no title in ModalLayer._away()" % kind)
+		check(data.strings.get("away", {}).get(kind) is String, "G15 skip_days kind '%s' has no title in strings/en.json, away" % kind)
 
 
 func test_events_without_a_cooldown() -> void:

@@ -1,7 +1,9 @@
 ## Autoloaded as `Game`. Owns the running Sim, the save file and player settings.
 ## One save slot at user://save.json (GDD 5.7), written at pipeline step 9 and after reviews.
-## Writes are atomic: save.json.tmp is written first, the previous save is kept as
-## save.json.bak, then the tmp file is renamed over save.json. Loading falls back to the .bak.
+## Writes are atomic: save.json.tmp is written and read back first, then the previous save is
+## kept as save.json.bak and the tmp file is renamed over save.json. Loading falls back to the
+## .bak. A full phone can't damage either copy, and a damaged save.json never replaces the .bak
+## (OIN-162). ARCHITECTURE.md section 7.
 extends Node
 
 signal sim_changed
@@ -17,17 +19,31 @@ const SETTINGS_PATH := "user://settings.json"
 var sim: Sim
 var settings_path := SETTINGS_PATH  # tests point this at a scratch file
 var saving_enabled := true  # off for dev autoplay so it never touches the player's save
+## Tests only: stop each write after this many bytes, as a full phone does. -1 is off.
+var simulate_full_disk_at := -1
+var _save_warned := false  # the player was told a save failed; cleared by the next good save
 var settings := {"auto_dismiss_standup": false, "reduce_motion": false, "music": 0.8, "sfx": 0.8, "text_speed": 1}
 ## OIN-33 N4: settings.json stores only the keys that differ from these defaults, so a new
 ## default in a later version reaches players who never changed that setting.
 const SETTINGS_VERSION := 2
 var settings_defaults := {}
+## Opens and errors for feedback reports (OIN-164). Opens are recorded only when the game itself
+## runs, not in test scenes.
+var play_log: PlayLog
 
 
 func _ready() -> void:
 	settings.auto_dismiss_standup = bool(Data.b("pacing.standup_auto_dismiss_default", false))  # OIN-27 5a
 	settings_defaults = settings.duplicate()
 	_load_settings()
+	play_log = PlayLog.new(Data.feedback)
+	OS.add_logger(play_log)
+	play_log.listening = true
+	play_log.load_file()
+	get_tree().process_frame.connect(func():
+		var scene := get_tree().current_scene
+		if scene != null and scene.scene_file_path == ProjectSettings.get_setting("application/run/main_scene"):
+			play_log.record_open(), CONNECT_ONE_SHOT)
 
 
 func has_save() -> bool:
@@ -68,19 +84,55 @@ func _load_from(path: String) -> Sim:
 func save_game() -> void:
 	if not saving_enabled or sim == null or sim.st.is_empty():
 		return
-	var f := FileAccess.open(TMP_PATH, FileAccess.WRITE)
-	if f == null:
-		return
-	f.store_string(Sim.save_json(sim.to_save()))
-	f.close()
+	var text := Sim.save_json(sim.to_save())
+	var on_disk := FileAccess.get_file_as_bytes(SAVE_PATH) if FileAccess.file_exists(SAVE_PATH) else PackedByteArray()
+	if on_disk == text.to_utf8_buffer():
+		return  # nothing changed (pause then shutdown): keep the older .bak (OIN-133 point 1)
+	if _replace_save(text):
+		_save_warned = false
+	elif not _save_warned and not toast.get_connections().is_empty():
+		_save_warned = true  # once per run of failures, and only when someone shows it
+		toast.emit(Data.s("system.save_failed"))
+
+
+## OIN-162: nothing existing is touched until the new file is written and read back. Then each
+## step is one rename, so at every moment a good save.json or a good .bak is on disk.
+func _replace_save(text: String) -> bool:
+	if not _write_checked(TMP_PATH, text):
+		return false
 	var tmp := ProjectSettings.globalize_path(TMP_PATH)
 	var main := ProjectSettings.globalize_path(SAVE_PATH)
 	var bak := ProjectSettings.globalize_path(BAK_PATH)
-	if FileAccess.file_exists(SAVE_PATH):
-		if FileAccess.file_exists(BAK_PATH):
-			DirAccess.remove_absolute(bak)
-		DirAccess.rename_absolute(main, bak)
-	DirAccess.rename_absolute(tmp, main)
+	# Only a save that loads may become the .bak. A damaged one (cut off by an older build on a
+	# full phone, say) is replaced and the good .bak stays.
+	if _load_from(SAVE_PATH) != null and not _rename(main, bak):
+		DirAccess.remove_absolute(tmp)
+		return false
+	if not _rename(tmp, main):
+		DirAccess.remove_absolute(tmp)  # save.json may be gone now, but the .bak is good
+		return false
+	return true
+
+
+## Writes `text` to `path` and reads it back. On any failure the partial file is deleted.
+func _write_checked(path: String, text: String) -> bool:
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f == null:
+		return false
+	var ok := f.store_string(text if simulate_full_disk_at < 0 else text.left(simulate_full_disk_at))
+	f.close()
+	if ok and FileAccess.get_file_as_bytes(path) == text.to_utf8_buffer():
+		return true
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	return false
+
+
+## rename() replaces the target in one step on macOS, iOS, Android and Linux. If a platform
+## refuses to replace it, delete the target first: the file being moved is still good meanwhile.
+func _rename(from: String, to: String) -> bool:
+	if DirAccess.rename_absolute(from, to) == OK:
+		return true
+	return FileAccess.file_exists(to) and DirAccess.remove_absolute(to) == OK and DirAccess.rename_absolute(from, to) == OK
 
 
 func export_save() -> String:
@@ -118,9 +170,10 @@ func save_settings() -> void:
 	for k in settings:
 		if not settings_defaults.has(k) or settings[k] != settings_defaults[k]:
 			out[k] = settings[k]
-	var f := FileAccess.open(settings_path, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(out))
+	# Same rule as the save: a failed write never damages the settings already on disk.
+	var tmp := settings_path + ".tmp"
+	if _write_checked(tmp, JSON.stringify(out)):
+		_rename(ProjectSettings.globalize_path(tmp), ProjectSettings.globalize_path(settings_path))
 
 
 func _load_settings() -> void:
@@ -147,3 +200,11 @@ func _load_settings() -> void:
 func _notification(what: int) -> void:
 	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_EXIT_TREE]:
 		save_game()
+	if play_log != null:
+		match what:
+			NOTIFICATION_APPLICATION_PAUSED: play_log.mark_active()
+			NOTIFICATION_APPLICATION_RESUMED: play_log.record_resume()
+			NOTIFICATION_EXIT_TREE:
+				if play_log.listening:  # tests send this notification by hand too
+					play_log.listening = false
+					OS.remove_logger(play_log)

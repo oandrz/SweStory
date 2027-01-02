@@ -36,6 +36,7 @@ func _init() -> void:
 	test_oin27_settled_weekend()
 	test_save_migration_v1()
 	test_save_migration_v1_pre_oin27()
+	test_save_v2_from_0_1_8()
 	test_save_version_refused()
 	test_oin75_choices_reordered()
 	test_oin75_choice_reworded_or_removed()
@@ -45,7 +46,15 @@ func _init() -> void:
 	test_oin79_hint_rules()
 	test_oin80_effect_texts_and_skip_kind()
 	test_oin90_task_titles()
+	test_oin168_string_keys_exist()
+	test_oin168_placeholders()
+	test_oin168_keys_built_in_code()
+	test_oin168_no_text_in_code()
+	test_oin168_old_words_are_gone()
 	test_frame_stats()
+	test_oin164_feedback_report()
+	test_oin164_feedback_log()
+	test_oin164_play_log()
 	for f in failures:
 		printerr("FAIL: ", f)
 	print("%d checks passed, %d failed" % [passed, failures.size()])
@@ -177,7 +186,7 @@ func test_burnout() -> void:
 	check(int(sim.st.quarter_counters.burnouts) == 1, "burnout not counted")
 	var start := int(sim.st.day)
 	play_days(sim, p[1], 4)
-	check(sim.st.employment.skip_kind == "", "burnout did not end")
+	check(sim.st.employment.skip_kind != "burnout", "burnout did not end")  # an event may have started a day off (OIN-161)
 	check(int(sim.st.day) >= start + 4, "days did not pass")
 	# Second burnout in the quarter -> Extended Leave.
 	var q0 := sim.quarter_abs()
@@ -185,7 +194,7 @@ func test_burnout() -> void:
 	if sim.quarter_abs() == q0 and int(sim.st.quarter_counters.burnouts) == 2:
 		check(sim.st.employment.skip_kind == "extended" and int(sim.st.employment.skip_days_left) == 10, "extended leave did not start")
 	play_days(sim, p[1], 12)
-	check(sim.st.employment.skip_kind == "", "extended leave did not end")
+	check(sim.st.employment.skip_kind != "extended", "extended leave did not end")
 
 
 # GDD 3.9 PIP -> Let Go -> unemployed -> re-hired.
@@ -622,7 +631,8 @@ func test_oin27_pacing() -> void:
 	var sim: Sim = p[0]
 	var bot: BalancedBot = p[1]
 	var seen := {}
-	var notable_by_wd := {}
+	var midweek := 0  # Tue and Wed. Any single one can be notable, for example a level-up, so count them (OIN-161).
+	var midweek_ribbons := 0
 	var guard := 0
 	while int(sim.st.day) < 40 and guard < 5000:
 		var m := sim.current_modal()
@@ -630,7 +640,9 @@ func test_oin27_pacing() -> void:
 			seen[m.type] = int(seen.get(m.type, 0)) + 1
 			if m.type == "end_of_day":
 				var wd := int(m.day) % 5
-				notable_by_wd[wd] = bool(notable_by_wd.get(wd, false)) or bool(m.notable)
+				if wd in [1, 2]:
+					midweek += 1
+					midweek_ribbons += 0 if bool(m.notable) else 1
 				if wd == 4:
 					check(bool(m.notable), "Friday End of Day is not notable")
 			if m.type == "standup":
@@ -640,7 +652,7 @@ func test_oin27_pacing() -> void:
 		guard += 1
 	check(int(seen.get("weekend", 0)) >= 7, "no merged Weekend screen")
 	check(int(seen.get("week_summary", 0)) == 0 and int(seen.get("weekend_intro", 0)) == 0, "old weekend screens still shown")
-	check(not bool(notable_by_wd.get(1, true)) or not bool(notable_by_wd.get(2, true)), "every midweek End of Day is notable")
+	check(midweek_ribbons * 2 > midweek, "only %d of %d midweek End of Days are ribbons" % [midweek_ribbons, midweek])
 	check(bool(data.b("pacing.standup_auto_dismiss_default")), "standup auto-dismiss default not on")
 
 
@@ -657,44 +669,54 @@ func test_oin33_eod_calendar() -> void:
 			seen += 1
 			check(int(sim.st.day) == int(m.day), "N1: day %d shown during End of Day for day %d" % [int(sim.st.day), int(m.day)])
 			check(sim.calendar_label() == String(m.label), "N1: HUD '%s' != End of Day '%s'" % [sim.calendar_label(), m.label])
-			check(sim.calendar_label().ends_with(" - " + String(data.strings.blocks[3])), "N1: HUD not on Evening: " + sim.calendar_label())
+			check(sim.calendar_label().ends_with(" " + String(data.strings.blocks[3])), "N1: HUD not on Evening: " + sim.calendar_label())
 		if not bot.step():
 			break
 		guard += 1
 	check(seen >= 20, "N1: too few End of Day sheets seen (%d)" % seen)
 
 
-# OIN-135: reloading any autosave (a hard kill right after it) plays the rest of that day
-# exactly once: one End of Day for the saved day, not a replayed _day_end.
+# OIN-135: a hard kill right after any autosave loses and repeats nothing. One game never stops,
+# the other is killed and reloaded at every autosave, and both must write the same autosaves. A day
+# end that replays on reload shows up as a second or a different save. What happens on each day
+# doesn't matter, so new events can't break this by chance (OIN-161).
 func test_oin135_autosave_reload_once() -> void:
-	var p := fresh(135)
-	var sim: Sim = p[0]
-	var bot: BalancedBot = p[1]
+	const DAYS := 65  # covers weekends, Sprint Reviews and two quarter ends
+	var unstopped := _autosaves(DAYS, false)
+	var reloaded := _autosaves(DAYS, true)
+	check(unstopped.size() == DAYS, "OIN-135: %d autosaves in %d days" % [unstopped.size(), DAYS])
+	for i in DAYS:
+		if i >= unstopped.size() or i >= reloaded.size() or unstopped[i] != reloaded[i]:
+			check(false, "OIN-135: autosave %d of %d is different when the game is reloaded at every autosave" % [i + 1, DAYS])
+			break  # every save after the first difference is different too
+
+
+## The first `count` autosaves of a bot game. With reload, each one is loaded into a new Sim as soon
+## as it's written, the way Game.continue_game() does it after the app was killed.
+func _autosaves(count: int, reload: bool) -> Array:
+	var bot: BalancedBot = fresh(135)[1]
 	var saves: Array = []
-	sim.autosave_requested.connect(func(): saves.append(Sim.save_json(sim.to_save())))
-	bot.play_until_day(65)  # covers weekends, Sprint Reviews and two quarter ends
-	check(saves.size() >= 40, "OIN-135: too few autosaves (%d)" % saves.size())
-	for s in saves:
-		var d = JSON.parse_string(s)
-		var day := int(d.day)
-		check(String(d.stage) != "day_end", "OIN-135: day %d autosaved in stage day_end" % day)
-		var sim2 := Sim.new(data)
-		if not sim2.load_save(d):
-			check(false, "OIN-135: day %d autosave did not load" % day)
-			continue
-		var bot2 := BalancedBot.new(sim2, "balanced", 135)
-		var eods := 0
-		var last = null
-		var guard := 0
-		while not (int(sim2.st.day) > day and sim2.st.stage == "day_start") and guard < 5000:
-			var m := sim2.current_modal()
-			if m.get("type") == "end_of_day" and int(m.day) == day and not is_same(m, last):
-				eods += 1
-				last = m
-			if not bot2.step():
-				break
-			guard += 1
-		check(eods == 1, "OIN-135: day %d reload showed %d End of Day sheets" % [day, eods])
+	_collect_saves(bot.sim, saves)
+	var guard := 0
+	while saves.size() < count and guard < 5000:
+		guard += 1
+		var before := saves.size()
+		if not bot.step():
+			break
+		while reload and saves.size() > before and before < count:
+			before += 1
+			saves.resize(before)  # the kill comes right after the first autosave of this step
+			var sim := Sim.new(data)  # a killed app keeps nothing but the save
+			_collect_saves(sim, saves)
+			check(sim.load_save(JSON.parse_string(saves[-1])), "OIN-135: autosave %d did not load" % before)
+			bot.sim = sim
+			sim.advance()
+	return saves.slice(0, count)
+
+
+func _collect_saves(sim: Sim, saves: Array) -> void:
+	var ref: WeakRef = weakref(sim)  # a Sim whose own signal holds it would never be freed
+	sim.autosave_requested.connect(func(): saves.append(Sim.save_json(ref.get_ref().to_save())))
 
 
 # OIN-27 5c: a pre-change save made mid-weekend (no weekend.settled) settles exactly once at weekend end.
@@ -788,6 +810,29 @@ func test_save_migration_v1_pre_oin27() -> void:
 	check(play_days(sim, bot, 15), "pre-OIN-27: bot got stuck after migration")
 	check(int(sim.st.day) >= day0 + 15, "pre-OIN-27: did not play on")
 	check_roundtrip(sim, "pre-OIN-27 after 15 days")
+
+
+## OIN-161: a real save written by v0.1.8 (tools/dev/make_save_fixture.gd), mid-sprint with an event
+## card open. It loads unchanged, saves back byte for byte, and plays on. When SAVE_VERSION goes to
+## 3, this becomes the v2 -> v3 migration test: replace the byte-for-byte check with checks on what
+## the migration writes.
+func test_save_v2_from_0_1_8() -> void:
+	var d := load_fixture("save_v2.json")
+	# What the fixture is for. If it's ever made again, pick a moment that still has all of this.
+	check(int(d.version) == 2 and String(d.stage) == "block_action" and bool(d.sprint.active), "save_v2: not a v2 save in a sprint")
+	check(d.flags.has("mentor") and d.flags.has("theo_owes") and not d.event_state.cooldowns.is_empty() and not d.event_state.limits.is_empty(), "save_v2: no flags or used events")
+	check(not d.forced_blocks.is_empty() and not d.forced_rewards.is_empty(), "save_v2: no booked blocks or reward waiting")
+	var sim := Sim.new(data)
+	if not sim.load_save(d):
+		check(false, "save_v2 did not load")
+		return
+	check(Sim.save_json(sim.to_save()) == FileAccess.get_file_as_string(FIXTURES + "save_v2.json"), "save_v2: load -> save is not byte-identical to the file v0.1.8 wrote")
+	check(sim.current_modal().get("type") == "event" and sim.current_modal().get("id") == "EV_DL_SCOPE_CREEP", "save_v2: open event card lost")
+	var day0 := int(sim.st.day)
+	var bot := BalancedBot.new(sim, "balanced", 1078)
+	check(play_days(sim, bot, 15), "save_v2: bot got stuck")
+	check(int(sim.st.day) >= day0 + 15, "save_v2: did not play on")
+	check_roundtrip(sim, "save_v2 after 15 days")
 
 
 ## OIN-46: a save from a newer build, or with no or a garbage version, is refused without touching state.
@@ -950,48 +995,48 @@ func test_oin79_shipped_hints() -> void:
 	var sim: Sim = fresh(79)[0]
 	for row in [
 		# Mixed, by chance.
-		["EV_CR_47_COMMENTS", "Propose a linter", "Arc+ Debt- Rep+/-"],
-		["EV_DL_DEMO_DAY", "Fake it with a mock", "Debt+ Rep+/-"],
-		["EV_MTG_ALL_HANDS", "Ask about snacks", "S- Rep+/-"],
+		["EV_CR_47_COMMENTS", "Propose a linter", "Architecture +  Tech Debt -  Rep ?"],
+		["EV_DL_DEMO_DAY", "Fake it with a mock", "Tech Debt +  Rep ?"],
+		["EV_MTG_ALL_HANDS", "Ask about snacks", "Stress -  Rep ?"],
 		# Mixed, behind a skill check.
-		["EV_MTG_ALL_HANDS", "Ask about the roadmap", "Rep+/- Clout+ S+"],
-		["EV_TEAM_REORG_RUMOR", "Ask Marisol directly", "S+/-"],
-		["EV_ONCALL_PAGE_3AM", "Dive in solo", "E- S+ Rep+/- Dbg+"],
-		["EV_PERF_CREDIT_TAKEN", "Clarify in the channel", "Rep+/- S+"],
-		["EV_CR_STYLE_WAR", "Call a vote, move on", "Rep+ S+/-"],
-		["EV_MTG_COULD_BE_A_MESSAGE", "Suggest async updates", "Rep+/-"],
+		["EV_MTG_ALL_HANDS", "Ask about the roadmap", "Rep ?  Clout +  Stress +"],
+		["EV_TEAM_REORG_RUMOR", "Ask Marisol directly", "Stress ?"],
+		["EV_ONCALL_PAGE_3AM", "Dive in solo", "Energy -  Stress +  Rep ?  Debugging +"],
+		["EV_PERF_CREDIT_TAKEN", "Clarify in the channel", "Rep ?  Stress +"],
+		["EV_CR_STYLE_WAR", "Call a vote, move on", "Rep +  Stress ?"],
+		["EV_MTG_COULD_BE_A_MESSAGE", "Suggest async updates", "Rep ?"],
 		# Only some outcomes touch the stat.
-		["EV_BUG_FRIDAY", "Quietly log off", "S- Rep-?"],
-		["EV_ONCALL_PAGE_3AM", "Snooze and hope", "Rep-? S+?"],
-		["EV_BUG_WORKS_LOCALLY", "Say staging is broken", "S- Rep-?"],
-		["EV_PERF_SELF_REVIEW", "Oversell a little", "Rep-?"],
-		["EV_PERF_CREDIT_TAKEN", "Talk to Callum privately", "Com+ Rep+?"],
-		["EV_CR_LGTM", "Review it carefully", "Cod+ Dbg+ Rep+?"],
-		["EV_DL_HOTFIX_FRIDAY", "Ship the hotfix now", "S+ Rep-?"],
-		["EV_MTG_COULD_BE_A_MESSAGE", "Attend and multitask", "Rep-?"],
-		["EV_DEBT_COMES_DUE", "Patch over it", "Debt+ Rep-?"],
-		["EV_WB_OFFICE_CAT", "Gently relocate Null", "Rep+?"],
+		["EV_BUG_FRIDAY", "Quietly log off", "Stress -  Rep -?"],
+		["EV_ONCALL_PAGE_3AM", "Snooze and hope", "Rep -?  Stress +?"],
+		["EV_BUG_WORKS_LOCALLY", "Say staging is broken", "Stress -  Rep -?"],
+		["EV_PERF_SELF_REVIEW", "Oversell a little", "Rep -?"],
+		["EV_PERF_CREDIT_TAKEN", "Talk to Callum privately", "Communication +  Rep +?"],
+		["EV_CR_LGTM", "Review it carefully", "Coding +  Debugging +  Rep +?"],
+		["EV_DL_HOTFIX_FRIDAY", "Ship the hotfix now", "Stress +  Rep -?"],
+		["EV_MTG_COULD_BE_A_MESSAGE", "Attend and multitask", "Rep -?"],
+		["EV_DEBT_COMES_DUE", "Patch over it", "Tech Debt +  Rep -?"],
+		["EV_WB_OFFICE_CAT", "Gently relocate Null", "Rep +?"],
 		# Certain, with and without a check.
-		["EV_CR_47_COMMENTS", "Address every one", "Cod+ Com+ S+ Rep+"],
-		["EV_CR_47_COMMENTS", "Hop on a quick call", "Rep+ Com+ S+"],
-		["EV_CR_LGTM", "Approve", "Rep+"],
+		["EV_CR_47_COMMENTS", "Address every one", "Coding +  Communication +  Stress +  Rep +"],
+		["EV_CR_47_COMMENTS", "Hop on a quick call", "Rep +  Communication +  Stress +"],
+		["EV_CR_LGTM", "Approve", "Rep +"],
 	]:
 		var hint := _card_hint(sim, row[0], row[1])
 		check(hint == row[2], "OIN-79 %s '%s': hint is '%s', not '%s'" % [row[0], row[1], hint, row[2]])
 
-	# Every shipped hint fits its button: 248 px wide, with the text 6 px in (modal_layer.gd).
+	# No entry is wider than its button (242 px of text), so the event card can always break a long
+	# hint between two of them. tools/tests/text_fit_test.gd checks the cards themselves.
 	var font: Font = load("res://art/fonts/desk9.fnt")
 	for id in data.event_order:
 		for c in data.events[id].choices:
-			var v := sim.events.choice_view(c)
-			var line: String = ("Uses block  " if v.uses_block else "") + v.hint
-			var width := font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x
-			check(width <= 242, "OIN-79 %s: hint '%s' is %d px wide" % [id, line, width])
+			for entry: String in sim.events.choice_view(c).hint.split(EventEngine.HINT_GAP):
+				var width := font.get_string_size(entry, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+				check(width <= 242, "OIN-79 %s: hint entry '%s' is %d px wide" % [id, entry, width])
 
 
 func test_oin79_hint_if_else() -> void:
 	var sim: Sim = fresh(79)[0]
-	for row in [[3, "Com+ Rep-"], [4, "Com+ Rep+"]]:
+	for row in [[3, "Communication +  Rep -"], [4, "Communication +  Rep +"]]:
 		sim.st.skills.com.lvl = row[0]
 		check(sim.skill("com") == row[0], "OIN-79 could not set Communication to %d" % row[0])
 		var rng_before: int = sim.rng.state
@@ -1007,19 +1052,19 @@ func test_oin79_hint_rules() -> void:
 	var either := func(a: Dictionary, b: Dictionary) -> Array:
 		return [{"chance": 0.5, "text": "", "effects": a}, {"chance": 0.5, "text": "", "effects": b}]
 	for row in [
-		["zero is left out", certain.call({"stress": 0, "rep": 2, "xp": {"cod": 0}}), "Rep+"],
-		["zero in one outcome is no change", either.call({"rep": 0}, {"rep": 2}), "Rep+?"],
-		["XP loss", certain.call({"xp": {"cod": -5}}), "Cod-"],
-		["mixed XP", either.call({"xp": {"cod": 5}}, {"xp": {"cod": -5}}), "Cod+/-"],
-		["both energy effects share a label", certain.call({"energy": -5, "next_morning_energy": -5}), "E-"],
+		["zero is left out", certain.call({"stress": 0, "rep": 2, "xp": {"cod": 0}}), "Rep +"],
+		["zero in one outcome is no change", either.call({"rep": 0}, {"rep": 2}), "Rep +?"],
+		["XP loss", certain.call({"xp": {"cod": -5}}), "Coding -"],
+		["mixed XP", either.call({"xp": {"cod": 5}}, {"xp": {"cod": -5}}), "Coding ?"],
+		["both energy effects share a label", certain.call({"energy": -5, "next_morning_energy": -5}), "Energy -"],
 		["mixed wins over maybe", [{"chance": 0.3, "effects": {"rep": 1}}, {"chance": 0.3, "effects": {"rep": -1}},
-			{"chance": 0.4, "effects": {}}], "Rep+/-"],
+			{"chance": 0.4, "effects": {}}], "Rep ?"],
 		["limit drops the last XP first", certain.call({"xp": {"cod": 5, "dbg": 5}, "rep": 1, "stress": 1, "debt": 1}),
-			"Cod+ Rep+ S+ Debt+"],
+			"Coding +  Rep +  Stress +  Tech Debt +"],
 		["limit drops the last stat when no XP is left",
-			certain.call({"rep": 1, "stress": 1, "energy": 1, "money": 1, "debt": 1}), "Rep+ S+ E+ $+"],
+			certain.call({"rep": 1, "stress": 1, "energy": 1, "money": 1, "debt": 1}), "Rep +  Stress +  Energy +  Money +"],
 		["limit keeps uncertain entries", either.call({"rep": 1, "stress": 1, "energy": 1, "money": 1, "xp": {"cod": 5}},
-			{"rep": 1, "stress": 1, "energy": 1, "money": -1}), "Rep+ S+ $+/- Cod+?"],
+			{"rep": 1, "stress": 1, "energy": 1, "money": -1}), "Rep +  Stress +  Money ?  Coding +?"],
 	]:
 		var hint: String = sim.events.choice_view({"text": "x", "outcomes": row[1]}).hint
 		check(hint == row[2], "OIN-79 %s: hint is '%s', not '%s'" % [row[0], hint, row[2]])
@@ -1047,6 +1092,7 @@ func test_oin90_task_titles() -> void:
 		var sim: Sim = pair[0]
 		var last_day := -1
 		var twice := ""
+		var used_up := {}
 		while int(sim.st.day) < 120 and twice == "":
 			var m := sim.current_modal()
 			if String(m.get("type", "")) == "planning" and int(sim.st.day) != last_day:
@@ -1054,7 +1100,7 @@ func test_oin90_task_titles() -> void:
 				plans += 1
 				if not sim.st.sprint.tasks.is_empty() or m.cards.any(func(c): return c.get("caught", false) or c.get("keep", false)):
 					with_kept += 1
-			twice = _repeated_title(sim)
+			twice = _repeated_title(sim, used_up)
 			if not pair[1].step():
 				break
 		check(twice == "", "OIN-90 seed %d day %d: '%s' listed twice" % [seed_value, int(sim.st.day), twice])
@@ -1082,8 +1128,9 @@ func test_oin90_task_titles() -> void:
 
 
 ## A pool title that is on two of the tasks the player can see now (planning cards, sprint, backlog)
-## while its type still had a title to spare, or "".
-func _repeated_title(sim: Sim) -> String:
+## while its type still had a title to spare, or "". A type goes in `used_up` once it ran out: a
+## repeat made then can stay after a title frees up, so that type isn't checked again (OIN-161).
+func _repeated_title(sim: Sim, used_up := {}) -> String:
 	var tasks: Array = sim.st.sprint.tasks + sim.st.sprint.backlog
 	var m := sim.current_modal()
 	if String(m.get("type", "")) == "planning":
@@ -1091,7 +1138,9 @@ func _repeated_title(sim: Sim) -> String:
 	var titles := tasks.map(func(t): return String(t.title))
 	for type in data.tasks:
 		var pool: Array = data.tasks[type]
-		if not pool.all(func(title): return titles.has(title)):
+		if pool.all(func(title): return titles.has(title)):
+			used_up[type] = true
+		if not used_up.has(type):
 			for title in pool:
 				if titles.count(title) > 1:
 					return title
@@ -1112,3 +1161,348 @@ func test_frame_stats() -> void:
 	check(absf(fs.worst_ms() - 2500.0) < 0.01, "frame_stats: stall is the worst frame")
 	fs.reset()
 	check(fs.frames == 0 and fs.slow_frames == 0 and fs.worst_ms() == 0.0 and fs.low_fps() == 0.0, "frame_stats: reset clears everything")
+
+
+# OIN-164: the feedback report carries no typed name, its save still loads, and the real
+# save is not touched.
+func test_oin164_feedback_report() -> void:
+	var sim := Sim.new(data)
+	sim.new_game("Zed", {"skin": 0, "hair": 0, "shirt": 0}, 164)
+	BalancedBot.new(sim, "balanced", 164).play_until_day(40)
+	var real := Sim.save_json(sim.to_save())
+	sim.log_lines.append("[Y1] zed pressed Code")
+	var log := FeedbackReport.log_text(["2027-01-09 19:42 opened"], ["ERROR boom, Zed"], sim.log_lines, "Zed", [], data.feedback)
+	var save := FeedbackReport.scrub_save(real)
+	var report := FeedbackReport.build("Loved it", "0.1.8, macOS, release build", log, save)
+	check(RegEx.create_from_string("(?i)(?<![a-z])zed(?![a-z])").search(report) == null, "OIN-164: the typed name is in the report")
+	check(report.begins_with(FeedbackReport.TITLE + "\nVersion: 0.1.8"), "OIN-164: the report doesn't start with the title and version")
+	check(report.find("Message:\nLoved it") < report.find("Log:\n") and report.find("Log:\n") < report.find(FeedbackReport.SAVE_START), "OIN-164: message, log and save are out of order")
+	var sent := FeedbackReport.save_from(report)
+	var d = JSON.parse_string(sent)
+	check(d is Dictionary, "OIN-164: the save in the report is not JSON")
+	var loaded := Sim.new(data)
+	check(d is Dictionary and loaded.load_save(d), "OIN-164: the save in the report doesn't load")
+	check(String(loaded.st.player.name) == FeedbackReport.PLAYER_STAND_IN, "OIN-164: the loaded save's name is not Player")
+	check(int(loaded.st.day) == int(sim.st.day) and is_equal_approx(loaded.money(), sim.money()), "OIN-164: the loaded save lost progress")
+	check(Sim.save_json(sim.to_save()) == real and String(sim.st.player.name) == "Zed", "OIN-164: building the report changed the real save")
+	# Markers typed into the message can't hide the real save.
+	var tricky := FeedbackReport.build("%s\n{}\n%s" % [FeedbackReport.SAVE_START, FeedbackReport.SAVE_END], "v", "", save)
+	check(FeedbackReport.save_from(tricky) == save, "OIN-164: markers in the message fooled save_from()")
+	check(FeedbackReport.save_from(real) == real, "OIN-164: save_from() changed a plain save")
+	# Left out.
+	var bare := FeedbackReport.build("Hi", "v", "", "")
+	check(bare.contains("Log: left out") and bare.contains("Save: left out") and not bare.contains(FeedbackReport.SAVE_START), "OIN-164: a left-out log or save is still in the report")
+	check(FeedbackReport.scrub_save("not json") == "", "OIN-164: scrub_save() accepted a non-save")
+	# Names with regex characters, and an empty name.
+	check(FeedbackReport.scrub_text("hi a.b and axb", "a.b", []) == "hi Player and axb", "OIN-164: a name with a dot matched too much")
+	check(FeedbackReport.scrub_text("hi (x)", "(x)", []) == "hi Player", "OIN-164: a name with brackets was not removed")
+	check(FeedbackReport.scrub_text("same", "", []) == "same", "OIN-164: an empty name changed the text")
+	check(FeedbackReport.scrub_text("Zedd met zed", "Zed", []) == "Zedd met Player", "OIN-164: the name matched inside a longer word")
+	# OIN-194: a name that is also part of an id leaves ids whole, in the log and in the save.
+	check(FeedbackReport.scrub_text("[Y1] event EV_BUG_FRIDAY, block_start. Bug said hi", "Bug", []) == "[Y1] event EV_BUG_FRIDAY, block_start. Player said hi",
+		"OIN-194: the log scrub rewrote an id: " + FeedbackReport.scrub_text("[Y1] event EV_BUG_FRIDAY, block_start. Bug said hi", "Bug", []))
+	for n in ["Block", "Bug", "Mid", "Startup", "1"]:
+		var s2 := Sim.new(data)
+		s2.new_game(n, {"skin": 0, "hair": 0, "shirt": 0}, 164)
+		BalancedBot.new(s2, "balanced", 164).play_until_day(44)  # day 44: a meeting_slots entry holds a lone 1
+		var real2: Dictionary = JSON.parse_string(Sim.save_json(s2.to_save()))
+		var sent2 = JSON.parse_string(FeedbackReport.scrub_save(Sim.save_json(s2.to_save())))
+		real2.player.name = FeedbackReport.PLAYER_STAND_IN
+		check(sent2 is Dictionary and Sim.save_json(Sim.normalize(sent2)) == Sim.save_json(Sim.normalize(real2)),
+			"OIN-194: with the name '%s' the sent save differs from the real one by more than player.name" % n)
+	# The save stores the typed name in one place only. If this fails, something new stores
+	# it, and scrub_save() must learn that place too.
+	var s3 := Sim.new(data)
+	s3.new_game("Qvzx", {"skin": 0, "hair": 0, "shirt": 0}, 7)
+	BalancedBot.new(s3, "balanced", 7).play_until_day(120)
+	check(Sim.save_json(s3.to_save()).count("Qvzx") == 1, "OIN-194: the save stores the typed name in more than one place")
+	check(not "\n".join(s3.log_lines).contains("Qvzx"), "OIN-194: the game log holds the typed name")
+
+
+# OIN-164: the log has no private paths or email addresses, lines are cut, and errors and
+# steps stay under the limit.
+func test_oin164_feedback_log() -> void:
+	var t := FeedbackReport.scrub_text("open /Users/alice/Library/x and /home/bob/y and C:\\Users\\carol\\z and /opt/data/app/save.json mail a.b@c.io",
+		"", ["/opt/data/app"])
+	for bad in ["alice", "bob", "carol", "/opt/data", "a.b@c.io"]:
+		check(not t.contains(bad), "OIN-164: '%s' is still in the scrubbed log: %s" % [bad, t])
+	check(t.contains("~/save.json"), "OIN-164: a private folder was not shortened to ~")
+	var limits := {"log_max_chars": 600, "line_max_chars": 50}
+	var errors: Array = []
+	var steps: Array = []
+	for i in 40:
+		errors.append("error %d %s" % [i, "x".repeat(80)])
+		steps.append("step %d %s" % [i, "y".repeat(80)])
+	var log := FeedbackReport.log_text([], errors, steps, "", [], limits)
+	var body := log.get_slice("Errors and warnings:\n", 1)
+	check(body.length() <= 600 + 40, "OIN-164: errors and steps are %d letters, over the 600 limit" % body.length())
+	for line in log.split("\n"):
+		check(line.length() <= 50, "OIN-164: a log line is longer than line_max_chars: " + line)
+	check(log.contains("error 39") and not log.contains("step 0 "), "OIN-164: the newest lines were dropped instead of the oldest")
+	check(log.contains("Opened the game:\n" + FeedbackReport.NO_LINES), "OIN-164: an empty opens list doesn't say none")
+	# Real limits: a full log fits the 2,000-letter cap plus 60 opens.
+	var opens: Array = []
+	for i in int(data.feedback.opens_kept):
+		opens.append("2027-01-%02d 19:42 came back" % (i % 28 + 1))
+	var full := FeedbackReport.log_text(opens, errors, steps, "", [], data.feedback)
+	check(full.length() <= int(data.feedback.log_max_chars) + int(data.feedback.opens_kept) * (int(data.feedback.line_max_chars) + 1) + 80,
+		"OIN-164: the full log is %d letters" % full.length())
+
+
+# OIN-164: PlayLog keeps two weeks of opens across runs, counts a return from the background
+# only after the gap, and catches errors.
+func test_oin164_play_log() -> void:
+	var path := "user://test_play_log.json"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	var pl := PlayLog.new(data.feedback)
+	pl.path = path
+	var t0 := float(Time.get_unix_time_from_datetime_string("2027-01-01T09:00:00"))
+	for i in 70:
+		pl.record_open(t0 + i * 6 * 3600)  # four a day for 17.5 days
+	check(pl.opens.size() == int(data.feedback.opens_kept), "OIN-164: PlayLog kept %d opens" % pl.opens.size())
+	check(RegEx.create_from_string("^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2} opened$").search(String(pl.opens[0])) != null, "OIN-164: open line format: " + String(pl.opens[0]))
+	var last := t0 + 69 * 6 * 3600
+	pl.mark_active(last + 60)
+	pl.record_resume(last + 60 + 5 * 60)  # five minutes away
+	check(pl.opens.size() == 60 and String(pl.opens[-1]).ends_with("opened"), "OIN-164: a short trip to another app counted as a visit")
+	pl.mark_active(last + 600)
+	pl.record_resume(last + 600 + 3 * 3600)
+	check(String(pl.opens[-1]).ends_with("came back"), "OIN-164: coming back after hours was not recorded")
+	var again := PlayLog.new(data.feedback)
+	again.path = path
+	again.load_file()
+	check(again.opens == pl.opens, "OIN-164: opens were not kept in the file")
+	# Days between the first and last kept open: at least two weeks.
+	var first_day := Time.get_unix_time_from_datetime_string(String(again.opens[0]).left(10))
+	var last_day := Time.get_unix_time_from_datetime_string(String(again.opens[-1]).left(10))
+	check((last_day - first_day) / 86400 >= 14, "OIN-164: the opens kept cover under two weeks")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	OS.add_logger(pl)
+	push_error("feedback test error")
+	printerr("feedback test printerr")
+	print("feedback test print")
+	OS.remove_logger(pl)
+	var errs := pl.errors()
+	check(errs.size() == 2 and String(errs[0]).contains("feedback test error") and String(errs[1]).contains("feedback test printerr"),
+		"OIN-164: PlayLog caught %s" % str(errs))
+	check(String(errs[0]).contains("res://tools/run_tests.gd:"), "OIN-164: push_error doesn't point at the script: " + String(errs[0]))
+	# OIN-194 nits: a return with no earlier open isn't a visit, and a name crossing the line
+	# cut is scrubbed before the cut.
+	var fresh_log := PlayLog.new(data.feedback)
+	fresh_log.path = path
+	fresh_log.record_resume(t0)
+	check(fresh_log.opens.is_empty(), "OIN-194: a resume with no open before it was logged")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	fresh_log._add_error("x".repeat(154) + " Alexander crashed")  # the 160 cut falls inside the name
+	var cut := FeedbackReport.log_text([], fresh_log.errors(), [], "Alexander", [], data.feedback)
+	check(not cut.contains("Alexa"), "OIN-194: part of the name survived the line cut: " + cut)
+
+
+## OIN-168: data.gd's s() shows the key itself when a string is missing, so every key the scripts
+## ask for must be in strings/en.json. A key that is only the start of one ("avatar." + key) must
+## be a group there.
+func test_oin168_string_keys_exist() -> void:
+	var literal := RegEx.create_from_string("\"([^\"]*)\"")
+	var found := 0
+	for path in _script_files():
+		var code := FileAccess.get_file_as_string(path)
+		for call_name in [".s(", "UIKit.count("]:
+			var at := code.find(call_name)
+			while at >= 0:
+				var is_first := true
+				for m in literal.search_all(_call_arguments(code, at + call_name.length() - 1)):
+					var key := m.get_string(1)
+					if not key.contains("."):
+						continue
+					found += 1
+					var is_group := key.ends_with(".") or key.contains("%")
+					var want: Variant = _string_at(key.get_slice("%", 0).trim_suffix("."))
+					check(want is Dictionary if is_group else want is String,
+						"%s asks for '%s', which isn't in strings/en.json" % [path, key])
+					if call_name == "UIKit.count(" and is_first:
+						check(_string_at(key + "_plural") is String, "%s: '%s' has no _plural" % [path, key])
+					is_first = false
+				at = code.find(call_name, at + 1)
+	check(found > 200, "only %d string keys found in scripts/, the search is broken" % found)
+
+
+## OIN-168: a line whose %d and %s don't match the values the script gives it shows up raw in the
+## game ("Day %d of %d"). Checks how many there are, and the kind and order where the script makes
+## the kind plain: int() and roundi() for %d, float() for %.1f, Data.money() and String() for %s.
+func test_oin168_placeholders() -> void:
+	var literal := RegEx.create_from_string("^\\s*\"([^\"]*)\"")
+	var either := RegEx.create_from_string("^\\s*\"([^\"]*)\" if .* else \"([^\"]*)\"$")
+	var slot := RegEx.create_from_string("%(?:%|[+.\\d]*([dfs]))")
+	var lines := 0
+	for path in _script_files():
+		var code := FileAccess.get_file_as_string(path)
+		for call_name in [".s(", "UIKit.count("]:
+			var at := code.find(call_name)
+			while at >= 0:
+				var inside := _call_arguments(code, at + call_name.length() - 1)
+				var after := code.substr(at + call_name.length() + inside.length() + 1, 400)
+				at = code.find(call_name, at + 1)
+				var keys: Array = []
+				var values: Array = []
+				if call_name == ".s(":
+					var m := either.search(inside)
+					if m == null:
+						m = literal.search(inside)
+					if m == null or inside.begins_with("\"") and inside.contains("\" + "):
+						continue  # the key is built in code, see the next test
+					for i in range(1, m.get_group_count() + 1):
+						keys.append(m.get_string(i))
+					values = _format_values(after)
+				else:
+					var args := _split_arguments(inside)
+					keys = [args[0].trim_prefix("\"").trim_suffix("\"")]
+					keys.append(keys[0] + "_plural")
+					values = _split_arguments(args[2].trim_prefix("[").trim_suffix("]")) if args.size() > 2 else ["int(n)"]
+				for key: String in keys:
+					var text: Variant = _string_at(key)
+					if not text is String:
+						continue  # reported by test_oin168_string_keys_exist
+					var kinds: Array = []
+					for m in slot.search_all(text):
+						if m.get_string(1) != "":
+							kinds.append(m.get_string(1))
+					if values.is_empty() and (kinds.is_empty() or after.begins_with(")") or after.begins_with(",") or after.begins_with(" if ")):
+						continue  # no values here, or they are added outside a bracket
+					lines += 1
+					check(kinds.size() == values.size(), "%s: '%s' has %d placeholders for %d values: %s" % [path, key, kinds.size(), values.size(), text])
+					for i in mini(kinds.size(), values.size()):
+						var want := _value_kind(values[i])
+						check(want == "" or want == kinds[i], "%s: placeholder %d of '%s' is %%%s, but the script gives it %s" % [path, i + 1, key, kinds[i], values[i]])
+	check(lines > 70, "only %d formatted lines found in scripts/, the search is broken" % lines)
+
+
+## The values after a string: `% [a, b]`, `% a` or nothing.
+func _format_values(after: String) -> Array:
+	if not after.begins_with(" % "):
+		return []
+	after = after.substr(3)
+	if after.begins_with("["):
+		return _split_arguments(_call_arguments(after.replace("[", "(").replace("]", ")"), 0))
+	return [after.get_slice("\n", 0)]
+
+
+## Splits at the commas that aren't inside brackets or quotes.
+func _split_arguments(text: String) -> Array:
+	var out: Array = []
+	var depth := 0
+	var quoted := false
+	var start := 0
+	for i in text.length():
+		if text[i] == "\"":
+			quoted = not quoted
+		elif quoted:
+			continue
+		elif text[i] in "([{":
+			depth += 1
+		elif text[i] in ")]}":
+			depth -= 1
+		elif text[i] == "," and depth == 0:
+			out.append(text.substr(start, i - start).strip_edges())
+			start = i + 1
+	out.append(text.substr(start).strip_edges())
+	return out
+
+
+func _value_kind(value: String) -> String:
+	for start in ["int(", "roundi(", "maxi("]:
+		if value.begins_with(start):
+			return "d"
+	if value.begins_with("float("):
+		return "f"
+	for start in ["Data.money(", "D.money(", "Data.s(", "D.s(", "D().s(", "String(", "UIKit.signed("]:
+		if value.begins_with(start):
+			return "s"
+	return ""
+
+
+## OIN-168: keys with a part that comes from the game, such as "deltas." + stat. A missing one would
+## show the key itself, so every name the game can put there is listed here.
+func test_oin168_keys_built_in_code() -> void:
+	var task_types: Array = data.tasks.keys()
+	for group in [["deltas", ["energy", "stress", "rep", "clout", "debt", "xp"]], ["hints.labels", EventEngine.HINT_EFFECTS],
+		["avatar", ["skin", "hair", "shirt"]], ["settings", ["auto_dismiss_standup", "reduce_motion", "music", "sfx"]],
+		["skill_picker.title", ["learn", "study"]], ["away", ["burnout", "extended", "other"] + EventEngine.SKIP_KINDS],
+		["planning.verdict", ["add_more", "light", "just_right", "stretch", "too_much", "over_limit"]],
+		["skills", Sim.SKILLS], ["skills_short", Sim.SKILLS], ["task_types", task_types]]:
+		for name: String in group[1]:
+			check(_string_at(group[0] + "." + name) is String, "strings/en.json has no %s.%s" % [group[0], name])
+	for part in ["skin", "hair", "shirt"]:
+		check(str(_string_at("avatar." + part)).count("%d") == 2, "avatar.%s needs two %%d, for 1/4" % part)
+
+
+## OIN-168: player-facing text lives in data, so nothing that draws text or makes a card or a
+## toast gets it as a literal. The debug and dev tools are for us, not players.
+func test_oin168_no_text_in_code() -> void:
+	var draws := RegEx.create_from_string("(?:\\b(?:_title|_line|_text|_button|_continue|_stamp|_bar_row|_toast|UIKit\\.label|UIKit\\.button|UIKit\\.rich)\\(|\\.text \\+?= |\\.placeholder_text = |\"(?:title|text|tip|note|label|reason)\": )\\(?\"([^\"]*)\"")
+	var words := RegEx.create_from_string("[A-Za-z]{2}|^[A-Z]")
+	check(draws.search("_line(\"Done for today\")") != null, "the search for text in code is broken")
+	for path in _script_files():
+		if path.get_file() in ["debug_menu.gd", "dev_shots.gd", "fps_overlay.gd"]:
+			continue
+		for m in draws.search_all(FileAccess.get_file_as_string(path)):
+			check(words.search(m.get_string(1)) == null, "%s has the text '%s', move it to strings/en.json" % [path, m.get_string(1)])
+
+
+## OIN-168: one word for one thing. These words were replaced and must not come back. The
+## performance plan texts keep "PIP" until OIN-178 brings the new rules and words: remove them from
+## `on_hold` there. The short skill names stay in the Profile bars, where width forces them.
+func test_oin168_old_words_are_gone() -> void:
+	var old := RegEx.create_from_string("\\b(pts?|[Cc]ommit(ted)?|Collab|PIP|[Bb]locks?|backlog|Refactor|Cod|Dbg|Arc|Com|Ldr)\\b")
+	var on_hold := ["standup.pip_line", "career.pip_title", "career.pip_text", "career.pip_pass_title", "career.pip_pass_text",
+		"hub.banner_pip_next", "hub.banner_pip_now"]
+	var texts := {}
+	_collect_texts(data.strings, "", texts)
+	check(texts.size() > 250, "only %d texts found in strings/en.json" % texts.size())
+	for key in on_hold:
+		check(texts.has(key), "on_hold lists '%s', which isn't in strings/en.json" % key)
+	for key: String in texts:
+		if key != "_doc" and not key.begins_with("skills_short.") and not on_hold.has(key):
+			var found := old.search(texts[key])
+			check(found == null, "strings/en.json %s uses the old word '%s': %s" % [key, found.get_string() if found != null else "", texts[key]])
+
+
+func _collect_texts(v: Variant, path: String, out: Dictionary) -> void:
+	if v is Dictionary:
+		for k: String in v:
+			_collect_texts(v[k], k if path == "" else path + "." + k, out)
+	elif v is Array:
+		for i in v.size():
+			_collect_texts(v[i], "%s.%d" % [path, i], out)
+	else:
+		out[path] = str(v)
+
+
+func _script_files() -> Array:
+	var out: Array = []
+	for dir in ["res://scripts/core/", "res://scripts/ui/", "res://scripts/bot/"]:
+		for f in DirAccess.get_files_at(dir):
+			if f.ends_with(".gd"):
+				out.append(dir + f)
+	return out
+
+
+## The text between a call's brackets. `open` is the index of the opening one.
+func _call_arguments(code: String, open: int) -> String:
+	var depth := 0
+	for i in range(open, code.length()):
+		if code[i] == "(":
+			depth += 1
+		elif code[i] == ")":
+			depth -= 1
+			if depth == 0:
+				return code.substr(open + 1, i - open - 1)
+	return ""
+
+
+func _string_at(path: String) -> Variant:
+	var cur: Variant = data.strings
+	for part in path.split("."):
+		if not (cur is Dictionary and cur.has(part)):
+			return null
+		cur = cur[part]
+	return cur

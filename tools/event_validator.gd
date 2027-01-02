@@ -26,14 +26,19 @@ const NO_COOLDOWN_NEEDED := {
 }
 ## ActionTray only counts a forced block as done, and pays out `then`, for "help".
 const FORCED_BLOCK_ACTIONS := ["help"]
+const TextWrap := preload("res://scripts/ui/text_wrap.gd")
+## Keys inside add_task and forced_blocks that hold effects which run later.
+const LATER_EFFECTS := ["on_complete", "on_quarter_end_unfinished", "then"]
 
 var errors: Array = []
 var data
 var caps: Dictionary
+var limits := {}  # effect -> [lowest, highest], from balance.json events.effect_limits
 var _event_id := ""  # the event being checked, for _chains
 var _flag_reads := {}  # flag -> places that read it
 var _flag_sets := {}  # flag -> places that set it
 var _chains := {}  # event id -> ids it chains to
+var _sim: Sim  # builds the hints for _hint_fits
 
 
 func _init(d) -> void:
@@ -44,6 +49,7 @@ func _init(d) -> void:
 func validate() -> Array:
 	errors.append_array(data.load_errors)
 	caps = data.b("text_caps")
+	_load_limits()
 	for path in data.event_files():
 		var json := JSON.new()
 		if json.parse(FileAccess.get_file_as_string(path)) == OK:  # if not, it's in load_errors
@@ -113,6 +119,20 @@ func _check_same_as_balance(id: String, key: String, path: String) -> void:
 	var want = data.b(path)
 	if not _is_number(v) or not _is_number(want) or float(v) != float(want):
 		_err(id, "conditions.%s (%s) must equal balance.json %s (%s)" % [key, _show(v), path, _show(want)])
+
+
+## A broken limit is reported once here, then allows anything, so it doesn't fail every event too.
+func _load_limits() -> void:
+	var table: Dictionary = data.b("events.effect_limits", {})
+	for k in table:
+		if k == "_doc":
+			continue
+		var v = table[k]
+		if v is Array and v.size() == 2 and _is_number(v[0]) and _is_number(v[1]) and v[0] <= v[1]:
+			limits[k] = v
+		else:
+			_err("balance.json events.effect_limits", "%s must be [lowest, highest], got %s" % [k, _show(v)])
+			limits[k] = [-INF, INF]
 
 
 # ============================================================ helpers
@@ -216,7 +236,10 @@ func _check_event(e: Dictionary) -> void:
 		_err(w, "needs 1-3 choices")
 	var texts: Array = []
 	for i in choices.size():
+		var errors_before := errors.size()
 		_choice(choices[i], "%s.choice%d" % [w, i], texts)
+		if errors.size() == errors_before:  # a broken choice can't be turned into a hint
+			_hint_fits(choices[i], "%s.choice%d" % [w, i])
 
 
 ## scheduled, weight, cooldown_days and limit.
@@ -490,19 +513,48 @@ func _one_of(k: String, v, allowed: Array, w: String) -> void:
 		_err(w, "%s must be one of %s, got %s" % [k, ", ".join(allowed), _show(v)])
 
 
-## nested: effects that run later (on_complete, on_quarter_end_unfinished, forced_blocks.then).
+## nested: effects that run later (LATER_EFFECTS).
 func _effects(fx, w: String, nested := false) -> void:
 	if not (fx is Dictionary):
 		_err(w, "must be an object like {\"rep\": 2}, got %s" % _show(fx))
 		return
 	_keys(fx, EventEngine.EFFECT_KEYS, w)
 	for k in fx:
-		if EventEngine.EFFECT_KEYS.has(k):
-			_effect_value(k, fx[k], w)
+		if not EventEngine.EFFECT_KEYS.has(k):
+			continue
+		var before := errors.size()
+		_effect_value(k, fx[k], w)
+		if errors.size() == before:  # a value of the wrong kind has no size to check
+			_limit(k, k, fx[k], w, nested)
+		if fx[k] is Dictionary:
+			for later in LATER_EFFECTS:
+				if fx[k].has(later):
+					_effects(fx[k][later], "%s.%s.%s" % [w, k, later], true)
 	if fx.has("expires_days") and not fx.has("set_flags"):
 		_err(w, "expires_days only works with set_flags in the same effects")
 	if fx.has("open_screen") and nested:
 		_err(w, "open_screen does nothing in effects that run later")
+
+
+## Every number in an effect, however deep, needs a limit and must be inside it (OIN-161). Walking
+## the value means a new numeric effect fails until someone gives it a limit.
+## name: what the error calls it. key: its name in the limits table, where all skills share "xp".
+func _limit(name: String, key: String, v, w: String, nested: bool) -> void:
+	if v is Dictionary:
+		for k in v:
+			if not LATER_EFFECTS.has(k):  # _effects() checks those as effects of their own
+				_limit("%s.%s" % [name, k], key if key == "xp" else "%s.%s" % [key, k], v[k], w, nested)
+	elif v is Array:
+		for item in v:
+			_limit(name, key, item, w, nested)
+	elif _is_number(v):
+		if nested and limits.has("later." + key):
+			key = "later." + key
+		if not limits.has(key):
+			_err(w, "%s has no limit, add '%s' to balance.json events.effect_limits" % [name, key])
+		elif v < limits[key][0] or v > limits[key][1]:
+			_err(w, "%s is %s, but the limit is %s to %s (balance.json events.effect_limits '%s')" % [
+				name, _show(v), _show(limits[key][0]), _show(limits[key][1]), key])
 
 
 ## One arm per kind of value. A new effect key fails here until it gets one.
@@ -575,7 +627,7 @@ func _object_values(d, required: Array, optional: Array, w: String) -> void:
 			"start": _one_of(k, v, ["today", "tomorrow"], w)
 			"kind": _one_of(k, v, EventEngine.SKIP_KINDS, w)
 			"action": _one_of(k, v, FORCED_BLOCK_ACTIONS, w)
-			"on_complete", "on_quarter_end_unfinished", "then": _effects(v, w + "." + k, true)
+			"on_complete", "on_quarter_end_unfinished", "then": pass  # _effects() checks LATER_EFFECTS
 			_: _err(w, "'%s' has no value check, add one to tools/event_validator.gd" % k)
 
 
@@ -645,3 +697,40 @@ func _check_strings(v, w: String) -> void:
 			_check_strings(v[i], "%s[%d]" % [w, i])
 	elif v is String:
 		_text(v.replace("%s", "").replace("%d", ""), 200, w)
+
+
+## The hint under a choice has room for two lines (OIN-193). The player sees only the if/else
+## outcome that fits them, so each of those is checked as its own hint.
+func _hint_fits(c: Dictionary, w: String) -> void:
+	if _sim == null:
+		_sim = Sim.new(data)
+		_sim.new_game("", {"skin": 0, "hair": 0, "shirt": 0}, 1)
+	var worst: Array = []
+	for version: Dictionary in _hint_versions(c):
+		var entries := Array(String(_sim.events.choice_view(version).hint).split(EventEngine.HINT_GAP, false))
+		if c.get("uses_block", false):
+			entries.push_front(data.s("event.uses_block"))
+		var lines := TextWrap.lines(entries, TextWrap.HINT_W)
+		if lines.size() > worst.size():
+			worst = lines
+	if worst.size() > TextWrap.HINT_LINES:
+		_err(w, "the hint needs %d lines and the button has room for %d, so change fewer stats or skills: %s" % [worst.size(), TextWrap.HINT_LINES, EventEngine.HINT_GAP.join(worst)])
+
+
+func _hint_versions(c: Dictionary) -> Array:
+	var out: Array = []
+	if not c.has("check"):
+		for items: Array in _seen_together(c.outcomes):
+			out.append({"text": c.text, "outcomes": items})
+		return out
+	for success: Array in _seen_together(c.result.success):
+		for fail: Array in _seen_together(c.result.fail):
+			out.append({"text": c.text, "check": c.check, "result": {"success": success, "fail": fail}})
+	return out
+
+
+## The sets of outcomes one hint can cover: each if/else outcome alone, or all the random ones.
+func _seen_together(items: Array) -> Array:
+	if items.any(func(o: Dictionary) -> bool: return o.has("if")):
+		return items.map(func(o: Dictionary) -> Array: return [{"effects": o.get("effects", {})}])
+	return [items]

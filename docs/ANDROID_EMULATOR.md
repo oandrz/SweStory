@@ -30,7 +30,7 @@ tools/dev/android.sh adb shell input swipe 540 1800 540 900 300  # x1 y1 x2 y2 m
 tools/dev/android.sh record build/flow.mp4 20                    # 20 s; run it in the background and tap meanwhile
 tools/dev/android.sh adb logcat -d | grep -i godot               # script errors and crashes
 ```
-Take a screenshot, read the button's position from it, then tap. Scale the position back up if your viewer shrank the image: if it is shown at 900x2000, multiply both numbers by 1.2. On a fresh install, *New Game* is at about `540 1235` and then *Start my career* at about `540 1700`.
+Take a screenshot, read the button's position from it, then tap. Scale the position back up if your viewer shrank the image: if it is shown at 900x2000, multiply both numbers by 1.2. On a fresh install, *New Game* is at about `540 1235` and then *Start my first day* at about `540 1700`.
 
 ## Setting changes that used to close the game
 Android restarts an app when a setting changes that its manifest doesn't list, and Godot can't survive that (OIN-123). `build` patches the manifest and checks the result. To test it, change a setting while the game is open. The process ID must stay the same:

@@ -67,7 +67,7 @@ func _check_body(hub: Hub, what: String) -> void:
 func _check_planning_button(hub: Hub, m: Dictionary) -> void:
 	var start: Button = null
 	for b in _buttons(hub.modals.footer):
-		if b.text == "Start Sprint":
+		if b.text == Data.s("planning.start"):
 			start = b
 	check(start != null, "planning: no Start Sprint button in the footer")
 	if start == null:
@@ -77,10 +77,13 @@ func _check_planning_button(hub: Hub, m: Dictionary) -> void:
 	var cap := float(m.capacity)
 	var total := float(m.carry_points)
 	var n := 0
-	for cb in _buttons(hub.modals.body):
-		if not (cb is CheckButton) or Game.sim.planning_valid(m, n, total):
+	var toggles := _buttons(hub.modals.body).filter(func(b): return b is CheckButton)
+	check(toggles.size() == m.cards.size(), "planning: %d cards drawn for %d" % [toggles.size(), m.cards.size()])
+	for i in toggles.size():
+		if Game.sim.planning_valid(m, n, total):
 			continue
-		var pts := int(String(cb.text).get_slice(" ", 0))
+		var cb: CheckButton = toggles[i]
+		var pts := int(m.cards[i].points)
 		if total + pts > cap * 1.0 + 0.001:
 			continue
 		cb.button_pressed = true  # emits toggled, like a tap

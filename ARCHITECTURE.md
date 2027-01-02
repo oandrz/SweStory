@@ -61,7 +61,7 @@ New top-level folders need a line here. Scratch output such as balance patches a
 | Autoload | Script | Responsibility |
 |---|---|---|
 | `Data` | `scripts/core/data.gd` | Loads every file under `res://data/` at startup. `Data.b("dotted.path")` reads balance, `Data.s("dotted.path")` reads strings, `Data.money()` formats money. Read-only after load. `load_errors` collects problems. |
-| `Game` | `scripts/core/game.gd` | Owns the running `Sim`, the save file (§7) and the player settings (`user://settings.json`). Re-emits `Sim` signals for the UI. Saves on `NOTIFICATION_APPLICATION_PAUSED`, `WM_CLOSE_REQUEST` and `EXIT_TREE` (engine shutdown: Android can skip the pause event, OIN-123). A test or tool that quits with a game running must set `saving_enabled = false`. |
+| `Game` | `scripts/core/game.gd` | Owns the running `Sim`, the save file (§7) and the player settings (`user://settings.json`). Re-emits `Sim` signals for the UI. Saves on `NOTIFICATION_APPLICATION_PAUSED`, `WM_CLOSE_REQUEST` and `EXIT_TREE` (engine shutdown: Android can skip the pause event, OIN-123). A test or tool that quits with a game running must set `saving_enabled = false`. Also owns the `PlayLog` for feedback reports (OIN-164): when the game was opened, in `user://play_log.json`, and this run's errors and warnings, caught with `OS.add_logger()`. Opens are recorded only when the main scene runs, not in test scenes. |
 | `Screen` | `scripts/ui/screen_fit.gd` | Fits the root window to the screen (OIN-88): viewport size and whole-number or sharp fractional scale per window size, re-fitted on every resize. An autoload because it owns the root window's stretch, must be in place before the first frame of any scene (title, hub, tests and tools that load `main.tscn` directly), and has to survive `Main` rebuilding its children. Its `_process` only compares the window size, plus one rendering-server call per frame while a fractional fit is on. No game logic. |
 | `Sound` | `scripts/ui/sound.gd` | Plays the music and the sound effects (OIN-115) from the mapping in `data/audio.json`, on two buses, `Music` and `SFX`, at the volumes in `Game.settings`. An autoload because `Main` frees its children between the title and the office, so nothing owned by `Main` or `Hub` could keep the music going, buttons on every screen need it, and it pauses the music while the app is in the background. No game logic, nothing in `_process`, and `scripts/core/` never refers to it. UI code asks for effects through `UIKit.sound()` and `UIKit.action_sound()`, and `ModalLayer` tells it which card is open. At most two effects play at once and nothing is boosted above 0 dB, because that is what the mix has room for. |
 
@@ -104,6 +104,7 @@ All content is **JSON** (UTF-8). It must be listed in every export preset's `inc
 | `data/shop.json` | Desk items (with `effect`), books, the course, treats | `Data.shop` |
 | `data/audio.json` | Which sound plays for each action and moment, priorities, limits, the music file and its fade | `Data.audio`, only by `Sound` |
 | `data/cosmetics.json`, `data/strings/en.json` | Avatar options; UI strings | `Data.cosmetics`, `Data.s()` |
+| `data/feedback.json` | Send feedback: the form link (empty hides the button) and the report's size limits | `Data.feedback` |
 
 **No magic numbers in `scripts/core/`.** If a designer would tune it, it goes in `balance.json`. Structural constants (skill IDs, block names, rating order) stay as `const`s in `Sim`.
 
@@ -131,7 +132,7 @@ The schema is defined by the key lists at the top of `scripts/core/event_engine.
 ### 6.2 Adding a new condition or effect key
 1. Add it to the key list in `event_engine.gd`.
 2. Implement it in `_cond()` or `apply_effects()`.
-3. Teach the validator (`tools/event_validator.gd`) its value type. A key without one fails validation.
+3. Teach the validator (`tools/event_validator.gd`) its value type. A key without one fails validation. Give every number in an effect a limit in `balance.json` `events.effect_limits`. A number without one fails too.
 4. Add a `run_tests.gd` case, and a broken event in `tools/tests/fixtures/broken_events.json`.
 5. Mention it in the PR.
 
@@ -142,7 +143,18 @@ If a number has to appear both in `balance.json` and in an event condition (toda
 
 ## 7. Save data
 
-**Files:** `user://save.json`, written atomically through `save.json.tmp`, with the previous save kept as `save.json.bak`. `Game.continue_game()` tries the main file, then the `.bak`. A failed load never installs an empty `Sim`, so a later autosave can't overwrite the player's file. Settings live separately in `user://settings.json`. **JSON only: never `ResourceSaver`/`ResourceLoader` or `str_to_var` on `user://`.** A `.tres` loaded from a writable location can run embedded scripts.
+**Files:** `user://save.json`, with the previous save kept as `save.json.bak`. `Game.continue_game()` tries the main file, then the `.bak`. A failed load never installs an empty `Sim`, so a later autosave can't overwrite the player's file. Settings live separately in `user://settings.json`. **JSON only: never `ResourceSaver`/`ResourceLoader` or `str_to_var` on `user://`.** A `.tres` loaded from a writable location can run embedded scripts.
+
+**How `Game.save_game()` writes (OIN-162).** It assumes any write can stop partway, because a full phone does exactly that:
+1. If the new text is byte-identical to `save.json`, it writes nothing. Pause followed by shutdown used to save the same content twice and turn `.bak` into a copy of `save.json` (OIN-133). The check compares against the file, not a cached copy, so a deleted or replaced `save.json`, Continue and import still write.
+2. It writes `save.json.tmp`, checks the result of `store_string()`, then reads the file back and compares bytes. If that fails, it deletes the tmp file and stops. Neither existing copy has been touched.
+3. If `save.json` loads, it is renamed to `.bak`. A `save.json` that doesn't load (cut off by an older build, say) is never renamed: it gets replaced and the good `.bak` stays.
+4. The tmp file is renamed to `save.json`. Each rename replaces its target in one step (POSIX `rename`), so a crash at any point leaves a good `save.json` or a good `.bak`. `Game._rename()` deletes the target first only on a platform that won't replace it.
+5. If saving fails, the game keeps running and shows `strings.system.save_failed` once, until a save works again. It also waits until something is listening, so a save that fails before the hub exists is reported at the next try. Each later save retries, so saving resumes once space is free.
+
+`save_settings()` uses the same checked write through `settings.json.tmp`. Godot has no `fsync`, so a power cut straight after a save can still lose data the OS hadn't flushed yet. An app crash can't. Tests: `tools/tests/save_safety_test.gd` (cases 6 to 8b use `Game.simulate_full_disk_at` to cut writes short). `tools/dev/full_disk_repro.sh` runs the same steps on a really full 2 MB disk image on a Mac.
+
+**Android backup.** `user_data_backup/allow=true` in the Android preset sets `android:allowBackup="true"`, so Android Auto Backup copies the app's `files/` folder (`user://`): `save.json`, `save.json.bak`, `settings.json`, `play_log.json` (when the game was opened, OIN-164) and Godot's `shader_cache/` (about 1.5 MB). The non-Gradle export can't add backup-rules XML to exclude the cache. Godot checks restored cache entries and recompiles any that don't match the device ("Failed to load cached shader, recompiling" in logcat), so restoring it is harmless. A restored save from a newer game version is refused by `load_save()` like any other newer save. When both files are newer, the title shows "Save could not be loaded" and neither file is touched. When only `save.json` is newer and the `.bak` loads, Continue loads the `.bak` and the next save replaces the newer `save.json` (follow-up: a version check in `continue_game()`). Test on the emulator with `bmgr` and the local transport, with no account (OIN-162 PR). The app must not be force-stopped before `bmgr backupnow`, or Android answers "Backup is not allowed".
 
 **Shape:** the save *is* `Sim.st`, written verbatim by `Sim.to_save()`:
 ```json
@@ -155,6 +167,7 @@ If a number has to appear both in `balance.json` and in an event condition (toda
 - **Numbers:** Godot's `JSON.parse` returns every number as a `float`. `Sim.normalize()` turns whole-number floats back into `int`s and snaps float noise, so save → load → save is byte-identical. `seed` and `rng_state` are 64-bit, so they're stored as **decimal strings**. Read any number from `st` through `int()`/`float()`, never as-is.
 - **Versioning (rule for every save-shape change):** `Sim.SAVE_VERSION` is `2`. `load_save()` accepts any version from `1` to `SAVE_VERSION` and runs `Sim.migrate()`, which applies the steps `static func _migrate_<n>_to_<n+1>(d: Dictionary) -> Dictionary` in order. The result then goes through `normalize()`, so save → load → save stays byte-identical. It refuses versions newer than the game, and saves with no version or a garbage version, without touching any state. **Any change to the shape of `st`** (a new key that old code wouldn't write, a renamed key, a new modal type or modal field, a changed meaning) **bumps `SAVE_VERSION`**, adds the next step to `migrate()`, and gets a test in `run_tests.gd` built from a **real saved file of the old version**. Write that file with `tools/dev/make_save_fixture.gd` from a checkout of the old release (the script's header has the commands) and commit it under `tools/tests/fixtures/save_v<n>.json`. Don't use ad-hoc `st.x.get("new_key", default)` compatibility reads in game logic. They pile up and hide the real schema. Write the key in the migration and read it directly.
 - **v1 → v2 (OIN-46):** OIN-27 (PR #7, v0.1.2) changed the shape without a bump, so v1 files exist in two shapes. `_migrate_1_to_2` fills in `weekend.settled`, `day_state.burnout_warned` and `day_state.snapshot.levelups`, plus the new fields on queued `standup`, `end_of_day` and `perf_review` modals. Fixtures: `save_v1.json` (v0.1.4) and `save_v1_pre_oin27.json` (v0.1.1, mid-weekend, before the week was settled). The `weekend_intro` modal type is kept only so a migrated pre-OIN-27 save can show its queued card.
+- **v2 today:** `save_v2.json` is a real v0.1.8 save, mid-sprint with an event card open (OIN-161). It has to load unchanged and save back byte for byte. The next version bump turns its test into the v2 → v3 migration test.
 - `load_save()` only checks that the top-level keys exist. If a new top-level key becomes required, add it to that check **and** to the migration.
 - IDs stored in saves (events, employers, shop items, skills) are never renamed. To remove one, ship a migration that drops it.
 
@@ -176,7 +189,7 @@ Follow the official GDScript style guide. On top of that:
 - Script member order: `class_name`, `extends`, `##` doc comment, signals, enums, constants, `@export`, vars, `@onready`, built-ins (`_init`, `_ready`, …), public methods, private methods.
 - Every script starts with a `##` comment saying what it owns. Long scripts use `# ====` section banners, as `sim.gd` does.
 - Tabs for indentation.
-- Player-facing strings live in `data/` (events, `strings/en.json`). Keep text within the Desk 9 glyph set (no `( ) & " # < > =`). The validator checks this for data files.
+- Player-facing strings live in `data/` (events, `strings/en.json`). Code reads them with `Data.s()`, or `D.s()` in `scripts/core/`. `run_tests.gd` fails on most text written in a script, a key that isn't in `en.json`, and a `%d` or `%s` that doesn't match its value (OIN-168). Keep text within the Desk 9 glyph set (no `( ) & " # < > =`). The validator checks this for data files.
 - Comments that cite the design reference the GDD section or the task (`GDD 3.10`, `OIN-27 5a`). Keep doing that.
 
 ## 9. Testing, performance, PRs
@@ -186,8 +199,8 @@ Follow the official GDScript style guide. On top of that:
 godot --headless --script res://tools/validate_events.gd                 # schema, chances, text caps, glyphs
 godot --headless --script res://tools/tests/event_validator_test.gd      # each validator rule against a broken event
 godot --headless --script res://tools/run_tests.gd                       # unit and integration checks, save round-trip
-godot --headless --path . res://tools/tests/save_safety_test.tscn        # atomic save, .bak fallback
-godot --headless --path . res://tools/tests/<touch|resize>_test.tscn     # layout and touch on real UI
+godot --headless --path . res://tools/tests/save_safety_test.tscn        # atomic save, .bak fallback, failed writes
+godot --headless --path . res://tools/tests/<touch|resize|text_fit>_test.tscn  # layout, touch and text fit on real UI
 godot --path . res://tools/tests/sharp_present_test.tscn                 # sharp fractional scaling, read back from the GPU; needs a window (CI: Xvfb)
 godot --headless --path . res://tools/tests/sound_test.tscn              # one sound per tap, priorities, music, volume, every sound file exists
 godot --headless --script res://tools/run_bot.gd -- --seeds 10 --days 120 --roundtrip
@@ -214,7 +227,17 @@ A behaviour change needs a check in `run_tests.gd`. A UI layout or touch fix nee
   - Docs-only or CI-only: a screenshot of the rendered page or of the passing check run.
 - How to attach proof: commit small images to `docs/screenshots/` named `oin<task>_<what>.png`, or drag the image or video into the GitHub description box. Link committed images by commit SHA (`https://github.com/oandrz/SweStory/blob/<sha>/docs/screenshots/<file>?raw=1`), not by branch name, so the links still work after the branch is deleted. Keep each image under about 500 KB. Crop or downscale it, or use a short GIF or MP4 for recordings.
 - The repo is public, so captures must not show secrets, tokens, signing keys, personal data, or private paths. Crop them out, or capture from a clean window.
-- **Every PR gets an architect review before merge.** Style nits are labelled **nit** and never block a merge. GitHub won't let the shared account approve its own PRs, so the review is recorded as a comment that says Approved or Request changes. The architect's own PRs are reviewed by the CTO.
+- **Every PR is reviewed before merge, never by its author (OIN-154).** What the PR changes decides who reviews it. A PR that touches more than one reviewer's rows goes to the Software Architect.
+
+  | Change | Reviewer |
+  |---|---|
+  | Code, tests, tools, CI and build settings, art, scenes, and anything not listed below | Software Architect |
+  | Anything that could break saves, renamed or removed IDs, and new kinds of event rule (condition, effect or hook), even if the PR only touches data or docs | Software Architect |
+  | Data (`data/`), documents, audio files and version bumps (version fields only) | CTO. Backup: the game engineer who didn't write it |
+
+  - A PR that changes balance numbers needs a simulated run in its description, whoever reviews it (the bot table above).
+  - The architect's own PRs are reviewed by the CTO. The CTO's own PRs follow the table: the architect reviews anything in the first two rows, and the backup engineer or the architect reviews the rest.
+  - Style nits are labelled **nit** and never block a merge. GitHub won't let the shared account approve its own PRs, so the review is recorded as a comment that says who reviewed it and Approved or Request changes.
 - **Review gate for proof:** the reviewer opens every capture and checks that it matches the diff and the latest commit. A review can't say Approved while the proof is missing, doesn't show the change, or is stale (the code changed after the capture). In any of those cases the review is Request changes, whatever the code looks like.
 - Bump `config/version` and the export preset versions only in release PRs.
 
@@ -233,8 +256,15 @@ A behaviour change needs a check in `run_tests.gd`. A UI layout or touch fix nee
 | Hub and sheets | `scripts/ui/hub.gd`, `scripts/ui/modal_layer.gd`, `scripts/ui/ui_kit.gd` | `modal_layer.gd` draws every sheet (775 lines). New sheets go in their own script. |
 | Sound | `scripts/ui/sound.gd`, `data/audio.json`; the Music Director owns `audio/` | Changing or adding a sound is a data change. A new kind of moment needs a `UIKit.sound()` call. |
 | Office world | `scripts/ui/office_view.gd`, `scripts/ui/cat_sprite.gd` | Separable today. |
+| Send feedback | `scripts/core/feedback_report.gd` (`FeedbackReport`), `scripts/core/play_log.gd` (`PlayLog`), `scripts/ui/feedback_sheet.gd` (`FeedbackSheet`), `data/feedback.json` | OIN-164, below. |
 | Build, export and CI | `export_presets.cfg`, `.github/workflows/`, README build section | Separable today. |
 | Shared, change with care | `project.godot`, `scripts/core/game.gd`, `scripts/core/data.gd`, `ARCHITECTURE.md` | Small PRs, announced first. |
+
+**Send feedback (OIN-164).** The Menu opens `FeedbackSheet` on top of the `ModalLayer`. The player writes a message, sees the whole report, and only then taps a button that copies it and opens the Google Form in the browser; they paste it and submit there. The game never posts anything and has no internet permission. Rules:
+- The preview shows the exact string that is sent. `FeedbackSheet.send_to_form()` is the only place a report leaves the game; change it to change the destination.
+- `FeedbackReport` is pure. It puts the message and version first, then the log, then the save between `----- SAVE START -----` and `----- SAVE END -----`. The sent save has `player.name` set to `Player`, and nothing else changes: it is the only place the name is stored (a `run_tests` check fails if a second place appears), and every other string is an id or enum that a name like `Block` would corrupt. It still loads: the debug menu's Import save accepts a whole pasted report. The real save is never touched.
+- The log is short and capped (`data/feedback.json`): up to 60 opens, then errors and recent `Sim.log_lines` steps under 2,000 letters. The typed name (as a whole word; `_` counts as part of a word, so ids stay whole), user-data, home and install paths, other home-folder paths and email addresses are scrubbed, before lines are cut. Godot's own file logging stays off on mobile, because it would hold full paths and grow.
+- The report and the message box use `FeedbackSheet.readable_font()`, because Desk 9 has no quotes or braces. It asks for a system monospace font and falls back to Godot's built-in font, which is what Android shows (no listed monospace font is found there). Screen text still comes from `strings.feedback`.
 
 **How the simulation is split** (OIN-53, a move-only refactor checked by `run_tests.gd`, the event validator and a byte-identical bot `--roundtrip` diff). The models are `RefCounted` helpers that extend `SimModel` (`scripts/core/sim_model.gd`). They hold no state of their own: they read and write the same `st` through a weak back-reference to `Sim` (getters for `st`, `D`, `rng` and `events`), the pattern `EventEngine` uses (QA OIN-24 B9). Rules for working in them:
 - **Callers only talk to `Sim`.** UI, bot and tools code calls `Sim` methods, and `Sim` forwards to the model. A new public rule method goes in its model **plus** a one-line forwarder in the forwarder section of `sim.gd`. The save format never depends on which model owns the code.

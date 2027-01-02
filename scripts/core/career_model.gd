@@ -29,14 +29,14 @@ func _quarter_end() -> void:
 			if r.rating == "ni" and (sim.rep() < float(D.b("pip.rep_below")) or two_ni) and not st.job.pip.active:
 				st.job.pip = {"active": true, "goals": ["Deliver 100% of capacity", "50% of points are features", "At most 1 escaped bug"]}
 				pip_started = true
-				sim.push_modal({"type": "info", "title": "Performance Plan", "portrait": "marisol",
-					"text": "Marisol: 'Next sprint is a PIP. Hit these goals and we're good.' Goals are in the banner."})
+				sim.push_modal({"type": "info", "title": D.s("career.pip_title"), "portrait": "marisol",
+					"text": D.s("career.pip_text")})
 			# 7.4 Promotion check.
 			if not pip_started:
 				promoted = _promotion_check()
 		else:
-			sim.push_modal({"type": "info", "title": "Check-in", "portrait": "marisol",
-				"text": "Marisol: 'You're still new here, so this quarter is a check-in. No rating yet.'"})
+			sim.push_modal({"type": "info", "title": D.s("career.check_in_title"), "portrait": "marisol",
+				"text": D.s("career.check_in_text")})
 		# 7.5 Layoff roll.
 		if not promoted and rng.randf() < float(sim.employer().get("layoff_chance", 0.0)):
 			events.try_scheduled("EV_TEAM_LAYOFF")
@@ -137,11 +137,11 @@ func promotion_checklist() -> Array:
 	var req: Dictionary = D.b("promotion.requirements").get(str(sim.level()), {})
 	var need_q := int(D.level_info(sim.level()).min_quarters) + int(sim.employer().get("promo_quarters_mod", 0))
 	need_q = maxi(need_q, 1)
-	out.append({"key": "quarters", "label": "Quarters at level: %d - you: %d" % [need_q, int(st.job.quarters_at_level)],
+	out.append({"key": "quarters", "label": D.s("promo.checklist.quarters") % [need_q, int(st.job.quarters_at_level)],
 		"met": int(st.job.quarters_at_level) >= need_q})
 	for s in req.get("skills", {}):
 		var need := int(req.skills[s])
-		out.append({"key": "skill", "label": "%s %d - you: %d" % [D.s("skills." + s), need, sim.skill(s)], "met": sim.skill(s) >= need})
+		out.append({"key": "skill", "label": D.s("promo.checklist.skill") % [D.s("skills." + s), need, sim.skill(s)], "met": sim.skill(s) >= need})
 	if req.has("ratings"):
 		var rr: Dictionary = req.ratings
 		var hist: Array = st.job.rating_history
@@ -151,14 +151,14 @@ func promotion_checklist() -> Array:
 			if Sim.RATING_ORDER.find(x) >= Sim.RATING_ORDER.find(rr.min):
 				good += 1
 		var rname: String = rating_info(rr.min).name
-		var lbl := ("Last rating %s or better" % rname) if int(rr.of_last) == 1 else ("%d of last %d at %s+" % [int(rr.need), int(rr.of_last), rname])
+		var lbl: String = (D.s("promo.checklist.last_rating") % rname) if int(rr.of_last) == 1 else (D.s("promo.checklist.ratings") % [int(rr.need), int(rr.of_last), rname])
 		out.append({"key": "ratings", "label": lbl, "met": good >= int(rr.need)})
 	if req.has("rep"):
-		out.append({"key": "rep", "label": "Reputation %d - you: %d" % [int(req.rep), int(sim.rep())], "met": sim.rep() >= float(req.rep)})
+		out.append({"key": "rep", "label": D.s("promo.checklist.rep") % [int(req.rep), int(sim.rep())], "met": sim.rep() >= float(req.rep)})
 	if req.has("oncall_weeks"):
-		out.append({"key": "oncall", "label": "On-call week completed", "met": int(st.career.oncall_weeks) >= int(req.oncall_weeks)})
+		out.append({"key": "oncall", "label": D.s("promo.checklist.oncall"), "met": int(st.career.oncall_weeks) >= int(req.oncall_weeks)})
 	if req.get("staff_project", false):
-		out.append({"key": "staff", "label": "Ship the Staff Project", "met": bool(st.career.staff_project_done)})
+		out.append({"key": "staff", "label": D.s("promo.checklist.staff"), "met": bool(st.career.staff_project_done)})
 	return out
 
 
@@ -179,10 +179,10 @@ func _promotion_check() -> bool:
 			_promote()
 			return true
 		sim.push_modal({"type": "info", "title": D.s("promo.committee_title"), "portrait": "marisol",
-			"text": "Marisol: '%s'\n%s" % [D.s("promo.committee_miss"), D.s("promo.committee_next") % int(round(promotion_committee_chance(1) * 100))]})
+			"text": "%s\n%s" % [D.s("promo.committee_miss"), D.s("promo.committee_next") % int(round(promotion_committee_chance(1) * 100))]})
 		return false
 	if all_but_quarters:
-		sim.push_modal({"type": "info", "title": "Almost there", "portrait": "marisol", "text": "Marisol: 'You're close - one more quarter.'"})
+		sim.push_modal({"type": "info", "title": D.s("career.almost_title"), "portrait": "marisol", "text": D.s("career.almost_text")})
 	return false
 
 
@@ -253,8 +253,8 @@ func _start_burnout() -> void:
 	if sim.employed() and st.sprint.active:
 		var cut := sim.expected_points() * days / 10.0
 		st.sprint.committed = maxf(float(st.sprint.committed) - cut, 0.0)
-	sim.push_modal({"type": "info", "title": "Extended Leave" if extended else "Burnout", "portrait": "player",
-		"text": ("You hit the wall again. %d days of leave." % days) if extended else "You hit the wall. Time to recover at home for a few days.",
+	sim.push_modal({"type": "info", "title": D.s("career.extended_title" if extended else "career.burnout_title"), "portrait": "player",
+		"text": (D.s("career.extended_text") % days) if extended else D.s("career.burnout_text"),
 		"tip": tip}, true)
 	sim._log("burnout (%s)" % st.employment.skip_kind)
 
@@ -280,7 +280,7 @@ func _pip_review() -> void:
 	st.job.pip = {"active": false, "goals": []}
 	if pass_deliver and pass_feature and pass_bugs:
 		sim.add_rep(float(p.pass_rep))
-		sim.push_modal({"type": "info", "title": "PIP passed", "portrait": "marisol", "text": "Marisol: 'Great sprint. The plan is closed. Rep +5.'"})
+		sim.push_modal({"type": "info", "title": D.s("career.pip_pass_title"), "portrait": "marisol", "text": D.s("career.pip_pass_text")})
 	else:
 		_let_go()
 
@@ -311,8 +311,8 @@ func _let_go() -> void:
 	var weeks := float(D.b("severance.let_go_weeks"))
 	var sev := float(st.job.salary) / 52.0 * float(D.b("pay.take_home")) * weeks
 	sim.add_money(sev)
-	sim.push_modal({"type": "info", "title": "Let Go", "portrait": "marisol", "sad": true,
-		"text": "Marisol: 'I'm sorry. We have to let you go.' Severance: %s." % D.money(sev)})
+	sim.push_modal({"type": "info", "title": D.s("career.let_go_title"), "portrait": "marisol", "sad": true,
+		"text": D.s("career.let_go_text") % D.money(sev)})
 	_become_unemployed()
 
 
@@ -321,8 +321,8 @@ func layoff() -> void:
 	var sev := float(st.job.salary) / 52.0 * float(D.b("pay.take_home")) * weeks
 	sim.add_money(sev)
 	st.career.laid_off_until = sim.quarter_abs() + int(D.b("jobs.laid_off_quarters"))
-	sim.push_modal({"type": "info", "title": "Laid Off", "portrait": "marisol", "sad": true,
-		"text": "Your role was cut. Severance: %s. Interviewers will be kind about it." % D.money(sev)})
+	sim.push_modal({"type": "info", "title": D.s("career.laid_off_title"), "portrait": "marisol", "sad": true,
+		"text": D.s("career.laid_off_text") % D.money(sev)})
 	_become_unemployed()
 
 
@@ -370,8 +370,8 @@ func _begin_new_game_plus() -> void:
 	_start_job("harborline", lvl, -1.0, true)
 	st.job.rep = float(D.b("fresh_start.rep"))
 	st.career.last_level = lvl
-	sim.push_modal({"type": "info", "title": "New Game+", "portrait": "marisol",
-		"text": "A fresh start at Harborline as %s. Your skills and Clout came with you." % D.level_info(lvl).title})
+	sim.push_modal({"type": "info", "title": D.s("career.ng_plus_title"), "portrait": "marisol",
+		"text": D.s("career.ng_plus_text") % D.level_info(lvl).title})
 
 
 # ---- jobs (GDD 3.7) ----------------------------------------------------------------------

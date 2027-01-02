@@ -101,20 +101,20 @@ func _build() -> void:
 		pips.append(p)
 		pip_box.add_child(p)
 	th.add_child(pip_box)
-	menu_btn = UIKit.button("Menu", Vector2(44, 18))
+	menu_btn = UIKit.button(Data.s("hub.menu"), Vector2(44, 18))
 	menu_btn.pressed.connect(func(): modals.open_sheet("menu"))
 	th.add_child(menu_btn)
 
-	# 2. Stat strip (24): E, S (notches at 60/80), $, Rep.
+	# 2. Stat strip (24): Energy, Stress (notches at 60/80), money, Reputation.
 	var stats := UIKit.panel("PanelDark")
 	stats.custom_minimum_size.y = 24
 	root.add_child(stats)
 	var sh := UIKit.hbox(3)
 	stats.add_child(sh)
-	sh.add_child(_stat_tap(UIKit.icon("energy"), "energy"))
+	sh.add_child(_stat_tap(UIKit.label(Data.s("hub.stat_energy"), "LabelLight"), "energy"))
 	e_bar = UIKit.bar("BarEnergy", 100, Vector2(38, 7))
 	sh.add_child(_stat_tap(e_bar, "energy"))
-	var s_label := UIKit.label("S", "LabelLight")
+	var s_label := UIKit.label(Data.s("hub.stat_stress"), "LabelLight")
 	sh.add_child(_stat_tap(s_label, "stress"))
 	s_bar = UIKit.bar("BarSocial", 10, Vector2(38, 7))
 	for notch in [60, 80]:
@@ -169,7 +169,7 @@ func _build() -> void:
 	var trow := UIKit.hbox(4)
 	trow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tc.add_child(trow)
-	task_bar = UIKit.bar("BarProgress", 0, Vector2(150, 7))
+	task_bar = UIKit.bar("BarProgress", 0, Vector2(130, 7))
 	trow.add_child(task_bar)
 	task_pts = UIKit.label("")
 	trow.add_child(task_pts)
@@ -187,13 +187,13 @@ func _build() -> void:
 	var bottom := UIKit.hbox(4)
 	bottom.alignment = BoxContainer.ALIGNMENT_CENTER
 	tray.add_child(bottom)
-	auto_btn = UIKit.button("Auto", Vector2(126, 32))
+	auto_btn = UIKit.button(Data.s("hub.auto"), Vector2(126, 32))
 	auto_btn.toggle_mode = true
 	auto_btn.toggled.connect(func(on):
 		auto_on = on
 		_maybe_auto())
 	bottom.add_child(auto_btn)
-	more_btn = UIKit.button("More", Vector2(126, 32))
+	more_btn = UIKit.button(Data.s("hub.more"), Vector2(126, 32))
 	more_btn.pressed.connect(func(): modals.open_sheet("more"))
 	bottom.add_child(more_btn)
 
@@ -242,10 +242,10 @@ func _stat_tap(c: Control, stat: String) -> Control:
 
 func _stat_tip(stat: String) -> String:
 	match stat:
-		"energy": return "Energy %d/100. Work costs energy. Below 50 you work slower." % int(sim.energy())
-		"stress": return "Stress %d/100. Slower at 60, more bugs at 80, burnout at 100." % int(sim.stress())
-		"money": return "Money %s. Paid at each Sprint Review. Weekly costs %s." % [Data.money(sim.money()), Data.money(sim.weekly_expenses())]
-		"rep": return "Reputation %d/100 at %s. Counts in your performance score." % [int(sim.rep()), sim.employer().get("name", "your last job")]
+		"energy": return Data.s("hub.tip_energy") % int(sim.energy())
+		"stress": return Data.s("hub.tip_stress") % int(sim.stress())
+		"money": return Data.s("hub.tip_money") % [Data.money(sim.money()), Data.money(sim.weekly_expenses())]
+		"rep": return Data.s("hub.tip_rep") % [int(sim.rep()), sim.employer().get("name", Data.s("hub.last_job"))]
 	return ""
 
 
@@ -308,11 +308,11 @@ func refresh() -> void:
 		return
 	calendar_label.text = sim.calendar_label()
 	if not sim.employed():
-		calendar_label.text = "Unemployed - Week %d" % maxi(1, int(sim.st.employment.unemployed_weeks))
+		calendar_label.text = Data.s("hub.calendar_unemployed") % maxi(1, int(sim.st.employment.unemployed_weeks))
 	var blk := int(sim.st.block)
 	for i in 4:
 		pips[i].color = UIKit.BUTTER if i == blk and not sim.st.stage.begins_with("weekend") else (UIKit.TEAL if i < blk else UIKit.MUTED)
-	menu_btn.text = "Menu!" if sim.st.job_market.offer != null else "Menu"
+	menu_btn.text = Data.s("hub.menu_offer" if sim.st.job_market.offer != null else "hub.menu")
 	e_bar.value = sim.energy()
 	s_bar.value = sim.stress()
 	money_label.text = Data.money(sim.money())
@@ -332,13 +332,13 @@ func _refresh_banners() -> void:
 		c.queue_free()
 	var list: Array = []
 	if sim.overdrawn():
-		list.append(["Overdrawn: shop and treats locked", UIKit.CORAL])
+		list.append([Data.s("hub.banner_overdrawn"), UIKit.CORAL])
 	if sim.employed() and sim.st.job.pip.active:
-		list.append(["PIP next sprint: 100% delivery, 50% features", UIKit.CORAL])
+		list.append([Data.s("hub.banner_pip_next"), UIKit.CORAL])
 	elif sim.employed() and sim.st.sprint.get("pip_sprint", false):
-		list.append(["PIP: 100% delivery, 50% features, 1 bug max", UIKit.CORAL])
+		list.append([Data.s("hub.banner_pip_now"), UIKit.CORAL])
 	if sim.on_call():
-		list.append(["[i:pager] On call this week", UIKit.AMBER])
+		list.append([Data.s("hub.banner_oncall"), UIKit.AMBER])
 	for b in list.slice(0, 2):
 		var p := PanelContainer.new()
 		var sb := StyleBoxFlat.new()
@@ -355,14 +355,18 @@ func _refresh_task_card() -> void:
 	var t := sim.active_task() if sim.employed() else {}
 	if t.is_empty():
 		var bl: int = sim.st.sprint.backlog.size() if sim.employed() else 0
-		task_title.text = ("No open tasks - tap to pull one, %d in backlog" % bl) if sim.employed() and sim.st.sprint.active else ("Job hunting" if not sim.employed() else "No sprint yet")
+		task_title.text = _spare_tasks_text(bl) if sim.employed() and sim.st.sprint.active else Data.s("hub.task_no_sprint" if sim.employed() else "hub.task_job_hunting")
 		task_bar.value = 0
 		task_pts.text = ""
 		return
 	var type_name := Data.s("task_types." + String(t.type))
-	task_title.text = "%s: %s%s" % [type_name, t.title, " - rushed" if t.get("rushed", false) else ""]
+	task_title.text = "%s: %s%s" % [type_name, t.title, Data.s("hub.task_rushed") if t.get("rushed", false) else ""]
 	task_bar.value = 100.0 * float(t.progress) / maxf(float(t.points), 0.01)
-	task_pts.text = "%.1f / %d pt" % [float(t.progress), int(t.points)]
+	task_pts.text = UIKit.count("hub.task_pts", int(t.points), [float(t.progress), int(t.points)])
+
+
+func _spare_tasks_text(n: int) -> String:
+	return Data.s("hub.task_none_empty") if n == 0 else UIKit.count("hub.task_none", n)
 
 
 func _refresh_tray() -> void:
@@ -379,7 +383,7 @@ func _refresh_tray() -> void:
 		return
 	if acts.size() == 1 and acts[0].mode == "meeting":
 		var one: Dictionary = acts[0].duplicate()
-		one.label = "%s... tap to attend" % one.label
+		one.label = Data.s("hub.meeting_tap") % one.label
 		var b := _tray_button(one, Vector2(256, 48))
 		tray_grid.columns = 1
 		tray_grid.add_child(b)
@@ -427,8 +431,7 @@ func _tray_button(a: Dictionary, size: Vector2) -> Button:
 	var l := UIKit.label(a.label)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(l)
-	var cost := _cost_text(a)
-	if cost != "":
+	for cost in cost_parts(a):
 		var c := UIKit.label(cost)
 		c.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		c.add_theme_color_override("font_color", UIKit.MUTED)
@@ -448,13 +451,17 @@ func _tray_button(a: Dictionary, size: Vector2) -> Button:
 	return b
 
 
-func _cost_text(a: Dictionary) -> String:
+## What an action costs or gives, one short text per stat: a line each on a tray button, joined on
+## the one-line buttons of the More sheet.
+func cost_parts(a: Dictionary) -> Array:
 	var parts: Array = []
 	if float(a.get("energy", 0)) != 0:
-		parts.append("E%s" % UIKit.signed(float(a.energy)))
+		parts.append(Data.s("hub.cost_energy") % UIKit.signed(float(a.energy)))
 	if float(a.get("stress", 0)) != 0:
-		parts.append("S%s" % UIKit.signed(float(a.stress)))
-	return " ".join(parts)
+		parts.append(Data.s("hub.cost_stress") % UIKit.signed(float(a.stress)))
+	if float(a.get("money", 0)) != 0:
+		parts.append(Data.money(float(a.money)))
+	return parts
 
 
 func do_action(a: Dictionary) -> void:
@@ -513,6 +520,8 @@ func _maybe_auto() -> void:
 # Toasts, tooltips, debug
 # =====================================================================================
 func _queue_toast(t: String) -> void:
+	if not is_inside_tree():
+		return  # engine shutting down (a save failing at exit): nothing can be shown
 	_toasts.append(t)
 	if not _toast_busy:
 		_next_toast()

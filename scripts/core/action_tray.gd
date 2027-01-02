@@ -4,7 +4,7 @@ class_name ActionTray
 extends SimModel
 
 
-## Returns the tray for the current stage: [{id, label, enabled, reason, energy, stress, mode}].
+## Returns the tray for the current stage: [{id, label, enabled, reason, energy, stress, money, mode}].
 func available_actions() -> Array:
 	var out: Array = []
 	if not st.modals.is_empty():
@@ -59,7 +59,7 @@ func _act_entry(id: String, enabled: bool, reason: String, mode: String, sub := 
 	var conf: Dictionary = D.b("actions." + id, {}) if D.balance.actions.has(id) else {}
 	return {"id": id, "sub": sub, "label": D.s("actions.%s.label" % label_id, label_id.capitalize()),
 		"tip": D.s("actions.%s.tip" % label_id, ""), "enabled": enabled, "reason": reason, "mode": mode,
-		"energy": conf.get("energy", 0), "stress": conf.get("stress", 0)}
+		"energy": conf.get("energy", 0), "stress": conf.get("stress", 0), "money": conf.get("money", 0)}
 
 
 func _day_entry(id: String) -> Dictionary:
@@ -87,11 +87,12 @@ func _evening_entry(id: String) -> Dictionary:
 	var conf: Dictionary = D.balance.evening.get(id, {})
 	e.energy = conf.get("energy", 0)
 	e.stress = conf.get("stress", 0)
+	e.money = conf.get("money", 0)
 	match id:
 		"overtime":
 			if sim.open_tasks().is_empty():
 				e.enabled = false
-				e.reason = D.s("disabled.no_task") % "open"
+				e.reason = D.s("disabled.no_open_task")
 			elif sim.energy() < float(D.b("energy.min_to_work")):
 				e.enabled = false
 				e.reason = D.s("disabled.tired")
@@ -113,6 +114,7 @@ func _weekend_entry(id: String) -> Dictionary:
 	var e := _act_entry(id, true, "", "weekend")
 	var conf: Dictionary = D.balance.weekend.get(id, {})
 	e.stress = conf.get("stress", 0)
+	e.money = conf.get("money", 0)
 	match id:
 		"social":
 			if sim.overdrawn():
@@ -128,7 +130,7 @@ func _weekend_entry(id: String) -> Dictionary:
 				e.reason = D.s("disabled.overdraft")
 			elif available_treats().is_empty():
 				e.enabled = false
-				e.reason = "No treat available"
+				e.reason = D.s("disabled.no_treat")
 	return e
 
 
@@ -195,7 +197,7 @@ func _do_day_action(id: String, params: Dictionary) -> void:
 			st.quarter_counters.reviews += 1
 			if rng.randf() < float(conf.catch_chance):
 				sim.add_rep(float(conf.catch_rep))
-				sim._toast("You caught a teammate's bug. Rep +1")
+				sim._toast(D.s("toasts.review_catch"))
 		"help":
 			sim._apply_cost(conf)
 			sim._grant_xp(conf.xp)
@@ -253,7 +255,7 @@ func _side_project() -> void:
 	st.career.side_project_blocks = int(st.career.side_project_blocks) + 1
 	if int(st.career.side_project_blocks) % int(conf.clout_every) == 0:
 		sim.add_clout(1)
-		sim._toast("Side project: Clout +1")
+		sim._toast(D.s("toasts.side_project"))
 
 
 func _consume_forced_block() -> void:
