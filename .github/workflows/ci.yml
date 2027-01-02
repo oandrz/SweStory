@@ -76,7 +76,7 @@ jobs:
         run: |
           tools/ci/expect.sh '^tutorial: .* 0 failed$' godot --headless --path . res://tools/tests/tutorial_test.tscn
 
-      - name: Small UI fixes (full task titles, Sprint Review %, Auto, Android Back, OIN-247)
+      - name: Small UI fixes (full task titles, Sprint Review %, Auto greyed out, Android Back never skips a card and asks before quitting, OIN-247)
         run: |
           tools/ci/expect.sh '^small ui: .* 0 failed$' godot --headless --path . res://tools/tests/small_ui_test.tscn
 

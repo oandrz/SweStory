@@ -83,18 +83,22 @@ func _load_from(path: String) -> Sim:
 	return s if s.load_save(d) else null
 
 
-func save_game() -> void:
+## True when the game on disk is now the game in memory (OIN-247: the quit question says
+## "saved" only then). False when saving failed, is off (tests, dev runs) or there is no game.
+func save_game() -> bool:
 	if not saving_enabled or sim == null or sim.st.is_empty():
-		return
+		return false
 	var text := Sim.save_json(sim.to_save())
 	var on_disk := FileAccess.get_file_as_bytes(SAVE_PATH) if FileAccess.file_exists(SAVE_PATH) else PackedByteArray()
 	if on_disk == text.to_utf8_buffer():
-		return  # nothing changed (pause then shutdown): keep the older .bak (OIN-133 point 1)
+		return true  # nothing changed (pause then shutdown): keep the older .bak (OIN-133 point 1)
 	if _replace_save(text):
 		_save_warned = false
+		return true
 	elif not _save_warned and not toast.get_connections().is_empty():
 		_save_warned = true  # once per run of failures, and only when someone shows it
 		toast.emit(Data.s("system.save_failed"))
+	return false
 
 
 ## OIN-162: nothing existing is touched until the new file is written and read back. Then each

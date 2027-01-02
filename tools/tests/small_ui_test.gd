@@ -1,6 +1,7 @@
 ## Small UI fixes from the 0.2.0 QA pass (OIN-247): full task titles in the Tasks sheet, a
-## Sprint Review % that matches the points shown, Auto at the start of a day, and Android Back
-## closing the open sheet. Runs as a scene so the real autoloads are used:
+## Sprint Review % that matches the points shown, Auto greyed out until it has something to
+## repeat, and Android Back (closes sheets, never skips a card, asks before quitting). Runs as a
+## scene so the real autoloads are used:
 ##   godot --headless --path . res://tools/tests/small_ui_test.tscn
 extends Node
 
@@ -22,6 +23,7 @@ func _ready() -> void:
 	add_child(hub)
 	await get_tree().process_frame
 	await get_tree().process_frame
+	_check_back_on_card(hub)
 	var bot := BalancedBot.new(Game.sim, "balanced", 1)
 	for i in 20:
 		var m: Dictionary = Game.sim.current_modal()
@@ -68,20 +70,66 @@ func _check_sprint_review(hub: Hub) -> void:
 	hub.modals._hide()
 
 
-func _check_back(hub: Hub) -> void:
-	var main = preload("res://scripts/ui/main.gd").new()
+func _main(hub: Hub) -> Control:
+	var main: Control = preload("res://scripts/ui/main.gd").new()
 	main.hub = hub  # not added to the tree: only its Back handling is used
+	return main
+
+
+# The first card is sprint planning: Back must leave it up and not offer to quit.
+func _check_back_on_card(hub: Hub) -> void:
+	var card: Dictionary = Game.sim.current_modal()
+	check(not card.is_empty() and hub.modals.shown_modal != null, "expected a card at the start")
+	var main := _main(hub)
+	main.handle_back()
+	main.handle_back()
+	check(is_same(Game.sim.current_modal(), card), "Back skipped or answered the '%s' card" % card.get("type", "?"))
+	check(hub.modals.shown_modal != null and hub.modals.panel.visible, "Back hid the '%s' card" % card.get("type", "?"))
+	check(main.quit_dialog == null, "Back on a card asked to quit")
+	main.free()
+
+
+func _check_back(hub: Hub) -> void:
+	var main := _main(hub)
 	hub.modals.open_sheet("tasks")
 	main.handle_back()
 	check(hub.modals.sheet == "", "Back didn't close the Tasks sheet")
-	var toasts: Array = []
-	var grab := func(t: String): toasts.append(t)
-	Game.toast.connect(grab)
+	check(main.quit_dialog == null, "Back on a sheet also asked to quit")
+	# Nothing open: it asks, staying first. Saving is off in this test, so it must not say saved.
 	main.handle_back()
-	Game.toast.disconnect(grab)
-	check(toasts.has(Data.s("system.back_again")), "Back with nothing open didn't warn before quitting")
-	check(hub.modals.sheet == "", "Back with nothing open opened something")
+	check(main.quit_dialog != null, "Back with nothing open didn't ask before quitting")
+	var texts := _label_texts(main.quit_dialog)
+	check(texts.has(Data.s("quit.not_saved")) and not texts.has(Data.s("quit.saved")),
+		"the quit question claims a save that failed: %s" % [texts])
+	var buttons := _button_texts(main.quit_dialog)
+	check(buttons == [Data.s("quit.stay"), Data.s("quit.leave")], "quit buttons: %s, expected stay first" % [buttons])
+	main.handle_back()
+	check(main.quit_dialog == null, "Back on the quit question didn't keep playing")
+	check(hub.modals.sheet == "", "Back with nothing open opened a sheet")
+	# With saving on, it saves first and says so.
+	var backup := {}
+	for path in [Game.SAVE_PATH, Game.BAK_PATH, Game.TMP_PATH]:
+		backup[path] = FileAccess.get_file_as_bytes(path) if FileAccess.file_exists(path) else null
+	Game.saving_enabled = true
+	main.handle_back()
+	Game.saving_enabled = false
+	check(FileAccess.file_exists(Game.SAVE_PATH), "the quit question didn't save")
+	check(_label_texts(main.quit_dialog).has(Data.s("quit.saved")), "the quit question doesn't say the game is saved")
+	main.close_quit_dialog()
+	for path in backup:
+		if backup[path] == null:
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+		else:
+			var f := FileAccess.open(path, FileAccess.WRITE)
+			f.store_buffer(backup[path])
 	main.free()
+	# Title screen (no game on screen): it asks too, and says nothing about saving.
+	var title := _main(null)
+	title.handle_back()
+	check(title.quit_dialog != null, "Back on the title screen didn't ask before quitting")
+	var tt := _label_texts(title.quit_dialog)
+	check(not tt.has(Data.s("quit.saved")) and not tt.has(Data.s("quit.not_saved")), "title screen quit question talks about saving")
+	title.free()
 
 
 func _check_auto(hub: Hub) -> void:
@@ -89,10 +137,23 @@ func _check_auto(hub: Hub) -> void:
 	check(sim.st.stage == "block_action" and sim.st.day_state.block_kind == "work",
 		"expected a work block, got %s/%s" % [sim.st.stage, sim.st.day_state.block_kind])
 	check(String(sim.st.day_state.last_action) == "", "expected no action yet today")
-	hub.auto_btn.button_pressed = true
+	check(hub.auto_btn.disabled, "Auto is not greyed out before the day's first action")
+	hub.auto_btn.button_pressed = true  # a disabled button can still be set from code
 	await get_tree().create_timer(0.6).timeout
-	check(String(sim.st.day_state.last_action) == "code", "Auto at the start of the day didn't Code (last: '%s')" % sim.st.day_state.last_action)
+	check(String(sim.st.day_state.last_action) == "", "Auto picked '%s' for the day's first action" % sim.st.day_state.last_action)
 	hub.auto_btn.button_pressed = false
+	hub._sim_act("code")
+	await get_tree().process_frame
+	check(not hub.auto_btn.disabled, "Auto is still greyed out after Code")
+	var skill: String = Sim.SKILLS[0]
+	check(sim.action_enabled("learn") and sim.st.day_state.block_kind == "work", "Learn isn't available to test")
+	hub.auto_btn.button_pressed = true  # on, then the player picks Learn before it repeats Code
+	hub._sim_act("learn", {"skill": skill})
+	await get_tree().create_timer(0.6).timeout
+	check(String(sim.st.day_state.last_action) == "learn" and sim.st.day_state.block_kind == "work",
+		"expected a work block after Learn, got '%s' / %s" % [sim.st.day_state.last_action, sim.st.day_state.block_kind])
+	check(hub.auto_btn.disabled, "Auto isn't greyed out after Learn, which it can't repeat")
+	check(not hub.auto_btn.button_pressed, "a greyed-out Auto is still on")
 
 
 func _button_texts(root: Node) -> Array:

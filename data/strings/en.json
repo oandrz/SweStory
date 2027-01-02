@@ -464,7 +464,14 @@
     "no_rest": "Weekends of Rest bring stress down a lot. Walks help during the day.",
     "generic": "Stress comes from workload, not only habits. Walks and evenings off help it fall."
   },
-  "system": {"save_failed": "Couldn't save. Free up phone storage.", "back_again": "Press Back again to quit."},
+  "system": {"save_failed": "Couldn't save. Free up phone storage."},
+  "quit": {
+    "title": "Quit SWEStory?",
+    "saved": "Your progress is saved.",
+    "not_saved": "Couldn't save your progress. If you quit now, you lose what you did since the last save.",
+    "stay": "Keep playing",
+    "leave": "Quit"
+  },
   "feedback": {
     "menu": "Send feedback",
     "title": "Send feedback",
