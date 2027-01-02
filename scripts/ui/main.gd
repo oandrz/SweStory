@@ -5,6 +5,28 @@ var title_screen: Control
 var hub: Hub
 var quit_dialog: Control  # OIN-247: "Quit SWEStory?", asked by Android Back; null when closed
 
+# OIN-265: one Back press must do one thing. Workaround for Godot issue 123454
+# (https://github.com/godotengine/godot/issues/123454): on Android, Godot 4.7 sends
+# NOTIFICATION_WM_GO_BACK_REQUEST from the activity's back callback AND from every Back key-down,
+# so a key press arrives as 2 requests, and a held key as one more per key repeat. Measured on an
+# API 36 emulator: tap = request, key down (+38 ms), key up, request (+0.04 ms after key up);
+# held = key down, request, one request per repeat, request at release (+590 ms), key up.
+# The system Back button and the back gesture send one request and no key events.
+# So requests are grouped by key press (key down to key up): only the first one in a press acts.
+# Requests with no key press around them always act. The callback's request comes before the key
+# down, and the gap includes the time handle_back() took (it can save), so it can be long on a
+# slow phone. A request that acted outside a press is therefore held for the next key down within
+# BACK_REQUEST_BEFORE_KEY_MS, and each one is used by one key down only: two real presses close
+# together still count as two. If the app loses focus mid-press the key up may never come, so
+# focus out ends the press. Remove this once the Godot bug is fixed.
+const BACK_REQUEST_BEFORE_KEY_MS := 500  # the callback's request can come this long before the key down
+const BACK_REQUEST_AFTER_KEY_MS := 50  # the key's own request can come just after the key up
+var _back_key_down := false
+var _back_press_acted := false
+var _back_key_up_ms := -100000
+var _back_acted_ms := -100000
+var _back_unclaimed := 0  # requests that acted outside a press, not yet matched to a key down
+
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -35,8 +57,41 @@ func _ready() -> void:
 ## the open sheet, and does nothing while a card needs a choice. With nothing open, here or on
 ## the title screen, it asks before quitting. Back on that question keeps playing.
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and back_request_acts(Time.get_ticks_msec()):
 		handle_back()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_back_key_down = false  # OIN-265: the key up can be lost, and Back must not stay ignored
+
+
+func _input(ev: InputEvent) -> void:
+	var key := ev as InputEventKey
+	if key != null and key.keycode == KEY_BACK and not key.echo:
+		back_key(key.pressed, Time.get_ticks_msec())
+
+
+## OIN-265: the Back key went down or up (repeats don't count). See the note at the top.
+func back_key(pressed: bool, now_ms: int) -> void:
+	if pressed:
+		_back_key_down = true
+		if now_ms - _back_acted_ms > BACK_REQUEST_BEFORE_KEY_MS:
+			_back_unclaimed = 0
+		_back_press_acted = _back_unclaimed > 0
+		_back_unclaimed = maxi(_back_unclaimed - 1, 0)
+	else:
+		_back_key_down = false
+		_back_key_up_ms = now_ms
+
+
+## OIN-265: whether this Back request is the first of its press, so it should act.
+func back_request_acts(now_ms: int) -> bool:
+	var in_press := _back_key_down or now_ms - _back_key_up_ms <= BACK_REQUEST_AFTER_KEY_MS
+	if in_press and _back_press_acted:
+		return false
+	if not in_press:
+		_back_unclaimed += 1
+	_back_press_acted = true
+	_back_acted_ms = now_ms
+	return true
 
 
 func handle_back() -> void:
