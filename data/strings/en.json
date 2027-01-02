@@ -246,6 +246,8 @@
     "pip_pass_text": "Marisol: 'Great sprint. The plan is closed. Rep +5.'",
     "check_in_title": "Check-in",
     "check_in_text": "Marisol: 'You're still new here, so this quarter is a check-in. No rating yet.'",
+    "checkin_leave_text": "Marisol: 'You were on leave or sick %d of 30 days this quarter, so this is a check-in with no rating. Your level is safe.'",
+    "checkin_leave_tip": "You still get the standard raise. Next quarter gets a normal review.",
     "almost_title": "Almost there",
     "almost_text": "Marisol: 'You're close - one more quarter.'",
     "burnout_title": "Burnout",

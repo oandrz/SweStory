@@ -141,7 +141,9 @@ func _check_cards() -> void:
 			"note": Data.s("sprint_review.mentor_note") % [40, Data.s("skills.com")]},
 		{"type": "weekend", "blocks": 2, "expenses": 12345.0, "oncall_note": Data.s("pacing.oncall_quiet")},
 		{"type": "job_board", "context": "day"},
-		{"type": "info", "title": Data.s("career.burnout_title"), "text": Data.s("career.burnout_text"), "tip": Data.s("tips.generic")}]:
+		{"type": "info", "title": Data.s("career.burnout_title"), "text": Data.s("career.burnout_text"), "tip": Data.s("tips.generic")},
+		{"type": "info", "title": Data.s("career.check_in_title"), "portrait": "marisol",
+			"text": Data.s("career.checkin_leave_text") % 30, "tip": Data.s("career.checkin_leave_tip")}]:
 		await _card(m)
 		_check_text(hub, "card " + String(m.type))
 

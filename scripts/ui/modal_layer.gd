@@ -364,7 +364,7 @@ func _standup() -> void:
 func _planning(m: Dictionary) -> void:
 	var picked := {}
 	_title(Data.s("planning.title"))
-	var cap := float(m.capacity)
+	var cap := float(m.capacity) * sim.sprint_share()  # lowered for days away (OIN-178)
 	var targets := sim.planning_targets(m)
 	var bar := UIKit.bar("BarProgress", 0, Vector2(INNER_W, 7))
 	bar.max_value = 150
@@ -752,7 +752,7 @@ func _tasks_sheet() -> void:
 		_line(Data.s("tasks.no_sprint"))
 		_back_button()
 		return
-	_line(Data.s("tasks.totals") % [roundi(float(sim.st.sprint.committed)), float(sim.st.sprint.delivered)])
+	_line(Data.s("tasks.totals") % [roundi(sim.committed_target()), float(sim.st.sprint.delivered)])
 	var active := sim.active_task()
 	for t in sim.st.sprint.tasks:
 		var label := Data.s("tasks.row") % [Data.s("tasks.done") if t.done else (Data.s("tasks.now") if not active.is_empty() and int(t.id) == int(active.id) else "-"),

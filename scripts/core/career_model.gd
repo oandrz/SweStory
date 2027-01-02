@@ -4,14 +4,19 @@
 class_name CareerModel
 extends SimModel
 
+const QUARTER_DAYS := 30
+
 
 # ---- quarter end, performance review, promotions (GDD 3.4, 3.5, pipeline step 7) ---------
 func _quarter_end() -> void:
 	var promoted := false
 	var pip_started := false
 	if sim.employed():
-		# 7.1 quarters_at_level
-		if int(st.job.level_sprints_q) >= 2:
+		var new_here := int(st.job.sprints_this_quarter_here) < int(D.b("jobs.check_in_min_sprints"))
+		# OIN-178: away for half the quarter or more gets a check-in with no rating instead.
+		var leave_check_in := not new_here and leave_check_in_due()
+		# 7.1 quarters_at_level. A leave check-in still counts as time at level.
+		if int(st.job.level_sprints_q) >= 2 or leave_check_in:
 			st.job.quarters_at_level = int(st.job.quarters_at_level) + 1
 		# Stretch tasks left unfinished.
 		for t in st.sprint.tasks:
@@ -19,7 +24,12 @@ func _quarter_end() -> void:
 				events.apply_effects(t.on_quarter_end_unfinished, {})
 				t.erase("on_quarter_end_unfinished")
 		# 7.2 Performance Review or Check-in.
-		if int(st.job.sprints_this_quarter_here) >= int(D.b("jobs.check_in_min_sprints")):
+		if leave_check_in:
+			_leave_check_in()
+			# OIN-203: the promotion check still runs, unless a performance plan is on.
+			if not bool(st.job.pip.get("active", false)):
+				promoted = _promotion_check()
+		elif not new_here:
 			var r := perf_review_breakdown()
 			_apply_rating(r)
 			st.career.reviews_held = int(st.career.reviews_held) + 1
@@ -37,8 +47,10 @@ func _quarter_end() -> void:
 		else:
 			sim.push_modal({"type": "info", "title": D.s("career.check_in_title"), "portrait": "marisol",
 				"text": D.s("career.check_in_text")})
-		# 7.5 Layoff roll.
-		if not promoted and rng.randf() < float(sim.employer().get("layoff_chance", 0.0)):
+		# 7.5 Layoff roll. OIN-178: no roll while the player is on leave. The check comes before
+		# the draw, so a career with no leave makes the same draws as before.
+		if not promoted and not on_leave_now() \
+				and rng.randf() < float(sim.employer().get("layoff_chance", 0.0)):
 			events.try_scheduled("EV_TEAM_LAYOFF")
 	# 7.6 Quarterly counters reset.
 	st.quarter_counters = sim._empty_quarter_counters()
@@ -57,6 +69,38 @@ func _quarter_end() -> void:
 	# moved past "day_end". A save from here would replay the whole day end on reload (OIN-135).
 
 
+## OIN-178, OIN-203: true when the player was on leave or sick for at least
+## leave.checkin_away_days this quarter. Burnout and extended leave never count here.
+func leave_check_in_due() -> bool:
+	return int(st.quarter_counters.leave_days) >= int(D.b("leave.checkin_away_days"))
+
+
+## OIN-178: on leave right now: today is a day away, or a burnout or extended leave has started
+## and has days left (a burnout on the last turn costs no work turn today, but the player is
+## still at home from tomorrow). Nothing is decided against the player while this is true.
+func on_leave_now() -> bool:
+	return bool(st.day_state.away_counted) or (int(st.employment.skip_days_left) > 0
+		and String(st.employment.skip_kind) in ["burnout", "extended"])
+
+
+## OIN-178: the check-in that replaces the review after a quarter mostly away. No rating, so
+## rating_history is untouched: it neither counts as a low review nor breaks a run of them. It
+## pays the same raise as a Meets rating so that long leave doesn't cost pay.
+func _leave_check_in() -> void:
+	st.job.salary = float(st.job.salary) * (1.0 + float(rating_info("meets").get("raise", 0.0)))
+	sim.push_modal({"type": "info", "title": D.s("career.check_in_title"), "portrait": "marisol",
+		"text": D.s("career.checkin_leave_text") % int(st.quarter_counters.leave_days), "tip": D.s("career.checkin_leave_tip")})
+	sim._log("leave check-in (%d days on leave or sick)" % int(st.quarter_counters.leave_days))
+
+
+## OIN-178, OIN-203: the share of the quarter the player was at work, no minimum. Leave, sick days
+## and the first burnout in a quarter lower the quarter target; extended leave (the second
+## burnout on) lowers only the sprint target.
+func quarter_share() -> float:
+	var away := int(st.quarter_counters.leave_days) + int(st.quarter_counters.burnout_days)
+	return clampf(float(QUARTER_DAYS - away) / QUARTER_DAYS, 0.0, 1.0)
+
+
 func perf_review_breakdown() -> Dictionary:
 	var qc: Dictionary = st.quarter_counters
 	var p: Dictionary = D.b("perf")
@@ -66,7 +110,10 @@ func perf_review_breakdown() -> Dictionary:
 		for r in st.job.ramp_q:
 			ramp_avg += float(r)
 		ramp_avg /= st.job.ramp_q.size()
-	var exp := sim.expected_points() * 3.0 * ramp_avg
+	# OIN-178: days away lower the Delivery target, and Teamwork and Growth, which count actions,
+	# are divided by the same share (capped at 100). Quality only counts bugs, so it stays.
+	var share := quarter_share()
+	var exp := sim.expected_points() * 3.0 * ramp_avg * share
 	var dlv := minf(float(p.delivery_cap), 100.0 * float(qc.delivered_points) / maxf(exp, 0.01))
 	var q := clampf(float(p.quality.base) - float(p.quality.per_escape) * float(qc.escaped_bugs)
 		- float(p.quality.per_incident) * int(qc.incidents_caused) + float(p.quality.per_debt_task) * int(qc.debt_tasks_done), 0, 100)
@@ -74,9 +121,10 @@ func perf_review_breakdown() -> Dictionary:
 	var q_scale := clampf(dlv / 100.0, 0.0, 1.0) if p.get("quality_delivery_scale", false) else 1.0
 	var q_raw := q
 	q *= q_scale
-	var c := clampf(float(p.collab.per_review) * int(qc.reviews) + float(p.collab.per_help) * int(qc.helps)
-		+ float(p.collab.per_collab) * int(qc.collab_event_points), 0, 100)
-	var g := clampf(float(p.growth.per_learn) * int(qc.learn_blocks) + float(p.growth.per_levelup) * int(qc.skill_levelups), 0, 100)
+	var div := maxf(share, 0.01)
+	var c := clampf((float(p.collab.per_review) * int(qc.reviews) + float(p.collab.per_help) * int(qc.helps)
+		+ float(p.collab.per_collab) * int(qc.collab_event_points)) / div, 0, 100)
+	var g := clampf((float(p.growth.per_learn) * int(qc.learn_blocks) + float(p.growth.per_levelup) * int(qc.skill_levelups)) / div, 0, 100)
 	var w: Dictionary = D.level_info(sim.level()).weights
 	var rep_term := (sim.rep() - float(D.b("rep.perf_center"))) / float(D.b("rep.perf_div"))
 	var burn := int(qc.burnouts)
@@ -97,7 +145,8 @@ func perf_review_breakdown() -> Dictionary:
 		rating = "meets"
 	return {"delivery": dlv, "quality": q, "collab": c, "growth": g, "rep_term": rep_term, "perf_bonus": float(qc.perf_bonus),
 		"burnouts": burn, "score": score, "rating": rating, "weights": w,
-		"quality_raw": q_raw, "quality_scale": q_scale, "gate_failed": gate_failed}
+		"quality_raw": q_raw, "quality_scale": q_scale, "gate_failed": gate_failed,
+		"away_days": int(qc.away_days), "share": share}
 
 
 ## OIN-25: a rating gate {delivery, collab_or_growth}. An empty gate always passes.
@@ -279,11 +328,12 @@ func _start_burnout() -> void:
 	var streak := int(st.day_state.overtime_streak) + (1 if st.day_state.overtime_tonight else 0)
 	var tip: String = (D.s("tips.overtime") % streak) if streak >= 2 else D.s("tips.generic")
 	st.employment.tip = tip
+	# OIN-178: the day of the burnout counts as away if it costs a work turn. The leave days
+	# that follow count one by one as they are taken, in the sprint they fall in.
+	if _work_turns_left():
+		_count_away_today(String(st.employment.skip_kind))
 	st.day_state.skip_rest = true
 	st.day_state.block_used = true
-	if sim.employed() and st.sprint.active:
-		var cut := sim.expected_points() * days / 10.0
-		st.sprint.committed = maxf(float(st.sprint.committed) - cut, 0.0)
 	sim.push_modal({"type": "info", "title": D.s("career.extended_title" if extended else "career.burnout_title"), "portrait": "player",
 		"text": (D.s("career.extended_text") % days) if extended else D.s("career.burnout_text"),
 		"tip": tip}, true)
@@ -292,6 +342,9 @@ func _start_burnout() -> void:
 
 func skip_days(n: int, start_today: bool, kind: String) -> void:
 	if start_today:
+		# OIN-178: today is already one of the n days. It counts as away if it costs a work turn.
+		if _work_turns_left():
+			_count_away_today(kind)
 		st.day_state.skip_rest = true
 		st.day_state.block_used = true
 		n -= 1
@@ -299,6 +352,41 @@ func skip_days(n: int, start_today: bool, kind: String) -> void:
 		st.employment.skip_days_left = int(st.employment.skip_days_left) + n
 		st.employment.skip_total = int(st.employment.skip_days_left)
 		st.employment.skip_kind = kind
+
+
+## OIN-178: true while leave starting now would cost at least one of today's three work turns.
+## A burnout is checked at the end of a turn (stage block_end, turn already played); an event
+## card shows before the turn's action (block_action), unless its choice used up the turn.
+func _work_turns_left() -> bool:
+	match String(st.stage):
+		"day_start", "block_start":
+			return int(st.block) < 3
+		"block_action":
+			return int(st.block) < (2 if bool(st.day_state.block_used) else 3)
+		"block_end":
+			return int(st.block) < 2
+	return false
+
+
+## OIN-178: counts today, once, as a day away for the sprint and quarter targets. Weekends are
+## not days in the calendar, so they never count. See Sim._migrate_2_to_3 for away_precut.
+## `kind` is the leave's skip_kind. OIN-203: burnout isn't leave. Burnout days count towards the
+## quarter target but not the check-in; extended-leave days lower only the sprint target.
+func _count_away_today(kind: String) -> void:
+	if not sim.employed() or bool(st.day_state.away_counted):
+		return
+	st.day_state.away_counted = true
+	var qc: Dictionary = st.quarter_counters
+	qc.away_days = int(qc.away_days) + 1
+	match kind:
+		"burnout":
+			qc.burnout_days = int(qc.burnout_days) + 1
+		"extended":
+			pass
+		_:
+			qc.leave_days = int(qc.leave_days) + 1
+	st.sprint.away_days = int(st.sprint.away_days) + 1
+	sim._log("day away (sprint %d, quarter %d)" % [int(st.sprint.away_days), int(st.quarter_counters.away_days)])
 
 
 func _pip_review() -> void:

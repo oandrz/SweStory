@@ -1,6 +1,9 @@
 ## Headless bot runs (GDD 7.3 acceptance 1, 2, 4, 6).
-##   godot --headless --script res://tools/run_bot.gd -- [--seeds 20] [--days 120] [--style balanced] [--treats] [--roundtrip]
+##   godot --headless --script res://tools/run_bot.gd -- [--seeds 20] [--days 120] [--style balanced] [--treats] [--roundtrip] [--ratings] [--no-leave]
 ## Prints one line per seed and a summary. Exit code 1 on a stuck game or save mismatch.
+## --ratings adds a "ratings seed N: ..." line per seed (each review in order, and whether the
+## career had any leave), for comparing two builds seed by seed (OIN-178). --no-leave makes the
+## bot turn down every event choice that can start days off.
 extends SceneTree
 
 const DataScript := preload("res://scripts/core/data.gd")
@@ -16,6 +19,8 @@ func _init() -> void:
 	var roundtrip := args.has("--roundtrip")
 	var treats := args.has("--treats")
 	var verbose := args.has("--verbose")
+	var show_ratings := args.has("--ratings")
+	var no_leave := args.has("--no-leave")
 	data = DataScript.new()
 	if not data.load_errors.is_empty():
 		printerr("data errors: ", data.load_errors)
@@ -30,12 +35,18 @@ func _init() -> void:
 	var ratings := {}
 	var burnouts := 0
 	var steps_total := 0
+	# OIN-178: career outcomes, counted from the cards shown (works on older builds too).
+	var outcome := {"let_go": 0, "laid_off": 0, "pip_start": 0, "pip_pass": 0, "leave_check_in": 0}
+	var careers_let_go := 0
+	var away_cards := 0
+	var away_days_total := 0
 	for i in seeds:
 		var seed_value := 1000 + i
 		var sim := Sim.new(data)
 		sim.new_game("Bot", {"skin": 0, "hair": 0, "shirt": 0}, seed_value)
 		var bot := BalancedBot.new(sim, style, seed_value)
 		bot.buy_treats = treats
+		bot.avoid_leave = no_leave
 		var promo_day := {}
 		var modal_types := {}
 		var burn := 0
@@ -43,13 +54,44 @@ func _init() -> void:
 		var stuck := false
 		var last_level := sim.level()
 		var last_burn := 0
+		var rating_seq: Array = []
+		var had_leave := false
+		var was_let_go := false
+		var last_away_q := 0
+		var last_modal = null
 		while int(sim.st.day) < days and steps < 100000:
 			var m := sim.current_modal()
-			if not m.is_empty():
+			if not m.is_empty() and not is_same(m, last_modal):
 				modal_types[m.type] = int(modal_types.get(m.type, 0)) + 1
 				if m.type == "perf_review":
 					var r: String = m.breakdown.rating
 					ratings[r] = int(ratings.get(r, 0)) + 1
+					rating_seq.append(r)
+				elif m.type == "away":
+					away_cards += 1
+					had_leave = true
+				elif m.type == "info":
+					var title := String(m.get("title", ""))
+					if title == data.s("career.let_go_title"):
+						outcome.let_go += 1
+						was_let_go = true
+					elif title == data.s("career.laid_off_title"):
+						outcome.laid_off += 1
+					elif title == data.s("career.pip_title"):
+						outcome.pip_start += 1
+					elif title == data.s("career.pip_pass_title"):
+						outcome.pip_pass += 1
+					elif title == data.s("career.check_in_title") and String(m.get("text", "")) != data.s("career.check_in_text"):
+						outcome.leave_check_in += 1
+			last_modal = m if not m.is_empty() else null
+			var aq := int(sim.st.quarter_counters.get("away_days", 0))
+			if aq > last_away_q:
+				away_days_total += aq - last_away_q
+			last_away_q = aq
+			# Leave: days booked, or today's turns given up while employed (burnout, sick from today).
+			if int(sim.st.employment.skip_days_left) > 0 or (sim.employed() and bool(sim.st.day_state.skip_rest)
+					and not String(sim.st.stage).begins_with("weekend")):
+				had_leave = true
 			if not bot.step():
 				stuck = true
 				break
@@ -74,6 +116,12 @@ func _init() -> void:
 				bot.sim = sim2
 		steps_total += steps
 		var seen: Array = sim.st.career.seen_events
+		if burn > 0:
+			had_leave = true
+		if was_let_go:
+			careers_let_go += 1
+		if show_ratings:
+			print("ratings seed %d: leave=%s %s" % [seed_value, had_leave, ",".join(rating_seq)])
 		for e in seen:
 			all_seen[e] = true
 		var reviews := int(modal_types.get("perf_review", 0))
@@ -102,6 +150,8 @@ func _init() -> void:
 		print("L%d reached in %d/%d runs, median %s" % [l, arr.size(), seeds, med])
 	print("distinct events per run: avg %.1f min %d; distinct overall %d/%d" % [float(total_events) / seeds, min_events, all_seen.size(), data.events.size()])
 	print("perf reviews per run min %d; ratings %s; burnouts total %d" % [min_reviews, str(ratings), burnouts])
+	print("careers let go %d/%d; cards: %s; away-day cards %d; days away counted %d (%.1f per career)" % [
+		careers_let_go, seeds, str(outcome), away_cards, away_days_total, float(away_days_total) / seeds])
 	var never: Array = []
 	for id in data.event_order:
 		if not all_seen.has(id):
