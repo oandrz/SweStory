@@ -2721,7 +2721,7 @@
      "uses_block": false,
      "outcomes": [
       {
-       "text": "You stop and go home. Odessa finishes the last nine steps with you next week.",
+       "text": "You stop and go home. Odessa finishes the last ten steps with you next week.",
        "effects": {
         "rep": -1,
         "stress": -4,
@@ -2796,7 +2796,7 @@
      "uses_block": false,
      "outcomes": [
       {
-       "text": "'Good call,' says Odessa. The last nine steps can wait a week. You both go home.",
+       "text": "'Good call,' says Odessa. The last ten steps can wait a week. You both go home.",
        "effects": {
         "stress": -4,
         "chain": {
