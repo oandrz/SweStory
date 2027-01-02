@@ -381,9 +381,9 @@ func _check_safe_area_maths() -> void:
 func _finish() -> void:
 	if failures.is_empty():
 		print("resize layout test: %d checks passed" % passed)
-		get_tree().quit(0)
+		QuietQuit.quit(get_tree(), 0)
 	else:
 		for f in failures:
 			printerr("FAIL: ", f)
 		print("resize layout test: %d failed, %d passed" % [failures.size(), passed])
-		get_tree().quit(1)
+		QuietQuit.quit(get_tree(), 1)

@@ -55,7 +55,7 @@ func _ready() -> void:
 	for f in failures:
 		printerr("FAIL: ", f)
 	print("tutorial: %d checks passed, %d failed" % [passed, failures.size()])
-	get_tree().quit(1 if failures.size() > 0 else 0)
+	QuietQuit.quit(get_tree(), 1 if failures.size() > 0 else 0)
 
 
 # ---------------------------------------------------------------------------- the checks
