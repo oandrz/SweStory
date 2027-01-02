@@ -828,14 +828,17 @@ ICONS = {
     # OIN-167. Each one must still read at 11x11: Godot's nearest filter keeps source rows/cols
     # 0,2,3,5,6,8,9,10,12,13,15 and drops 1,4,7,11,14, so the key details sit on kept lines.
     # rep = thumbs-up ("how the team sees you"). Not a heart or star (those mean mood and
-    # promotion), and not a speech bubble (that is already Social).
-    "rep": ["................", "................", "........SS......", ".......SSs......", ".......SSs......", "......SSSs......",
-            "..TT.SSSSSSSSS..", "..TTSSSSSSSSSs..", "..TTSSSSSsssss..", "..TTSSSSSSSSSs..", "..TTSSSSSsssss..", "..TTSSSSSSSSSs..",
-            "..TTSSSSSSSSs...", "..tt.ssssssss...", "................", "................"],
-    # stress = storm cloud with a red zigzag (red, not the butter-yellow Energy bolt).
-    "stress": ["................", "................", ".....GGG........", "...GGWWGGGG.....", "..GGWGGGGGGGg...", ".GGGGGGGGGGGGg..",
-               ".GGGGGGGGGGGGGg.", ".gGGGGGGGGGGGgg.", "..gggggggggggg..", "......RRR.......", ".....RRR........", ".....RRRRR......",
-               ".......RRR......", "......xxx.......", "......x.........", "................"],
+    # promotion), and not a speech bubble (that is already Social). Skin medium (N/D), so it
+    # does not look like the default player's hand (OIN-173).
+    "rep": ["................", "................", "........NN......", ".......NND......", ".......NND......", "......NNND......",
+            "..TT.NNNNNNNNN..", "..TTNNNNNNNNND..", "..TTNNNNNDDDDD..", "..TTNNNNNNNNND..", "..TTNNNNNDDDDD..", "..TTNNNNNNNNND..",
+            "..TTNNNNNNNND...", "..tt.DDDDDDDD...", "................", "................"],
+    # stress = storm cloud (two uneven lumps, flat base) with a red bolt that starts inside the
+    # cloud, off centre. Red, not the butter-yellow Energy bolt. (OIN-173: the old grey cap on a
+    # red stem read as a mushroom.)
+    "stress": ["................", "...GGG..........", "..GWWGG.GGG.....", "..GWGGGGGGGG....", ".GGGGGGGGGGGGG..", ".GWGGGGGGRRGGGG.",
+               ".GGGGGGGRRRGGGG.", ".GGGGGGRRRGGGGG.", ".GGGGGRRRRRGGGg.", "..ggggggRRRgggg.", "........RR......", ".......RRR......",
+               ".......RR.......", ".......x........", "................", "................"],
     # pager = on call this week: wide teal pager, one line of text on a lime screen, red light on top.
     "pager": ["................", "................", "................", "..........RR....", "..........RR....", "..TTTTTTTTTTTT..",
               "..TtttttttttTT..", "..TtEEEEEEEtTT..", "..TtEKKEKKKtTT..", "..TtEEEEEEEtTT..", "..TttttttttTTT..", "..TTWWTWWTTTTT..",

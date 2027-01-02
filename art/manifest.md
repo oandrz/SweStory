@@ -79,7 +79,7 @@ Approved style: `art-style-guide` v2. All art is original and code-drawn (protot
 | `ui/icons/icon_heart_16.png` | 16×16 |  |  |
 | `ui/icons/icon_star_16.png` | 16×16 |  |  |
 | `ui/icons/icon_rep_16.png` | 16×16 |  | OIN-167. Reputation (how the team sees you): thumbs-up. Reads at 11x11 on dark and cream. |
-| `ui/icons/icon_stress_16.png` | 16×16 |  | OIN-167. Stress: storm cloud with a red zigzag. Reads at 11x11 on dark and cream. |
+| `ui/icons/icon_stress_16.png` | 16×16 |  | OIN-167. Stress: storm cloud with a red bolt. Reads at 11x11 on dark and cream. |
 | `ui/icons/icon_pager_16.png` | 16×16 |  | OIN-167. On call this week: pager with a red light. Reads at 11x11 on dark and cream. |
 | `ui/icons/icons_atlas_16.png` | 160×16 | cell 16×16 ×10 (money, energy, calendar, code, social, heart, star, rep, stress, pager) | money=coin, energy=bolt, calendar, code=work/coding skill, social, heart=mood, star=XP/learning, rep=reputation, stress, pager=on call. |
 | `ui/chips/chip_done_11x9.png` | 11×9 |  | Float over worker head (or empty desk for hire) only when relevant. |

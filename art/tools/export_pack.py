@@ -101,7 +101,7 @@ save(cv, f"props/prop_build_light_{w}x{h}_f2.png", "sprite_strip", notes="Wall-m
 # ---------------- UI icons
 ICON_NOTES = {
     "rep": "OIN-167. Reputation (how the team sees you): thumbs-up. Reads at 11x11 on dark and cream.",
-    "stress": "OIN-167. Stress: storm cloud with a red zigzag. Reads at 11x11 on dark and cream.",
+    "stress": "OIN-167. Stress: storm cloud with a red bolt. Reads at 11x11 on dark and cream.",
     "pager": "OIN-167. On call this week: pager with a red light. Reads at 11x11 on dark and cream.",
 }
 icons = g.Canvas(16 * len(g.ICON_ORDER), 16)
