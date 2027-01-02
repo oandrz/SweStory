@@ -379,4 +379,4 @@ func _finish() -> void:
 	for f in failures:
 		printerr("FAIL: ", f)
 	print("text fit: %d checks passed, %d failed" % [passed, failures.size()])
-	get_tree().quit(1 if failures.size() > 0 else 0)
+	QuietQuit.quit(get_tree(), 1 if failures.size() > 0 else 0)

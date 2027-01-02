@@ -221,7 +221,7 @@ godot --path . res://tools/tests/sharp_present_test.tscn                 # sharp
 godot --headless --path . res://tools/tests/sound_test.tscn              # one sound per tap, priorities, music, volume, every sound file exists
 godot --headless --script res://tools/run_bot.gd -- --seeds 10 --days 120 --roundtrip
 ```
-A behaviour change needs a check in `run_tests.gd`. A UI layout or touch fix needs a scene test in `tools/tests/`. A balance change needs a bot table in the PR (`--seeds 100 --days 360`).
+A behaviour change needs a check in `run_tests.gd`. A UI layout or touch fix needs a scene test in `tools/tests/`. End a scene test that plays sound (any that opens the title or the office) with `QuietQuit.quit()`, which waits for the audio server to let go, so Godot's leak warnings at exit mean a real leak (OIN-126). A balance change needs a bot table in the PR (`--seeds 100 --days 360`).
 
 **Performance budget (low-end phone):**
 - No game logic in `_process`. `Sim` advances only on player input. The UI uses `_process` only for animation and the debug FPS overlay (which is debug-only).
