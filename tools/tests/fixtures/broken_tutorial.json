@@ -393,8 +393,68 @@
     ]
    },
    "errors": [
-    "tutorial/first_day.json work.ends: unknown action 'nap' (balance.json actions)"
+    "tutorial/first_day.json work.ends: unknown action 'nap'"
    ]
+  },
+  {
+   "name": "a balance key that isn't an action",
+   "set": {
+    "steps.2.ends": [
+     "action:rest_unemployed"
+    ]
+   },
+   "errors": [
+    "tutorial/first_day.json work.ends: unknown action 'rest_unemployed'"
+   ]
+  },
+  {
+   "name": "an action of another kind of turn",
+   "set": {
+    "steps.2.ends": [
+     "action:meeting",
+     "action:rest"
+    ]
+   },
+   "errors": [
+    "tutorial/first_day.json work.ends: 'action:meeting' can't happen where this step shows",
+    "tutorial/first_day.json work.ends: 'action:rest' can't happen where this step shows"
+   ]
+  },
+  {
+   "name": "a turn's action in the evening",
+   "set": {
+    "steps.2.when.stage": "evening",
+    "steps.2.ends": [
+     "action:code",
+     "evening_action"
+    ]
+   },
+   "errors": [
+    "tutorial/first_day.json work.ends: 'action:code' can't happen where this step shows"
+   ]
+  },
+  {
+   "name": "a turn's action on a card",
+   "set": {
+    "steps.0.ends": [
+     "got_it",
+     "action:code"
+    ]
+   },
+   "errors": [
+    "tutorial/first_day.json plan.ends: 'action:code' can't happen where this step shows"
+   ]
+  },
+  {
+   "name": "any kind of turn, so any action",
+   "set": {
+    "steps.3.ends": [
+     "action:meeting",
+     "action:code",
+     "action:rest"
+    ]
+   },
+   "errors": []
   },
   {
    "name": "ends that can't happen there",

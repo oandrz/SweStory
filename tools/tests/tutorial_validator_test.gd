@@ -21,6 +21,7 @@ func _init() -> void:
 	expect("the shipped tutorial", [])
 	var fixture: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(FIXTURE))
 	_check_base_uses_everything(fixture.base.steps)
+	_check_actions_match_the_tray()
 	for c: Dictionary in fixture.cases:
 		data.tutorial = fixture.base.duplicate(true)
 		data.strings.tutorial = fixture.strings.duplicate()
@@ -48,6 +49,22 @@ func _check_base_uses_everything(steps: Array) -> void:
 			used[word] = true
 	for k: String in TutorialProgress.STEP_KEYS + TutorialProgress.WHEN_KEYS + TutorialProgress.ENDS + TutorialProgress.ARGS.keys():
 		check(used.has(k), "'%s' isn't used in the base of %s" % [k, FIXTURE])
+
+
+## The checker's list of what can be done in each kind of turn is what the game offers.
+func _check_actions_match_the_tray() -> void:
+	var sim := Sim.new(data)
+	sim.new_game("Test", {"skin": 0, "hair": 0, "shirt": 0}, 1)
+	sim.st.modals = []
+	sim.st.stage = "block_action"
+	check(TutorialValidator.ACTIONS.keys() == TutorialValidator.BLOCK_KINDS, "ACTIONS and BLOCK_KINDS differ")
+	for kind: String in TutorialValidator.BLOCK_KINDS:
+		sim.st.day_state.block_kind = kind
+		var offered: Array = sim.available_actions().map(func(a: Dictionary) -> String: return a.id)
+		var listed: Array = TutorialValidator.ACTIONS[kind].duplicate()
+		offered.sort()
+		listed.sort()
+		check(listed == offered, "a %s turn offers %s, the validator lists %s" % [kind, offered, listed])
 
 
 func check(cond: bool, msg: String) -> void:

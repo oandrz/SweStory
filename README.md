@@ -32,13 +32,14 @@ The window opens at 540×960. The game renders at 270×480 at 2x (see [Screen fi
 
 ## Tests and tools (headless)
 ```sh
-godot --headless --script res://tools/validate_events.gd                # event/text validator (GDD 3.10)
+godot --headless --script res://tools/validate_events.gd                # event, text and tutorial validator (GDD 3.10)
 godot --headless --script res://tools/run_tests.gd                      # save round-trip, all 41 events x every choice, failure states, formulas
 godot --headless --path . res://tools/tests/save_safety_test.tscn       # atomic save, .bak fallback, failed Continue never overwrites
 godot --headless --path . res://tools/tests/debug_menu_touch_test.tscn  # debug menu fits a 270 px phone and scrolls by dragging on buttons
 godot --headless --path . res://tools/tests/sheet_touch_test.tscn       # swipes on sheet and modal buttons reach the scroll container
 godot --headless --path . res://tools/tests/text_fit_test.tscn          # no text is cut off or spills out at 270x480, in the longest cases
 godot --headless --path . res://tools/tests/next_step_test.tscn         # the next-step strip: taps, long press, the Profile row it lights up, its toast
+godot --headless --path . res://tools/tests/tutorial_test.tscn          # first-day tips with real taps: order, Skip, closing the app at each tip, Replay, Auto, layout at every size
 godot --headless --path . res://tools/tests/resize_layout_test.tscn     # screen fit at phone/fold/tablet sizes: picture covers, column >= 90% on phones, taps land, safe-area maths
 godot --path . res://tools/tests/sharp_present_test.tscn                # sharp scaling on 720/1008 px phones, read back from the GPU: needs a window, not --headless
 godot --headless --path . res://tools/tests/sound_test.tscn             # taps real buttons: one sound each, priorities, Auto, music never restarts, a piece change and its silence, volume, files exist
@@ -73,6 +74,7 @@ CI (`.github/workflows/ci.yml`) runs the validator, the test suite and a 10-seed
 
 ### Tuning content without code
 - **Balance:** edit `data/balance.json`. Keys follow the GDD sections and each block has a `_doc` note.
+- **First-day tips:** edit `data/tutorial/first_day.json` and the texts under `tutorial` in `data/strings/en.json`. [docs/TUTORIAL.md](docs/TUTORIAL.md) explains every key.
 - **Events:** add or edit entries in `data/events/<category>.json` using the schema in GDD 3.10, then run the validator. [docs/EVENTS.md](docs/EVENTS.md) is the authoring guide. It rejects:
   - unknown keys
   - chances that don't sum to 1.0

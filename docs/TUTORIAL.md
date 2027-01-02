@@ -56,7 +56,7 @@ Tips have a time window. In a new career, they may show on day one only, and a s
 | Value | The player |
 |---|---|
 | `got_it` | Taps "Got it". The button shows only if this is in the list |
-| `action_any`, `action:<id>` | Uses a turn on anything, or on this action from `balance.json` `actions` |
+| `action_any`, `action:<id>` | Uses a turn on anything, or on this action, such as `action:meeting`. It must be one the player can do in that kind of turn |
 | `evening_action` | Does any evening action |
 | `planning_card_on`, `planning_resolved` | Picks a task, or starts the sprint |
 | `event_choice` | Answers the event card |

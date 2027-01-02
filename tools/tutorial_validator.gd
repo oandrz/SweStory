@@ -8,6 +8,13 @@ const TOP_KEYS := ["version", "window_days", "replay_window_days", "bubble_width
 const MODALS := ["planning", "event"]  # the cards that have something to point at
 const STAGES := ["block_action", "evening"]
 const BLOCK_KINDS := ["work", "meeting", "interview", "unemployed"]
+## What the player can do in each kind of turn. tutorial_validator_test.gd compares it with ActionTray.
+const ACTIONS := {
+	"work": ["code", "fix_bug", "refactor", "design_doc", "review", "help", "learn", "coffee", "walk"],
+	"meeting": ["meeting"],
+	"interview": ["interview"],
+	"unemployed": ["job_search", "learn", "side_project", "rest", "walk"],
+}
 const WIDTHS := [120, 262]  # a bubble any narrower wraps every word; the play column is 266 px
 ## Lines in strings/en.json under "tutorial" that no step shows.
 const UI_TEXTS := ["got_it", "skip", "skipped_toast", "done_toast", "replay", "replay_toast"]
@@ -126,8 +133,11 @@ func _ends(ends, anchors, when: Dictionary, w: String) -> void:
 	for e in ends:
 		if e is String and e.begins_with(TutorialProgress.ACTION_END):
 			var id: String = e.trim_prefix(TutorialProgress.ACTION_END)
-			if not data.balance.actions.has(id) or id == "_doc":
-				_err(w, "unknown action '%s' (balance.json actions)" % id)
+			var kinds := ACTIONS.keys().filter(func(kind): return ACTIONS[kind].has(id))
+			if kinds.is_empty():
+				_err(w, "unknown action '%s'" % id)
+			elif not _has_stage(when, "block_action") or BLOCK_KINDS.has(when.get("block_kind")) and not kinds.has(when.block_kind):
+				_err(w, "'%s' can't happen where this step shows" % e)
 		elif not TutorialProgress.ENDS.has(e):
 			_err(w, "unknown end %s (known: %s, action:<id>)" % [JSON.stringify(e), ", ".join(TutorialProgress.ENDS)])
 		# An end that can't happen on the step's screen would leave the tip up for good.

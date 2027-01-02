@@ -4,13 +4,15 @@
 class_name ModalLayer
 extends Control
 
+signal sheet_changed  # a sheet opened or closed
+
 const PANEL_W := 262
 const INNER_W := 248
 const RIBBON_ITEMS := 3
 const RIBBON_TEXT_W := INNER_W - 8  # the button style's own margins
 const LINE_H := 13
 const LIT_SECONDS := 1.5  # how long Profile lights up the row the next-step strip is about
-const RIBBON_TOP := 84  # below the HUD and the toast row (toast sits at 58)
+const RIBBON_TOP := Hub.BELOW_TOASTS
 
 var hub: Hub
 var sim: Sim
@@ -23,6 +25,7 @@ var footer: VBoxContainer  # pinned under the scroll area (primary buttons stay 
 var shown_modal = null  # the Sim modal Dictionary currently drawn
 var sheet := ""  # UI sheet kind, "" when none
 var sheet_data := {}
+var planning_pct := 0.0  # how full the planning bar is, for the tutorial
 var _scroll_to: Control  # what the sheet opens scrolled to, null for its top
 var ribbon: Button  # OIN-27 5b: non-blocking End of Day ribbon
 var _ribbon_for = null  # the end_of_day modal the ribbon is showing
@@ -244,7 +247,9 @@ func _continue(label := "", answer := {}) -> void:
 
 func _resolve(answer: Dictionary) -> void:
 	shown_modal = null
-	sim.resolve_modal(answer)
+	var type: String = sim.current_modal().get("type", "")
+	if sim.resolve_modal(answer):
+		hub.tutorial.modal_resolved(type)
 
 
 func _stamp(text: String, color: Color) -> void:
@@ -300,6 +305,7 @@ func _event(m: Dictionary) -> void:
 	_line(String(e.category).capitalize(), "").add_theme_color_override("font_color", UIKit.MUTED)
 	_text(e.text)
 	body.add_child(UIKit.spacer(2))
+	var hints: Array = []  # of the first choice that has any, for the tutorial's outline
 	for i in m.choices.size():
 		var c: Dictionary = m.choices[i]
 		var b := UIKit.button("", Vector2(INNER_W, 36))
@@ -316,14 +322,19 @@ func _event(m: Dictionary) -> void:
 		var muted := TextWrap.lines(hint, TextWrap.HINT_W)
 		if String(c.check) != "":
 			muted.push_front(String(c.check))
+		var first := hints.is_empty()
 		for line: String in muted:
 			var h := UIKit.label(line)
 			h.add_theme_color_override("font_color", UIKit.MUTED)
+			h.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN  # as wide as its text
 			v.add_child(h)
+			if first:
+				hints.append(h)
 		b.custom_minimum_size.y = maxf(36, LINE_H * (1 + muted.size()) + 9)
 		var idx: int = i
 		b.pressed.connect(func(): _resolve({"choice": idx}))
 		body.add_child(b)
+	hub.tutorial.register_anchor("event.hint", hints)
 
 
 func _event_outcome(m: Dictionary) -> void:
@@ -370,6 +381,8 @@ func _planning(m: Dictionary) -> void:
 	bar.max_value = 150
 	body.add_child(bar)
 	var cap_label := _line("")
+	hub.tutorial.register_anchor("planning.title", body.get_children().slice(0, 1))
+	hub.tutorial.register_anchor("planning.meter", [bar, cap_label])
 	# Keep the title and capacity readout visible while scrolling long card lists (QA OIN-24 B4).
 	for n in body.get_children():
 		body.remove_child(n)
@@ -394,6 +407,7 @@ func _planning(m: Dictionary) -> void:
 				n += 1
 		var pct := 100.0 * total / maxf(cap, 0.01)
 		bar.value = pct
+		planning_pct = pct
 		cap_label.text = Data.s("planning.meter") % [int(total), int(targets.about), Data.s("planning.verdict." + _plan_verdict(total, pct, targets))]
 		cap_label.add_theme_color_override("font_color", UIKit.CORAL if pct > 130 else (UIKit.AMBER if pct > 100 else UIKit.INK))
 		start_btn.disabled = not sim.planning_valid(m, n, total)
@@ -416,13 +430,17 @@ func _planning(m: Dictionary) -> void:
 		v.add_child(UIKit.label(String(c.title).left(22)))
 		var sub := UIKit.label(UIKit.count("planning.card_sub", int(c.points), [Data.s("task_types." + String(c.type)), int(c.points), tag]))
 		sub.add_theme_color_override("font_color", UIKit.MUTED)
+		sub.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		v.add_child(sub)
+		if c == m.cards[0]:
+			hub.tutorial.register_anchor("planning.card0", [sub])
 		cb.button_pressed = picked.get(int(c.id), false)
 		var cid := int(c.id)
 		UIKit.tap_sound(cb)
 		cb.toggled.connect(func(on):
 			picked[cid] = on
-			update.call())
+			update.call()
+			hub.tutorial.planning_card_toggled(on))
 		body.add_child(cb)
 	var tip := UIKit.label(Data.s("planning.range") % [int(targets.min), int(targets.max)], "", INNER_W)
 	footer.add_child(tip)
@@ -690,6 +708,7 @@ func open_sheet(kind: String, data := {}) -> void:
 	sheet = kind
 	sheet_data = data
 	_draw_sheet()
+	sheet_changed.emit()
 	UIKit.sound("card")  # not in _draw_sheet(), which also redraws an open sheet
 
 
@@ -698,6 +717,12 @@ func close_sheet() -> void:
 	sheet_data = {}
 	if shown_modal == null:
 		_hide()
+	sheet_changed.emit()
+
+
+## A sheet or the feedback form is open on top of the hub.
+func covers_hub() -> bool:
+	return sheet != "" or get_children().any(func(c: Node) -> bool: return c is FeedbackSheet and not c.is_queued_for_deletion())
 
 
 func _draw_sheet() -> void:
@@ -900,6 +925,7 @@ func _settings() -> void:
 		body.add_child(cb)
 	_volume_row("music")
 	_volume_row("sfx")
+	_button(Data.s("tutorial.replay"), hub.tutorial.replay)
 	_back_button()
 
 

@@ -4,7 +4,7 @@ class_name Hub
 extends Control
 
 signal quit_to_title
-signal next_step_tapped  # for the tutorial's last tip (OIN-180)
+signal next_step_tapped
 
 const TRAY_BTN := Vector2(84, 48)
 const LONG_PRESS := 0.4
@@ -12,6 +12,8 @@ const LONG_PRESS := 0.4
 ## height, so they don't cover the wall and its build light (OIN-108). There they stack on top
 ## of the next-step strip.
 const BANNERS_BOTTOM_EXTRA := 32 + NEXT_SIZE_Y
+const TOASTS_TOP := 58
+const BELOW_TOASTS := 84  # for what shows over the office without covering a toast
 const NEXT_SIZE_Y := 14  # the strip as drawn. Its touch area is UIKit.TOUCH tall, up over the office floor
 
 var sim: Sim
@@ -45,9 +47,11 @@ var toast_label: Label
 var tooltip: PanelContainer
 var tooltip_label: Label
 var modals: ModalLayer
+var tutorial: Tutorial  # the first-day tips (OIN-180), on top of the modals
 var auto_on := false
 var _toasts: Array = []
 var _toast_busy := false
+var _toast_on_top := ""
 var _press_time := 0.0
 var _taps: Array = []
 var _auto_pending := false
@@ -120,7 +124,8 @@ func _build() -> void:
 	root.add_child(stats)
 	var sh := UIKit.hbox(3)
 	stats.add_child(sh)
-	sh.add_child(_stat_tap(UIKit.label(Data.s("hub.stat_energy"), "LabelLight"), "energy"))
+	var e_label := UIKit.label(Data.s("hub.stat_energy"), "LabelLight")
+	sh.add_child(_stat_tap(e_label, "energy"))
 	e_bar = UIKit.bar("BarEnergy", 100, Vector2(38, 7))
 	sh.add_child(_stat_tap(e_bar, "energy"))
 	var s_label := UIKit.label(Data.s("hub.stat_stress"), "LabelLight")
@@ -163,7 +168,9 @@ func _build() -> void:
 
 	# 4. Active task card (40).
 	task_card = UIKit.button("", Vector2(0, 40))
-	task_card.pressed.connect(func(): modals.open_sheet("tasks"))
+	task_card.pressed.connect(func():
+		tutorial.anchor_tapped("hub.task_card")
+		modals.open_sheet("tasks"))
 	root.add_child(task_card)
 	var tc := UIKit.vbox(1)
 	tc.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -211,15 +218,24 @@ func _build() -> void:
 	toast_panel = UIKit.panel("PanelSelected")
 	toast_panel.visible = false
 	toast_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	toast_panel.position = Vector2(10, 58 + safe.y)
+	toast_panel.position = Vector2(10, TOASTS_TOP + safe.y)
 	toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	toast_label = UIKit.label("", "", 240)
 	toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	toast_panel.add_child(toast_label)
 	add_child(toast_panel)
 
+	tutorial = Tutorial.new(self)
+	tutorial.register_anchor("hub.stat.energy", [e_label, e_bar])
+	tutorial.register_anchor("hub.stat.stress", [s_label, s_bar])
+	tutorial.register_anchor("hub.task_card", [task_card])
+	tutorial.register_anchor("hub.next_step", [next_panel])
+	next_step_tapped.connect(tutorial.anchor_tapped.bind("hub.next_step"))
 	modals = ModalLayer.new(self)
+	modals.sheet_changed.connect(tutorial.update_soon)
+	modals.child_exiting_tree.connect(func(_form: Node): tutorial.update_soon())  # the feedback form closed
 	add_child(modals)
+	add_child(tutorial)
 	if OS.is_debug_build():
 		# The modal scrim covers the calendar, so mirror it with an invisible hotspot above
 		# the scrim while a modal or sheet is open (QA OIN-24 B6).
@@ -326,7 +342,7 @@ func _apply_safe_insets() -> void:
 	column.offset_top = 4 + safe.y
 	column.offset_bottom = -(8 + safe.w)
 	if toast_panel != null:
-		toast_panel.position.y = 58 + safe.y
+		toast_panel.position.y = TOASTS_TOP + safe.y
 
 
 func _center_toast() -> void:
@@ -385,6 +401,7 @@ func refresh() -> void:
 	office.update_state(sim)
 	_layout_office()
 	modals.sync()
+	tutorial.update_soon()
 	_maybe_auto()
 
 
@@ -498,6 +515,7 @@ func _refresh_tray() -> void:
 		var b := _tray_button(one, Vector2(256, 48))
 		tray_grid.columns = 1
 		tray_grid.add_child(b)
+		tutorial.register_anchor("hub.tray.slot0", [b])
 		return
 	tray_grid.columns = 3
 	if stage == "block_action" and sim.employed():
@@ -505,7 +523,11 @@ func _refresh_tray() -> void:
 	else:
 		shown = acts.slice(0, 6)
 	for a in shown:
-		tray_grid.add_child(_tray_button(a, TRAY_BTN))
+		var b := _tray_button(a, TRAY_BTN)
+		tray_grid.add_child(b)
+		tutorial.register_anchor("hub.tray." + String(a.id), [b])
+		if a == shown[0]:
+			tutorial.register_anchor("hub.tray.slot0", [b])
 	more_btn.disabled = acts.size() <= shown.size()
 
 
@@ -600,8 +622,10 @@ func _sim_act(id: String, params := {}) -> void:
 	var forced = sim.st.day_state.forced_evening  # read first: act() moves on to the next day
 	if id == "forced_evening" and forced != null:
 		sound = forced if forced is String else String(forced.action)
+	var stage: String = sim.st.stage  # the same
 	if sim.act(id, params):
 		UIKit.action_sound(sound)
+		tutorial.acted(id, stage)
 
 
 func act_with_params(id: String, params: Dictionary) -> void:
@@ -615,6 +639,8 @@ func _maybe_auto() -> void:
 		if sim.st.stage == "evening":
 			auto_btn.button_pressed = false
 		return
+	if tutorial.holds_auto():  # after the Evening check: Auto goes off there, also under a tip
+		return
 	var last: String = sim.st.day_state.get("last_action", "")
 	if last == "" or not sim.action_enabled(last) or last in ["learn"]:
 		auto_btn.button_pressed = false
@@ -622,7 +648,7 @@ func _maybe_auto() -> void:
 	_auto_pending = true
 	get_tree().create_timer(0.35).timeout.connect(func():
 		_auto_pending = false
-		if auto_on and sim.st.stage == "block_action" and sim.current_modal().is_empty() and sim.action_enabled(last):
+		if auto_on and sim.st.stage == "block_action" and sim.current_modal().is_empty() and sim.action_enabled(last) and not tutorial.holds_auto():
 			_sim_act(last)
 			office.play_action(last, bool(Game.settings.get("reduce_motion", false))))
 
@@ -638,6 +664,13 @@ func _queue_toast(t: String) -> void:
 		_next_toast()
 
 
+## For a toast about the tips, which can come while a card or a sheet is open. Other toasts stay under
+## the shade behind the card.
+func show_toast_on_top(t: String) -> void:
+	_toast_on_top = t
+	_queue_toast(t)
+
+
 func _next_toast() -> void:
 	if _toasts.is_empty():
 		_toast_busy = false
@@ -645,6 +678,7 @@ func _next_toast() -> void:
 		return
 	_toast_busy = true
 	toast_label.text = _toasts.pop_front()
+	toast_panel.z_index = 1 if toast_label.text == _toast_on_top else 0
 	toast_panel.visible = true
 	toast_panel.reset_size()
 	_center_toast()
