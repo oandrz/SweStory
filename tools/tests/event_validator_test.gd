@@ -23,6 +23,9 @@ func _init() -> void:
 	test_shipped_content()
 	test_fixture_cases()
 	test_every_key_has_a_value_check()
+	test_every_number_has_a_limit()
+	test_broken_limits()
+	test_money_limit_against_pay()
 	test_chains_reach_scheduled_events()
 	test_code_events_must_exist()
 	test_code_flags_need_content()
@@ -97,6 +100,41 @@ func test_every_key_has_a_value_check() -> void:
 	var effects: Dictionary = _case("every effect key with a good value").get("choices.0.outcomes.0.effects", {})
 	for k in EventEngine.EFFECT_KEYS:
 		check(effects.has(k), "effect '%s' has no good value in %s" % [k, FIXTURE])
+
+
+## Every line in the limits table is needed: without it, a good value fails. So a limit under a
+## misspelt name is noticed here, and so is a new numeric effect nobody gave a limit (OIN-161).
+func test_every_number_has_a_limit() -> void:
+	var effects: Dictionary = _case("every effect key with a good value").get("choices.0.outcomes.0.effects", {}).duplicate(true)
+	effects.force_evening = {"action": "study", "xp": 20}  # the fixture case uses the short form
+	effects.add_task.on_complete.merge({"xp": {"dbg": 60}, "debt": -15})  # above the direct limits
+	for k in data.balance.events.effect_limits.keys():
+		if k == "_doc":
+			continue
+		add_event({"choices.0.outcomes.0.effects": effects})
+		data.balance.events.effect_limits.erase(k)
+		var got: Array = EventValidator.new(data).validate().filter(func(e): return e.begins_with("EV_TEST_BROKEN."))
+		var want := "but the limit is" if k.begins_with("later.") else "has no limit, add '%s' to balance.json events.effect_limits" % k
+		check(got.size() >= 1 and got.all(func(e): return e.contains(want)), "OIN-161 no limit for %s, got %s" % [k, got])
+		data.reload()
+
+
+func test_broken_limits() -> void:
+	data.balance.events.effect_limits.merge({"rep": [5, -5], "stress": [1], "energy": ["low", "high"], "debt": 6}, true)
+	var where := "balance.json events.effect_limits: "
+	expect("OIN-161 limits of the wrong shape", [where + "rep must be [lowest, highest], got [5,-5]",
+		where + "stress must be [lowest, highest], got [1]", where + "energy must be [lowest, highest], got [\"low\",\"high\"]",
+		where + "debt must be [lowest, highest], got 6"])
+
+
+## One event must not outweigh a week of normal work, for the worst paid player too (OIN-161).
+func test_money_limit_against_pay() -> void:
+	var lowest := INF
+	for id in data.employers:
+		lowest = minf(lowest, float(data.level_info(1).base_salary) * float(data.employers[id].salary_mult))
+	var week := lowest / 52.0 * float(data.b("pay.take_home"))
+	for amount in data.b("events.effect_limits.money"):
+		check(absf(amount) <= week, "OIN-161 the money limit %s is more than a week of the lowest take-home pay (%d)" % [amount, week])
 
 
 ## What the named fixture case changes.
