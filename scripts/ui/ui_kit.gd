@@ -19,8 +19,9 @@ const ICON_FILES := {
 	"energy": "res://art/ui/icons/icon_energy_16.png", "calendar": "res://art/ui/icons/icon_calendar_16.png",
 	"code": "res://art/ui/icons/icon_code_16.png", "social": "res://art/ui/icons/icon_social_16.png",
 	"heart": "res://art/ui/icons/icon_heart_16.png", "star": "res://art/ui/icons/icon_star_16.png",
-	"pager": "res://art/ui/icons/icon_energy_16.png", "tooth": "res://art/ui/icons/icon_calendar_16.png",
-	"check": "res://art/ui/chips/chip_done_11x9.png", "stress": "res://art/ui/icons/icon_heart_16.png",
+	"pager": "res://art/ui/icons/icon_pager_16.png", "tooth": "res://art/ui/icons/icon_calendar_16.png",
+	"check": "res://art/ui/chips/chip_done_11x9.png", "stress": "res://art/ui/icons/icon_stress_16.png",
+	"rep": "res://art/ui/icons/icon_rep_16.png",
 }
 
 # Placeholder portraits until the 48x48 portrait set lands (GDD 7.1 art list): a 3x crop of
@@ -208,7 +209,7 @@ static func portrait(id: String) -> Control:
 	elif id == "null":
 		frame.add_child(CatSprite.new())
 	elif id == "pager":
-		var ic := icon("energy")
+		var ic := icon("pager")
 		ic.custom_minimum_size = Vector2(40, 40)
 		frame.add_child(ic)
 	else:

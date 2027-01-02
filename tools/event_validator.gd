@@ -17,7 +17,7 @@ class ScriptErrorCounter extends Logger:
 const FONT_GLYPHS := "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789$:.,!?/+-%' "
 ## The keys of UIKit.ICON_FILES. ui_kit.gd needs the autoloads, so a headless script can't load it;
 ## tools/tests/event_validator_test.gd compares the two lists (OIN-78).
-const ICONS := ["money", "coin", "energy", "calendar", "code", "social", "heart", "star", "pager", "tooth", "check", "stress"]
+const ICONS := ["money", "coin", "energy", "calendar", "code", "social", "heart", "star", "pager", "tooth", "check", "stress", "rep"]
 ## Random events allowed to have neither cooldown_days nor a limit, and the flag that makes each one
 ## safe: the event needs the flag to appear, and every outcome must clear it (OIN-76, G13).
 const NO_COOLDOWN_NEEDED := {

@@ -141,7 +141,7 @@ func _build() -> void:
 	sh.add_child(sp)
 	money_label = UIKit.label("", "LabelLight")
 	sh.add_child(_stat_tap(money_label, "money"))
-	sh.add_child(_stat_tap(UIKit.icon("heart"), "rep"))
+	sh.add_child(_stat_tap(UIKit.icon("rep"), "rep"))
 	rep_label = UIKit.label("", "LabelLight")
 	sh.add_child(_stat_tap(rep_label, "rep"))
 
