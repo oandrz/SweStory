@@ -361,7 +361,8 @@ func back_from_leave(kind: String) -> void  # start the light days
 
 # Questions: things shared rules ask
 func turn_kind(booked: String) -> String  # "work", "meeting", "interview", "unemployed", or `booked` (a help session)
-func actions(stage: String) -> Array      # action ids for the tray; never empty, or the game waits forever
+func actions(stage: String) -> Array      # action ids for the tray. The day and weekend lists need at least one
+                                          # action that is always enabled, or the player is stuck. Evenings: §11.8
 func weekly_expenses() -> float
 func needs_fresh_start() -> bool
 func burnout_tip() -> String              # "" = use the shared tips
@@ -415,7 +416,7 @@ Five PRs, one engineer, in this order, because most of them touch `sim.gd`. Even
 
 | PR | What | Files |
 |---|---|---|
-| 1. Proof tool | `run_bot` gets `--hash` (per seed, one hash covering the save after every step) and `--force-let-go DAY`. Ordinary bot runs rarely lose a job: 3 of 550 careers ended unemployed. | `tools/run_bot.gd` |
+| 1. Proof tool | `run_bot` gets `--hash` (per seed, one hash covering the save after every step) and `--force-let-go DAY`, and exits 1 on an option it doesn't know. Today it ignores one, so a mistyped option looks like a pass. Ordinary bot runs rarely lose a job: 3 of 550 careers ended unemployed. | `tools/run_bot.gd` |
 | 2. Moves only | No logic edits. On-call, meetings and the standup helpers go to `work_week.gd` (`WorkWeek`, career). Burnout and days away go to `time_off.gd` (`TimeOff`, shared). `EventEngine._add_task()` goes to `SprintModel`. | new `work_week.gd`, `time_off.gd`; `sim.gd`, `week_cycle.gd`, `career_model.gd`, `sprint_model.gd`, `event_engine.gd`; callers in `tools/` |
 | 3. Day, week and money | `PathModel` and `CareerPath` with every function except the event, tray and screen ones. Shared counter reset moves to `Sim`. | new `path_model.gd`, `career_path.gd`; `sim.gd`, `week_cycle.gd`, `time_off.gd`, `career_model.gd` |
 | 4. Events | §11.4. | `event_engine.gd`, both path files, `docs/EVENTS.md` (line references) |
@@ -436,23 +437,25 @@ git worktree add --detach "$BEFORE" "$(git merge-base origin/main HEAD)"
 bots() {  # $1 = checkout, $2 = output file
   ( cd "$1" && godot --headless --editor --quit >/dev/null 2>&1
     for s in balanced steady grinder lazy random; do
-      godot --headless --script res://tools/run_bot.gd -- --style $s --seeds 100 --days 360 --roundtrip --ratings --verbose $HASH
-      godot --headless --script res://tools/run_bot.gd -- --style $s --seeds 20 --days 360 --roundtrip --verbose $HASH $LOSE
+      godot --headless --script res://tools/run_bot.gd -- --style $s --seeds 100 --days 360 --roundtrip --ratings --verbose "${HASH[@]}"
+      godot --headless --script res://tools/run_bot.gd -- --style $s --seeds 20 --days 360 --roundtrip --verbose "${HASH[@]}" "${LOSE[@]}"
     done
-    godot --headless --script res://tools/run_bot.gd -- --seeds 50 --days 360 --roundtrip --treats --force-pip 40 --force-burnout 70,80 --verbose $HASH
+    godot --headless --script res://tools/run_bot.gd -- --seeds 50 --days 360 --roundtrip --treats --force-pip 40 --force-burnout 70,80 --verbose "${HASH[@]}"
   ) > "$2" 2>&1
 }
-HASH="--hash"; LOSE="--force-let-go 45"   # both empty for PR 1, which adds them
+HASH=(--hash); LOSE=(--force-let-go 45)   # arrays, because zsh passes an unquoted "$LOSE" as one argument
 bots "$BEFORE" /tmp/before.txt; bots . /tmp/after.txt
 cmp /tmp/before.txt /tmp/after.txt && echo SAME
-grep -c '^failures: 0$' /tmp/after.txt    # 11
+grep -c '^failures: 0$' /tmp/after.txt              # 11: every run finished
+grep -c '^careers let go 20/20;' /tmp/after.txt     # 5: every career in the five LOSE runs lost the job
 
 godot --headless --script res://tools/run_tests.gd
 godot --headless --script res://tools/validate_events.gd
 godot --headless --script res://tools/tests/event_validator_test.gd
 ```
 
-- `cmp` must print nothing, then `SAME`. CI must be green, including the scene tests.
+- `cmp` must print nothing, then `SAME`, and the two counts must be 11 and 5. CI must be green, including the scene tests.
+- **PR 1 adds the two options, so `BEFORE` doesn't have them.** Compare with `HASH=(); LOSE=()`, where the second count is 0. Then set both as above and run `bots . /tmp/after.txt` again: the counts must be 11 and 5.
 - **The hash also proves the random order.** The save holds `rng_state`, so one extra, missing or reordered draw changes every hash after it. Swapping two calls in the throwaway copy changed the hash of every seed.
 - The order that matters: in `start_day()`, job switch, on-call week, meetings, sprint cards, postings; in `end_day()`, on-call roll, review, promotion, layoff.
 - PR 5 also needs captures of the hub at work, between jobs and at the weekend, before and after.
@@ -474,8 +477,8 @@ None of these block the work. The defaults hold until the design says otherwise.
 |---|---|
 | Is the job record kept while the player runs a company? | Yes, kept and paused, as after a layoff. Progress at the level isn't lost. |
 | Does `employment.status` get a new value? | No. The path is its own key. Status says `"unemployed"`, so a check we missed finds no job. |
-| What happens to waiting career things when the path changes? | Cleared in one function: chains, booked help sessions, interviews, the offer, the pending switch, meeting changes, light days. |
+| What happens to waiting career things when the path changes? | Cleared in one function: chains, booked help sessions, interviews, the offer, the pending switch, meeting changes, light days, booked days away (`skip_days_left`). |
 | Do burnout, days away and the weekend work the same? | Yes, they are shared. The path supplies its own warning and tip. |
 | Does it use the 10-day and 30-day periods? | Yes. Shared counters still reset every 30 days. |
-| Is there an evening turn? | Yes, with at least one action. Skipping a stage would need a new hook. |
+| Is there an evening turn? | The company design decides. If it has none, the PR that adds the path lets an empty `actions("evening")` go straight to the day end, with no new hook. The career never returns an empty list, so nothing changes for it. Until that PR, the evening list needs an always-enabled action too. |
 | Can Fresh Start happen during a company? | No. The company ends first, and the player returns to the career. |
