@@ -248,7 +248,7 @@ A behaviour change needs a check in `run_tests.gd`. A UI layout or touch fix nee
 | Simulation core: state, calendar, day pipeline, public API | `scripts/core/sim.gd` (928 lines) | `st`, `new_game`/save/load/migrate, calendar and stat helpers, the modal queue, `advance()` and the day stages (`_day_start` … `_day_end`), Desk Shop, debug hooks, and the one-line forwarders for every model's public API. No longer a single hotspot (OIN-53), but still shared: keep changes small. |
 | Week cycle | `scripts/core/week_cycle.gd` (`WeekCycle`) | Week start, meeting placement, on-call week and night rolls, weekend start/end, the weekly settle and expenses. |
 | Sprints and tasks | `scripts/core/sprint_model.gd` (`SprintModel`) | Task progress and efficiency, bug rolls and debt, sprint start, planning cards and commit, Sprint Review and pay. |
-| Career | `scripts/core/career_model.gd` (`CareerModel`) | Quarter end, performance review, promotion and committee, burnout and skipped days, PIP, let-go and layoff, Fresh Start and New Game+, starting a job. |
+| Career | `scripts/core/career_model.gd` (`CareerModel`) | Quarter end, performance review, promotion and committee, burnout and skipped days, performance plan, let-go and layoff, Fresh Start and New Game+, starting a job. |
 | Job market | `scripts/core/job_market.gd` (`JobMarket`) | Postings, interview odds and modifiers, the Job Board, interviews, offers, counter-offers and the employer switch. |
 | Action tray | `scripts/core/action_tray.gd` (`ActionTray`) | Which day/evening/weekend actions are offered (`available_actions`) and what each does (`act`). |
 | Events and content | `scripts/core/event_engine.gd`, `data/events/*.json`, `tools/validate_events.gd`, `tools/event_validator.gd` | Separable today. |
