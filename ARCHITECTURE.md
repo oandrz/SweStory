@@ -61,7 +61,7 @@ New top-level folders need a line here. Scratch output such as balance patches a
 | Autoload | Script | Responsibility |
 |---|---|---|
 | `Data` | `scripts/core/data.gd` | Loads every file under `res://data/` at startup. `Data.b("dotted.path")` reads balance, `Data.s("dotted.path")` reads strings, `Data.money()` formats money. Read-only after load. `load_errors` collects problems. |
-| `Game` | `scripts/core/game.gd` | Owns the running `Sim`, the save file (§7) and the player settings (`user://settings.json`). Re-emits `Sim` signals for the UI. Saves on `NOTIFICATION_APPLICATION_PAUSED`, `WM_CLOSE_REQUEST` and `EXIT_TREE` (engine shutdown: Android can skip the pause event, OIN-123). A test or tool that quits with a game running must set `saving_enabled = false`. |
+| `Game` | `scripts/core/game.gd` | Owns the running `Sim`, the save file (§7) and the player settings (`user://settings.json`). Re-emits `Sim` signals for the UI. Saves on `NOTIFICATION_APPLICATION_PAUSED`, `WM_CLOSE_REQUEST` and `EXIT_TREE` (engine shutdown: Android can skip the pause event, OIN-123). A test or tool that quits with a game running must set `saving_enabled = false`. Also owns the `PlayLog` for feedback reports (OIN-164): when the game was opened, in `user://play_log.json`, and this run's errors and warnings, caught with `OS.add_logger()`. Opens are recorded only when the main scene runs, not in test scenes. |
 | `Screen` | `scripts/ui/screen_fit.gd` | Fits the root window to the screen (OIN-88): viewport size and whole-number or sharp fractional scale per window size, re-fitted on every resize. An autoload because it owns the root window's stretch, must be in place before the first frame of any scene (title, hub, tests and tools that load `main.tscn` directly), and has to survive `Main` rebuilding its children. Its `_process` only compares the window size, plus one rendering-server call per frame while a fractional fit is on. No game logic. |
 | `Sound` | `scripts/ui/sound.gd` | Plays the music and the sound effects (OIN-115) from the mapping in `data/audio.json`, on two buses, `Music` and `SFX`, at the volumes in `Game.settings`. An autoload because `Main` frees its children between the title and the office, so nothing owned by `Main` or `Hub` could keep the music going, buttons on every screen need it, and it pauses the music while the app is in the background. No game logic, nothing in `_process`, and `scripts/core/` never refers to it. UI code asks for effects through `UIKit.sound()` and `UIKit.action_sound()`, and `ModalLayer` tells it which card is open. At most two effects play at once and nothing is boosted above 0 dB, because that is what the mix has room for. |
 
@@ -104,6 +104,7 @@ All content is **JSON** (UTF-8). It must be listed in every export preset's `inc
 | `data/shop.json` | Desk items (with `effect`), books, the course, treats | `Data.shop` |
 | `data/audio.json` | Which sound plays for each action and moment, priorities, limits, the music file and its fade | `Data.audio`, only by `Sound` |
 | `data/cosmetics.json`, `data/strings/en.json` | Avatar options; UI strings | `Data.cosmetics`, `Data.s()` |
+| `data/feedback.json` | Send feedback: the form link (empty hides the button) and the report's size limits | `Data.feedback` |
 
 **No magic numbers in `scripts/core/`.** If a designer would tune it, it goes in `balance.json`. Structural constants (skill IDs, block names, rating order) stay as `const`s in `Sim`.
 
@@ -254,8 +255,15 @@ A behaviour change needs a check in `run_tests.gd`. A UI layout or touch fix nee
 | Hub and sheets | `scripts/ui/hub.gd`, `scripts/ui/modal_layer.gd`, `scripts/ui/ui_kit.gd` | `modal_layer.gd` draws every sheet (775 lines). New sheets go in their own script. |
 | Sound | `scripts/ui/sound.gd`, `data/audio.json`; the Music Director owns `audio/` | Changing or adding a sound is a data change. A new kind of moment needs a `UIKit.sound()` call. |
 | Office world | `scripts/ui/office_view.gd`, `scripts/ui/cat_sprite.gd` | Separable today. |
+| Send feedback | `scripts/core/feedback_report.gd` (`FeedbackReport`), `scripts/core/play_log.gd` (`PlayLog`), `scripts/ui/feedback_sheet.gd` (`FeedbackSheet`), `data/feedback.json` | OIN-164, below. |
 | Build, export and CI | `export_presets.cfg`, `.github/workflows/`, README build section | Separable today. |
 | Shared, change with care | `project.godot`, `scripts/core/game.gd`, `scripts/core/data.gd`, `ARCHITECTURE.md` | Small PRs, announced first. |
+
+**Send feedback (OIN-164).** The Menu opens `FeedbackSheet` on top of the `ModalLayer`. The player writes a message, sees the whole report, and only then taps a button that copies it and opens the Google Form in the browser; they paste it and submit there. The game never posts anything and has no internet permission. Rules:
+- The preview shows the exact string that is sent. `FeedbackSheet.send_to_form()` is the only place a report leaves the game; change it to change the destination.
+- `FeedbackReport` is pure. It puts the message and version first, then the log, then the save between `----- SAVE START -----` and `----- SAVE END -----`. The sent save has the typed name replaced with `Player` in every string value, and it still loads: the debug menu's Import save accepts a whole pasted report. The real save is never touched.
+- The log is short and capped (`data/feedback.json`): up to 60 opens, then errors and recent `Sim.log_lines` steps under 2,000 letters. User-data, home and install paths, other home-folder paths and email addresses are scrubbed. Godot's own file logging stays off on mobile, because it would hold full paths and grow.
+- The report uses a system monospace font (`FeedbackSheet.readable_font()`), because Desk 9 has no quotes or braces. Screen text still comes from `strings.feedback`.
 
 **How the simulation is split** (OIN-53, a move-only refactor checked by `run_tests.gd`, the event validator and a byte-identical bot `--roundtrip` diff). The models are `RefCounted` helpers that extend `SimModel` (`scripts/core/sim_model.gd`). They hold no state of their own: they read and write the same `st` through a weak back-reference to `Sim` (getters for `st`, `D`, `rng` and `events`), the pattern `EventEngine` uses (QA OIN-24 B9). Rules for working in them:
 - **Callers only talk to `Sim`.** UI, bot and tools code calls `Sim` methods, and `Sim` forwards to the model. A new public rule method goes in its model **plus** a one-line forwarder in the forwarder section of `sim.gd`. The save format never depends on which model owns the code.
