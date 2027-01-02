@@ -50,9 +50,9 @@ func check(cond: bool, msg: String) -> void:
 		failures.append(msg)
 
 
-## The validator must print exactly these errors, in any order.
-func expect(what: String, want: Array) -> void:
-	var got: Array = EventValidator.new(data).validate()
+## The validator must print exactly these errors, in any order. counts: which ones to look at.
+func expect(what: String, want: Array, counts := func(_e): return true) -> void:
+	var got: Array = EventValidator.new(data).validate().filter(counts)
 	got.sort()
 	want = want.duplicate()
 	want.sort()
@@ -86,10 +86,14 @@ func test_shipped_content() -> void:
 	expect("the shipped events", [])
 
 
+## The cases use the fixture's own limits, so the Game Designer can change the real ones without
+## editing them. The shipped events only have to fit the real limits (OIN-161).
 func test_fixture_cases() -> void:
+	var shipped: Array = data.events.keys()
 	for c in fixture.cases:
+		data.balance.events.effect_limits = fixture.limits
 		add_event(c.set)
-		expect(c.name, c.errors)
+		expect(c.name, c.errors, func(e): return not (e.contains(", but the limit is ") and shipped.has(e.get_slice(".", 0))))
 
 
 ## The "good value" cases cover every condition and effect key, so a new key must be added there too.
@@ -103,19 +107,34 @@ func test_every_key_has_a_value_check() -> void:
 
 
 ## Every line in the limits table is needed: without it, a good value fails. So a limit under a
-## misspelt name is noticed here, and so is a new numeric effect nobody gave a limit (OIN-161).
+## misspelt name is noticed here, and so is a new numeric effect nobody gave a limit. Only the names
+## in the table matter here, so any value the Game Designer picks is fine (OIN-161).
 func test_every_number_has_a_limit() -> void:
+	const ANY := [-1.0e9, 1.0e9]
+	const TOO_HIGH := [1.0e9, 1.0e9]
 	var effects: Dictionary = _case("every effect key with a good value").get("choices.0.outcomes.0.effects", {}).duplicate(true)
 	effects.force_evening = {"action": "study", "xp": 20}  # the fixture case uses the short form
-	effects.add_task.on_complete.merge({"xp": {"dbg": 60}, "debt": -15})  # above the direct limits
-	for k in data.balance.events.effect_limits.keys():
-		if k == "_doc":
-			continue
+	var later := effects.duplicate(true)  # every effect again, as one that runs later
+	later.erase("open_screen")
+	effects.add_task.on_complete = later
+	var names: Array = data.balance.events.effect_limits.keys()
+	names.erase("_doc")
+	for k: String in [""] + names:
+		var limits := {}
+		for n in names:
+			limits[n] = ANY
+		limits.erase(k)
+		var want := "has no limit, add '%s' to balance.json events.effect_limits" % k
+		if k.begins_with("later."):  # without it, the direct limit counts
+			limits[k.trim_prefix("later.")] = TOO_HIGH
+			want = ".on_complete: %s" % k.trim_prefix("later.")
+		data.balance.events.effect_limits = limits
 		add_event({"choices.0.outcomes.0.effects": effects})
-		data.balance.events.effect_limits.erase(k)
 		var got: Array = EventValidator.new(data).validate().filter(func(e): return e.begins_with("EV_TEST_BROKEN."))
-		var want := "but the limit is" if k.begins_with("later.") else "has no limit, add '%s' to balance.json events.effect_limits" % k
-		check(got.size() >= 1 and got.all(func(e): return e.contains(want)), "OIN-161 no limit for %s, got %s" % [k, got])
+		if k == "":
+			check(got.is_empty(), "OIN-161 numbers with no limit: %s" % [got])
+		else:
+			check(got.any(func(e): return e.contains(want)), "OIN-161 the limit '%s' isn't used by any effect, got %s" % [k, got])
 		data.reload()
 
 

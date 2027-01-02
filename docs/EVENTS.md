@@ -361,13 +361,13 @@ Source: flags `engine:452, 514-520`, with `set_flag` at `sim:377-378` and expiry
 
 Source: `validator:123-134` (loading the table) and `validator:533-552` (the check). Tests: the `OIN-161` cases in `tools/tests/fixtures/broken_events.json`, and `test_every_number_has_a_limit` in `tools/tests/event_validator_test.gd`.
 
-Every number in `effects` must be inside its limit, so an event can't pay $50,000 for petting the cat. The limits are in `data/balance.json`, in `events.effect_limits`, as `"effect": [lowest, highest]`. Both ends are allowed. **The Game Designer owns the values**, and changing one needs no code. Only the validator reads them: the game never clamps to them.
+Every number in `effects` must be inside its limit, so an event can't pay $50,000 for petting the cat. The limits are in `data/balance.json`, in `events.effect_limits`, as `"effect": [lowest, highest]`. Both ends are allowed. **The Game Designer owns the values**, and changing one needs no code and no test edits, as long as the shipped events still fit. Only the validator reads them: the game never clamps to them.
 
 - Amounts inside an object use a dot: `add_task.points`, `skip_days.n`. One `xp` limit covers each skill separately.
 - **Effects that run later** (`on_complete`, `on_quarter_end_unfinished`, `then`) use the same limits, unless the table has a `later.` entry. `later.xp` and `later.debt` allow more, because the player has to do the work first.
 - `meetings_per_week_delta.days` starts at -1 because -1 means permanent.
 - The limits are on top of the tables above. A limit can't allow something the engine doesn't support, such as `skip_blocks: 2`.
-- A number with no limit fails the check. A new numeric effect needs a line in the table.
+- A number with no limit fails the check. A new numeric effect needs a line in the table, and one in `limits` in `tools/tests/fixtures/broken_events.json`, which the validator's own tests use.
 
 | Effect | Limit | Used today | Effect | Limit | Used today |
 |---|---|---|---|---|---|
