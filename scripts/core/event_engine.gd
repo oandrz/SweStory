@@ -31,6 +31,8 @@ const STATES := ["layoff", "counter_accepted", "switch_proceeds"]
 const SKIP_KINDS := ["pto", "conference", "sick"]  # what the away screen says, first is the default
 const FORCED_EVENINGS := ["overtime", "study", "hang_out", "resume", "go_home"]
 const SCHEDULED_DAY_EVENTS := ["EV_MTG_ALL_HANDS", "EV_PERF_SELF_REVIEW", "EV_DL_DEMO_DAY"]
+## Event stories (docs/EVENTS.md 6.1). Their chained cards keep to quiet days, see _due_this_morning().
+const STORY_PREFIX := "EV_STY_"
 ## Card categories. The card shows the name, capitalised.
 const CATEGORIES := ["bug", "career", "team", "review", "deadline", "learning", "meeting", "oncall",
 	"debt", "wellbeing"]
@@ -73,23 +75,54 @@ func on_block_start() -> void:
 	var st := sim.st
 	if int(st.block) == 0:
 		# GDD 1.3 modal priority: scheduled > chained > random.
+		var calendar_card := false
 		if sim.employed():
 			for id in SCHEDULED_DAY_EVENTS:
-				try_scheduled(id)
+				if try_scheduled(id):
+					calendar_card = true
 		# Chained events that are due (they ignore the daily cap).
-		var due: Array = []
-		var keep: Array = []
-		for c in st.event_state.chains:
-			if int(c.due_day) <= int(st.day):
-				due.append(c)
-			else:
-				keep.append(c)
-		st.event_state.chains = keep
-		for c in due:
-			var e: Dictionary = D().events.get(c.event_id, {})
-			if not e.is_empty() and check_conditions(e.get("conditions", {})):
-				push_event(String(c.event_id))
+		var due := _due_this_morning(calendar_card)
+		st.event_state.chains = due.keep
+		for c in due.show:
+			push_event(String(c.event_id))
+			if is_story_card(String(c.event_id)):
+				st.event_state.random_event_today = true  # OIN-245: no random card on top of it
 	_random_roll()
+
+
+static func is_story_card(id: String) -> bool:
+	return id.begins_with(STORY_PREFIX)
+
+
+## Which queued chains show this morning, and which stay queued. Changes nothing, so the standup
+## can ask first. A due chain whose conditions fail is in neither list: it's dropped.
+## Story cards keep to quiet days (OIN-245): none on a morning with a calendar card, and one a
+## morning, the longest-waiting first. The others stay queued with their own due day.
+func _due_this_morning(calendar_card: bool) -> Dictionary:
+	var today := int(sim.st.day)
+	var show: Array = []
+	var keep: Array = []
+	var story := -1  # where the story card is in show
+	for c: Dictionary in sim.st.event_state.chains:
+		if int(c.due_day) > today:
+			keep.append(c)
+			continue
+		var e: Dictionary = D().events.get(c.event_id, {})
+		if e.is_empty() or not check_conditions(e.get("conditions", {})):
+			continue
+		if not is_story_card(String(c.event_id)):
+			show.append(c)
+		elif calendar_card:
+			keep.append(c)
+		elif story < 0:
+			story = show.size()
+			show.append(c)
+		elif int(c.due_day) < int(show[story].due_day):
+			keep.append(show[story])
+			show[story] = c
+		else:
+			keep.append(c)
+	return {"show": show, "keep": keep}
 
 
 func _random_roll() -> void:
@@ -160,19 +193,16 @@ func meeting_cards_due_today() -> int:
 	return _due_today().filter(func(e: Dictionary) -> bool: return e.category == "meeting").size()
 
 
+## The calendar and chained events that will show this morning.
 func _due_today() -> Array:
-	var st := sim.st
 	var due: Array = []
 	if sim.employed():
 		for id in SCHEDULED_DAY_EVENTS:
 			var e: Dictionary = D().events.get(id, {})
 			if not e.is_empty() and eligible(e):
 				due.append(e)
-	for c in st.event_state.chains:
-		if int(c.due_day) <= int(st.day):
-			var e: Dictionary = D().events.get(c.event_id, {})
-			if not e.is_empty() and check_conditions(e.get("conditions", {})):
-				due.append(e)
+	for c in _due_this_morning(not due.is_empty()).show:
+		due.append(D().events[c.event_id])
 	return due
 
 
