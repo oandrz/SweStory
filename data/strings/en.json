@@ -287,6 +287,7 @@
     "pip_miss_join": " and ",
     "pip_pause_title": "Performance plan paused",
     "pip_pause_text": "Marisol: 'You were away %d of 10 sprint days, so the plan is on hold. It picks up next sprint with the same goals.'",
+    "pip_pause_leave_text": "Marisol: 'You're on leave, so the plan is on hold. It picks up next sprint with the same goals.'",
     "pip_pause_tip": "Rest comes first. Time away never counts against you.",
     "check_in_title": "Check-in",
     "check_in_text": "Marisol: 'You're still new here, so this quarter is a check-in. No rating yet.'",

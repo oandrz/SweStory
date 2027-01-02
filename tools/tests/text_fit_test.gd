@@ -147,7 +147,28 @@ func _check_cards() -> void:
 		{"type": "info", "title": Data.s("career.burnout_title"), "portrait": "player",
 			"text": Data.s("career.burnout_text") % 3, "tip": Data.s("tips.generic"), "tip_label": "Marisol's help"},
 		{"type": "info", "title": Data.s("career.check_in_title"), "portrait": "marisol",
-			"text": Data.s("career.checkin_leave_text") % 30, "tip": Data.s("career.checkin_leave_tip")}]:
+			"text": Data.s("career.checkin_leave_text") % 30, "tip": Data.s("career.checkin_leave_tip")},
+		# OIN-178 performance plan cards, with the longest values each can take.
+		{"type": "info", "title": Data.s("career.low_title"), "portrait": "marisol", "tip_label": Data.s("career.low_tip_label"),
+			"text": Data.s("career.low_text") % (Data.s("career.low_reason.quality_plural") % 99), "tip": Data.s("career.low_tip.delivery") % 99},
+		{"type": "info", "title": Data.s("career.low_title"), "portrait": "marisol", "tip_label": Data.s("career.low_tip_label"),
+			"text": Data.s("career.low_text") % Data.s("career.low_reason.growth"), "tip": Data.s("career.low_tip.growth")},
+		{"type": "info", "title": Data.s("career.pip_title"), "portrait": "marisol", "tip_label": Data.s("career.pip_keep_label"),
+			"text": Data.s("career.pip_text") % Data.s("career.low_part.quality"), "tip": Data.s("career.pip_keep")},
+		{"type": "info", "title": Data.s("career.pip_goals_title"), "portrait": "marisol", "tip_label": Data.s("career.pip_help_label"),
+			"text": Data.s("career.pip_goals_text_plural") % [99, 99], "tip": Data.s("career.pip_help")},
+		{"type": "info", "title": Data.s("career.pip_pass_title"), "portrait": "marisol",
+			"text": Data.s("career.pip_pass_text"), "tip": Data.s("career.pip_pass_tip") % 99},
+		{"type": "info", "title": Data.s("career.pip_ext_title"), "portrait": "marisol", "tip_label": Data.s("career.pip_ext_label"),
+			"text": Data.s("career.pip_ext_text") % (Data.s("career.pip_miss_points") % [99, 99]), "tip": Data.s("career.pip_ext_tip_plural") % [99, 99]},
+		{"type": "info", "title": Data.s("career.pip_pause_title"), "portrait": "marisol",
+			"text": Data.s("career.pip_pause_text") % 10, "tip": Data.s("career.pip_pause_tip")},
+		{"type": "info", "title": Data.s("career.pip_pause_title"), "portrait": "marisol",
+			"text": Data.s("career.pip_pause_leave_text"), "tip": Data.s("career.pip_pause_tip")},
+		{"type": "info", "title": Data.s("career.let_go_title"), "portrait": "marisol", "sad": true, "tip_label": Data.s("career.jobloss_label"),
+			"text": Data.s("career.let_go_text") % [Data.s("career.pip_miss_points") % [99, 99] + Data.s("career.pip_miss_join") + Data.s("career.pip_miss_bugs") % 99, "$999,999"], "tip": Data.s("career.jobloss_tip")},
+		{"type": "info", "title": Data.s("career.laid_off_title"), "portrait": "marisol", "sad": true, "tip_label": Data.s("career.jobloss_label"),
+			"text": Data.s("career.laid_off_text") % "$999,999", "tip": Data.s("career.laid_off_tip")}]:
 		await _card(m)
 		_check_text(hub, "card " + String(m.type))
 

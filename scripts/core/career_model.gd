@@ -396,12 +396,14 @@ func _count_away_today(kind: String) -> void:
 ## is). The first low review gets a warning card; pip.low_reviews_in_row in a row starts a plan.
 ## Returns true when a plan started or is already running, which skips the promotion check.
 func _after_rating(r: Dictionary) -> bool:
-	var streak := int(st.job.get("low_streak", 0)) + 1 if r.rating == "ni" else 0
+	var streak := int(st.job.low_streak) + 1 if r.rating == "ni" else 0
 	st.job.low_streak = streak
+	# A plan already running (paused or extended into this quarter's end): no new cards and no
+	# promotion, whatever the rating. The start card promises level and pay stay the same.
+	if bool(st.job.pip.active):
+		return true
 	if r.rating != "ni":
 		return false
-	if bool(st.job.pip.get("active", false)):
-		return true
 	var part := biggest_gap(r)
 	if streak >= int(D.b("pip.low_reviews_in_row")):
 		_start_pip(part)
@@ -445,7 +447,7 @@ func low_reason(part: String, r: Dictionary) -> String:
 
 func low_tip(part: String) -> String:
 	if part == "delivery":
-		return D.s("career.low_tip.delivery") % roundi(sim.sprint_model.capacity())
+		return D.s("career.low_tip.delivery") % roundi(sim.sprint_model.next_capacity())
 	return D.s("career.low_tip." + part)
 
 
@@ -459,7 +461,7 @@ func _start_pip(part: String) -> void:
 		"text": D.s("career.pip_text") % D.s("career.low_part." + part), "tip": D.s("career.pip_keep"),
 		"tip_label": D.s("career.pip_keep_label")})
 	sim.push_modal({"type": "info", "title": D.s("career.pip_goals_title"), "portrait": "marisol",
-		"text": D.s("career.pip_goals_text" if esc == 1 else "career.pip_goals_text_plural") % [pip_goal_for(sim.sprint_model.capacity()), esc],
+		"text": D.s("career.pip_goals_text" if esc == 1 else "career.pip_goals_text_plural") % [pip_goal_for(sim.sprint_model.next_capacity()), esc],
 		"tip": D.s("career.pip_help"), "tip_label": D.s("career.pip_help_label")})
 	sim._log("performance plan starts")
 
@@ -479,8 +481,10 @@ func pip_goal() -> int:
 
 
 ## OIN-178: bugs that reached users since this plan sprint started.
+## A team bug counts 0.5, so subtract first and then round down: the same bugs count the same
+## wherever the sprint starts.
 func pip_escapes() -> int:
-	return int(st.quarter_counters.escaped_bugs) - int(st.sprint.get("pip_escapes_start", 0))
+	return int(floor(float(st.quarter_counters.escaped_bugs) - float(st.sprint.get("pip_escapes_start", 0)) + 0.001))
 
 
 ## In the performance plan's sprint. `pip_sprint` alone stays true after that sprint's review, and
@@ -504,9 +508,11 @@ func _pip_review() -> void:
 	var ok_pts := done >= float(goal) - 0.001
 	var ok_bugs := esc <= int(p.max_escapes)
 	var away := int(sp.away_days)
-	if away >= int(p.pause_away_days) or (not (ok_pts and ok_bugs) and bool(st.day_state.away_counted)):
+	var paused_away := away >= int(p.pause_away_days)
+	if paused_away or (not (ok_pts and ok_bugs) and on_leave_now()):
+		var text: String = D.s("career.pip_pause_text") % away if paused_away else D.s("career.pip_pause_leave_text")
 		sim.push_modal({"type": "info", "title": D.s("career.pip_pause_title"), "portrait": "marisol",
-			"text": D.s("career.pip_pause_text") % away, "tip": D.s("career.pip_pause_tip")})
+			"text": text, "tip": D.s("career.pip_pause_tip")})
 		sim._log("performance plan paused (%d days away)" % away)
 		return
 	if ok_pts and ok_bugs:
@@ -524,7 +530,7 @@ func _pip_review() -> void:
 		var me := int(p.max_escapes)
 		sim.push_modal({"type": "info", "title": D.s("career.pip_ext_title"), "portrait": "marisol",
 			"text": D.s("career.pip_ext_text") % miss, "tip_label": D.s("career.pip_ext_label"),
-			"tip": D.s("career.pip_ext_tip" if me == 1 else "career.pip_ext_tip_plural") % [pip_goal_for(sim.sprint_model.capacity()), me]})
+			"tip": D.s("career.pip_ext_tip" if me == 1 else "career.pip_ext_tip_plural") % [pip_goal_for(sim.sprint_model.next_capacity()), me]})
 		sim._log("performance plan extended")
 		return
 	_let_go(miss)

@@ -49,6 +49,7 @@ func _init() -> void:
 	test_oin178_pip_review()
 	test_oin178_pip_help_and_banner()
 	test_oin178_migrate_pip()
+	test_oin178_pip_review_fixes()
 	test_save_version_refused()
 	test_oin75_choices_reordered()
 	test_oin75_choice_reworded_or_removed()
@@ -2208,6 +2209,10 @@ func test_oin178_pip_start() -> void:
 	# A third low review while the plan runs: no new plan, no cards.
 	sim.st.modals.clear()
 	check(cm._after_rating(_review(sim, "ni")) and sim.st.modals.is_empty(), "a low review during a plan showed cards")
+	# A better rating while a plan runs: the run resets, but no promotion check (returns true).
+	check(cm._after_rating(_review(sim, "exceeds")) and int(sim.st.job.low_streak) == 0, "a rating during a plan went on to the promotion check")
+	sim.st.job.pip = {"active": false, "extensions": 0}
+	sim.st.job.low_streak = 1
 	check(not cm._after_rating(_review(sim, "meets")) and int(sim.st.job.low_streak) == 0, "a Meets rating did not reset low_streak")
 	# The biggest weighted gap picks the reason; ties go to the first part.
 	var w := {"d": 0.5, "q": 0.2, "c": 0.15, "g": 0.15}
@@ -2329,3 +2334,80 @@ func test_oin178_migrate_pip() -> void:
 	d.job.rating_history = ["ni", "exceeds"]
 	d.job.erase("low_streak")
 	check(sim2.load_save(JSON.parse_string(Sim.save_json(d))) and int(sim2.st.job.low_streak) == 0, "low_streak after a better rating")
+	# Two in a row with no plan running: the old rules started one, so it was passed. Start again.
+	d.job.rating_history = ["meets", "ni", "ni"]
+	d.job.pip = {"active": false, "goals": []}
+	check(sim2.load_save(JSON.parse_string(Sim.save_json(d))) and int(sim2.st.job.low_streak) == 0, "a passed old plan still counts as two low reviews")
+	d.job.rating_history = ["meets", "ni"]
+	check(sim2.load_save(JSON.parse_string(Sim.save_json(d))) and int(sim2.st.job.low_streak) == 1, "one trailing low review not kept")
+	# A plan sprint with an old burnout running: the goal falls with every day away.
+	var sim3 := _pip_sim(1787)
+	var b: Dictionary = sim3.to_save()
+	b.version = 2
+	b.job.erase("low_streak")
+	b.job.pip = {"active": true, "goals": []}
+	b.sprint.active = true
+	b.sprint.pip_sprint = true
+	b.sprint.capacity = 9.1
+	b.sprint.away_days = 0
+	b.day = (int(b.day) / Sim.SPRINT_DAYS) * Sim.SPRINT_DAYS + 3
+	b.stage = "day_start"
+	b.day_state.skipped = false
+	b.employment.skip_kind = "burnout"
+	b.employment.skip_total = 4
+	b.employment.skip_days_left = 3
+	var s3 := Sim.new(data)
+	check(s3.load_save(JSON.parse_string(Sim.save_json(b))), "v2 plan sprint with a burnout did not load")
+	for i in 3:
+		s3.st.day_state.away_counted = false
+		s3.career_model._count_away_today("burnout")
+	var want_goal := int(ceil(float(data.b("pip.deliver_ratio")) * 9.1 * 0.7 - 0.001))
+	check(s3.pip_goal() == want_goal, "old plan with a burnout: goal %d, want %d" % [s3.pip_goal(), want_goal])
+
+
+## OIN-178 (#59 review): a burnout on the last turn of sprint day 10 pauses the plan through a
+## real day end; cards name next sprint's number; half bugs count evenly.
+func test_oin178_pip_review_fixes() -> void:
+	var p := fresh(1788)
+	var sim: Sim = p[0]
+	var bot: BalancedBot = p[1]
+	bot.play_until_day(19)
+	check(sim.sprint_day() == 10 and sim.employed(), "not on sprint day 10 (day %d)" % int(sim.st.day))
+	sim.st.modals.clear()
+	sim.st.job.pip = {"active": true, "extensions": 0}
+	sim.st.sprint.pip_sprint = true
+	sim.st.sprint.pip_escapes_start = sim.st.quarter_counters.escaped_bugs
+	sim.st.sprint.capacity = 10.0
+	sim.st.sprint.delivered = 3.0
+	sim.st.sprint.away_days = 0
+	sim.st.employment.skip_days_left = 0
+	sim.st.day_state = sim._empty_day_state()
+	sim.st.block = 2
+	sim.st.stage = "block_end"
+	sim.st.stats.stress = 100.0
+	sim._end_of_block_checks()
+	check(sim.st.employment.skip_kind == "burnout" and not bool(sim.st.day_state.away_counted), "no last-turn burnout")
+	var seen: Array = []
+	var d0 := int(sim.st.day)
+	var guard := 0
+	while int(sim.st.day) == d0 and guard < 200:
+		guard += 1
+		var m := sim.current_modal()
+		if not m.is_empty() and not seen.has(String(m.get("title", m.type))):
+			seen.append(String(m.get("title", m.type)))
+		if not bot.step():
+			break
+	check(sim.employed(), "let go the evening a burnout started: %s" % str(seen))
+	check(seen.has(data.s("career.pip_pause_title")) and not seen.has(data.s("career.let_go_title")), "no pause card: %s" % str(seen))
+	check(bool(sim.st.job.pip.active) and int(sim.st.job.pip.extensions) == 0, "the pause ended the plan or used the extension")
+	# Cards about the next sprint use that sprint's ramp, not this one's.
+	var q := _pip_sim(1789)
+	q.st.job.sprints_at_employer = int(data.b("ramp.sprints"))
+	var full := q.sprint_model.expected_points()
+	check(absf(q.sprint_model.next_capacity() - full) < 0.001 and q.sprint_model.capacity() < full, "next sprint's estimate still has the ramp")
+	check(q.career_model.low_tip("delivery") == data.s("career.low_tip.delivery") % roundi(full), "low review tip: %s" % q.career_model.low_tip("delivery"))
+	# Half bugs: the same 1.5 bugs count as 1 wherever the sprint started.
+	for start in [0.0, 0.5]:
+		q.st.sprint.pip_escapes_start = start
+		q.st.quarter_counters.escaped_bugs = start + 1.5
+		check(q.career_model.pip_escapes() == 1, "1.5 bugs from %.1f counted as %d" % [start, q.career_model.pip_escapes()])

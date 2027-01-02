@@ -240,6 +240,13 @@ func capacity() -> float:
 	return expected_points() * ramp_factor()
 
 
+## OIN-178: the team's estimate for the next sprint, with the new-job ramp that sprint will have.
+## Cards that tell the player what to plan next use this, not this sprint's number.
+func next_capacity() -> float:
+	var n := int(st.job.sprints_at_employer) + 1
+	return expected_points() * (float(D.b("ramp.factor")) if n <= int(D.b("ramp.sprints")) else 1.0)
+
+
 ## OIN-178: the share of this sprint the player was at work, (10 - days away) / 10, with no
 ## minimum. Every kind of leave counts, on the day it is taken (CareerModel._count_away_today).
 func sprint_share() -> float:
