@@ -20,5 +20,9 @@ ln -s "$MNT" "$USERDIR"
 HEADLESS=--headless
 SHOT=()
 if [ "${1:-}" = --shot ]; then HEADLESS=; SHOT=(-- --shot "$(cd "$(dirname "$2")" && pwd -P)/$(basename "$2")"); fi
-godot $HEADLESS --log-file "$WORK/godot.log" --path "$REPO" res://tools/dev/full_disk_repro.tscn "${SHOT[@]}" 2>&1 \
-	| grep -E "^[0-9]\.|^   (free|save|saved)|^filled" || true
+# ${SHOT[@]+...}: macOS bash 3.2 treats an empty array as unset under set -u.
+status=0
+godot $HEADLESS --log-file "$WORK/godot.log" --path "$REPO" res://tools/dev/full_disk_repro.tscn ${SHOT[@]+"${SHOT[@]}"} \
+	> "$WORK/out.txt" 2>&1 || status=$?
+grep -E "^[0-9]\.|^   (free|save|saved)|^filled" "$WORK/out.txt" || { echo "full_disk_repro: no report, see $WORK/out.txt" >&2; status=1; }
+exit $status
