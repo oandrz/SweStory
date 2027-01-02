@@ -173,7 +173,7 @@ The macOS build is ad-hoc signed and not notarized. On first launch, right-click
    ```
    `template` copies Godot's Android template and adds the setting changes it leaves out of the manifest. Without that, Android closes the game when the player changes the font size, bold text or wallpaper (OIN-123). The export fails if the patched template is missing. Always run it right before you export, not only after a Godot upgrade: Godot may not notice that the custom template it finds was made from an older version, and would export the old engine. The `check` step fails unless the finished APK has the fix, so don't install an APK that fails it. `tools/dev/android.sh build` runs all three steps for you.
 
-   Release assets are named with the version, e.g. `SWEStory-0.1.8-debug.apk`. If `godot --headless` reports *A valid Java SDK path is required*, the Java SDK path in Editor Settings is empty. Set it to a JDK 17 home:
+   Release assets are named with the version. From 0.2.0 there are two, built from the same commit: `SWEStory-0.2.0.apk` for testers (`--export-release`, no debug menu) and `SWEStory-0.2.0-qa-debug.apk` for QA only (`--export-debug`). Sign both with the key used since v0.1.6, passed in through the `GODOT_ANDROID_KEYSTORE_RELEASE_*` and `_DEBUG_*` environment variables. With any other key the file won't install over the last one, and testers lose their saves. `tools/dev/android.sh build` makes a throwaway key, so never publish its output. If `godot --headless` reports *A valid Java SDK path is required*, the Java SDK path in Editor Settings is empty. Set it to a JDK 17 home:
    ```sh
    /usr/libexec/java_home -v 17
    ```
