@@ -271,6 +271,8 @@ A chain makes another event appear later:
 
 - **First card:** a random event (`scheduled: false`, weight 25) with `"limit": {"per": "game", "count": 1}`. It waits for the story clock: every outcome of `EV_STY_PLANT_ARRIVES` sets the flag `sty_clock`, and later stories start with `"days_since_flag_gte": {"sty_clock": N}`.
 - **Later cards:** `scheduled: true`, reached by `chain`. Each one has `days_at_employer_gte` set to **all the story's chain delays so far + 1**. For delays of 7 and then 20 days, that's 8 and then 28. If the player loses or changes their job, the chain is dropped and the story ends quietly.
+- **The plant story is the exception.** Its cards weigh 60 and 30, and its second card (`EV_STY_PLANT_NOTE`) is a random card that waits for `sty_clock`, not a chained one.
+- **Time in card text:** chain delays and `days_since_flag_gte` count workdays, and a game week is 5 of them. So 5 is a week and about 20 is a month. If a card's text mentions time, it has to match.
 - **Days away** delay a due card until the player is back. They don't count as days at the employer, so a story that starts in someone's first days at a job can be dropped after a long leave.
 - **Earlier choices:** a card's body can't change with a flag. Set a flag, then read it in the next card's if/else outcomes, or chain to a separate card for each choice (`EV_STY_HACK_DEMO_*`).
 - **Remind the player** who and what the story is about in every later card. Weeks pass, and several stories run at once.
