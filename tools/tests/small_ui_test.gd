@@ -49,9 +49,14 @@ func _check_task_titles(hub: Hub) -> void:
 	check(not tasks.is_empty(), "the sprint has no tasks")
 	hub.modals.open_sheet("tasks")
 	var texts := _button_texts(hub.modals.body)
-	for t in tasks:
+	var spare: Array = Game.sim.st.sprint.backlog
+	check(not spare.is_empty(), "the sprint has no spare tasks to check")
+	for t in tasks + spare:
 		check(texts.any(func(s: String) -> bool: return s.contains(String(t.title))),
 			"Tasks sheet cuts off '%s'" % t.title)
+	for b in hub.modals.body.find_children("*", "Button", true, false):
+		if b.text != Data.s("common.close"):
+			check(b.autowrap_mode != TextServer.AUTOWRAP_OFF, "task row '%s' doesn't wrap, so a long title runs off" % b.text)
 	hub.modals.close_sheet()
 
 
@@ -90,9 +95,11 @@ func _check_back_on_card(hub: Hub) -> void:
 
 
 func _check_back(hub: Hub) -> void:
+	check(ProjectSettings.get_setting("application/config/quit_on_go_back") == false,
+		"quit_on_go_back is on, so Android Back quits the app before the game sees it")
 	var main := _main(hub)
 	hub.modals.open_sheet("tasks")
-	main.handle_back()
+	main.notification(NOTIFICATION_WM_GO_BACK_REQUEST)  # the path Android's Back takes
 	check(hub.modals.sheet == "", "Back didn't close the Tasks sheet")
 	check(main.quit_dialog == null, "Back on a sheet also asked to quit")
 	# Nothing open: it asks, staying first. Saving is off in this test, so it must not say saved.
@@ -154,6 +161,48 @@ func _check_auto(hub: Hub) -> void:
 		"expected a work block after Learn, got '%s' / %s" % [sim.st.day_state.last_action, sim.st.day_state.block_kind])
 	check(hub.auto_btn.disabled, "Auto isn't greyed out after Learn, which it can't repeat")
 	check(not hub.auto_btn.button_pressed, "a greyed-out Auto is still on")
+	# On to a work block of the next day with Code done, so Auto has something to repeat below.
+	var day := int(sim.st.day)
+	var bot := BalancedBot.new(sim, "balanced", 1)
+	for i in 300:
+		if int(sim.st.day) > day and int(sim.st.block) == 0 and sim.st.stage == "block_action" and sim.st.day_state.block_kind == "work" and sim.current_modal().is_empty():
+			break
+		var m: Dictionary = sim.current_modal()
+		if not m.is_empty():
+			if not sim.resolve_modal(bot.answer_for(m)):
+				sim.resolve_modal(bot.fallback_answer(m))
+		elif sim.st.stage == "evening":
+			sim.act("go_home")
+		else:
+			var acts := sim.available_actions().filter(func(a): return a.get("enabled", true))
+			sim.act(String(acts[0].id) if not acts.is_empty() else "rest")
+	await get_tree().process_frame
+	hub._sim_act("code")
+	await get_tree().process_frame
+	check(not hub.auto_btn.disabled and sim.st.day_state.block_kind == "work" and sim.st.stage == "block_action",
+		"expected a work block with Auto enabled after Code (%s/%s, day %d)" % [sim.st.stage, sim.st.day_state.block_kind, int(sim.st.day)])
+	# Auto on, then a card comes up: Auto stays on. The quit question opens over it and holds
+	# Auto, so the card can be answered without Auto playing on (3 blocks a day leave little room).
+	hub.auto_btn.button_pressed = true
+	var ev_id: String = Data.events.keys()[0]
+	sim.push_modal({"type": "event_outcome", "id": ev_id, "choice": "-", "text": "-", "deltas": {}, "success": null}, true)
+	sim.changed.emit()
+	await get_tree().process_frame
+	check(hub.modals.shown_modal != null, "the test card didn't show")
+	check(hub.auto_btn.button_pressed and hub.auto_on, "a card switched Auto off")
+	var main := _main(hub)
+	main.ask_quit()  # Back itself does nothing on a card; this is only to hold Auto
+	hub.modals._resolve({})
+	await get_tree().process_frame
+	check(hub.auto_btn.button_pressed and hub.auto_on, "Auto is off after the card was answered")
+	var snapshot := JSON.stringify(sim.st)
+	await get_tree().create_timer(0.8).timeout
+	check(JSON.stringify(sim.st) == snapshot, "Auto played on behind the quit question")
+	main.handle_back()  # Keep playing: Auto carries on
+	await get_tree().create_timer(0.5).timeout
+	hub.auto_btn.button_pressed = false
+	check(JSON.stringify(sim.st) != snapshot, "Auto didn't carry on after Keep playing")
+	main.free()
 
 
 func _button_texts(root: Node) -> Array:

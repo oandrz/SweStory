@@ -53,6 +53,8 @@ func handle_back() -> void:
 func ask_quit() -> void:
 	var in_game := hub != null and is_instance_valid(hub)
 	var saved := Game.save_game() if in_game else false
+	if in_game:
+		hub.auto_held = true  # the day doesn't play on behind the question
 	quit_dialog = Control.new()
 	quit_dialog.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(quit_dialog)
@@ -86,6 +88,9 @@ func close_quit_dialog() -> void:
 	if quit_dialog != null and is_instance_valid(quit_dialog):
 		quit_dialog.queue_free()
 	quit_dialog = null
+	if hub != null and is_instance_valid(hub) and hub.auto_held:
+		hub.auto_held = false
+		hub._maybe_auto()
 
 
 func _clear() -> void:
