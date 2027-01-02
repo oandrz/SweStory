@@ -9,6 +9,7 @@
 ## The committed fixtures were made exactly like this (rebuilds are byte-identical):
 ##   save_v1.json            v0.1.4-prototype  --seed 1004 --day 38 --until-modal end_of_day
 ##   save_v1_pre_oin27.json  v0.1.1-prototype  --seed 1004 --day 33 --until-modal weekend_intro
+##   save_v2.json            v0.1.8-prototype  --seed 1078 --day 53 --until-modal event
 ## Options: --seed N, --day N (play until this day), then optionally step until
 ## --until-modal TYPE is the current modal or --until-stage STAGE is reached. --out PATH.
 ## Uses only the Sim / BalancedBot API that every save version has had.

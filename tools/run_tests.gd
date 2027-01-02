@@ -36,6 +36,7 @@ func _init() -> void:
 	test_oin27_settled_weekend()
 	test_save_migration_v1()
 	test_save_migration_v1_pre_oin27()
+	test_save_v2_from_0_1_8()
 	test_save_version_refused()
 	test_oin75_choices_reordered()
 	test_oin75_choice_reworded_or_removed()
@@ -180,7 +181,7 @@ func test_burnout() -> void:
 	check(int(sim.st.quarter_counters.burnouts) == 1, "burnout not counted")
 	var start := int(sim.st.day)
 	play_days(sim, p[1], 4)
-	check(sim.st.employment.skip_kind == "", "burnout did not end")
+	check(sim.st.employment.skip_kind != "burnout", "burnout did not end")  # an event may have started a day off (OIN-161)
 	check(int(sim.st.day) >= start + 4, "days did not pass")
 	# Second burnout in the quarter -> Extended Leave.
 	var q0 := sim.quarter_abs()
@@ -188,7 +189,7 @@ func test_burnout() -> void:
 	if sim.quarter_abs() == q0 and int(sim.st.quarter_counters.burnouts) == 2:
 		check(sim.st.employment.skip_kind == "extended" and int(sim.st.employment.skip_days_left) == 10, "extended leave did not start")
 	play_days(sim, p[1], 12)
-	check(sim.st.employment.skip_kind == "", "extended leave did not end")
+	check(sim.st.employment.skip_kind != "extended", "extended leave did not end")
 
 
 # GDD 3.9 PIP -> Let Go -> unemployed -> re-hired.
@@ -625,7 +626,8 @@ func test_oin27_pacing() -> void:
 	var sim: Sim = p[0]
 	var bot: BalancedBot = p[1]
 	var seen := {}
-	var notable_by_wd := {}
+	var midweek := 0  # Tue and Wed. Any single one can be notable, for example a level-up, so count them (OIN-161).
+	var midweek_ribbons := 0
 	var guard := 0
 	while int(sim.st.day) < 40 and guard < 5000:
 		var m := sim.current_modal()
@@ -633,7 +635,9 @@ func test_oin27_pacing() -> void:
 			seen[m.type] = int(seen.get(m.type, 0)) + 1
 			if m.type == "end_of_day":
 				var wd := int(m.day) % 5
-				notable_by_wd[wd] = bool(notable_by_wd.get(wd, false)) or bool(m.notable)
+				if wd in [1, 2]:
+					midweek += 1
+					midweek_ribbons += 0 if bool(m.notable) else 1
 				if wd == 4:
 					check(bool(m.notable), "Friday End of Day is not notable")
 			if m.type == "standup":
@@ -643,7 +647,7 @@ func test_oin27_pacing() -> void:
 		guard += 1
 	check(int(seen.get("weekend", 0)) >= 7, "no merged Weekend screen")
 	check(int(seen.get("week_summary", 0)) == 0 and int(seen.get("weekend_intro", 0)) == 0, "old weekend screens still shown")
-	check(not bool(notable_by_wd.get(1, true)) or not bool(notable_by_wd.get(2, true)), "every midweek End of Day is notable")
+	check(midweek_ribbons * 2 > midweek, "only %d of %d midweek End of Days are ribbons" % [midweek_ribbons, midweek])
 	check(bool(data.b("pacing.standup_auto_dismiss_default")), "standup auto-dismiss default not on")
 
 
@@ -667,37 +671,47 @@ func test_oin33_eod_calendar() -> void:
 	check(seen >= 20, "N1: too few End of Day sheets seen (%d)" % seen)
 
 
-# OIN-135: reloading any autosave (a hard kill right after it) plays the rest of that day
-# exactly once: one End of Day for the saved day, not a replayed _day_end.
+# OIN-135: a hard kill right after any autosave loses and repeats nothing. One game never stops,
+# the other is killed and reloaded at every autosave, and both must write the same autosaves. A day
+# end that replays on reload shows up as a second or a different save. What happens on each day
+# doesn't matter, so new events can't break this by chance (OIN-161).
 func test_oin135_autosave_reload_once() -> void:
-	var p := fresh(135)
-	var sim: Sim = p[0]
-	var bot: BalancedBot = p[1]
+	const DAYS := 65  # covers weekends, Sprint Reviews and two quarter ends
+	var unstopped := _autosaves(DAYS, false)
+	var reloaded := _autosaves(DAYS, true)
+	check(unstopped.size() == DAYS, "OIN-135: %d autosaves in %d days" % [unstopped.size(), DAYS])
+	for i in DAYS:
+		if i >= unstopped.size() or i >= reloaded.size() or unstopped[i] != reloaded[i]:
+			check(false, "OIN-135: autosave %d of %d is different when the game is reloaded at every autosave" % [i + 1, DAYS])
+			break  # every save after the first difference is different too
+
+
+## The first `count` autosaves of a bot game. With reload, each one is loaded into a new Sim as soon
+## as it's written, the way Game.continue_game() does it after the app was killed.
+func _autosaves(count: int, reload: bool) -> Array:
+	var bot: BalancedBot = fresh(135)[1]
 	var saves: Array = []
-	sim.autosave_requested.connect(func(): saves.append(Sim.save_json(sim.to_save())))
-	bot.play_until_day(65)  # covers weekends, Sprint Reviews and two quarter ends
-	check(saves.size() >= 40, "OIN-135: too few autosaves (%d)" % saves.size())
-	for s in saves:
-		var d = JSON.parse_string(s)
-		var day := int(d.day)
-		check(String(d.stage) != "day_end", "OIN-135: day %d autosaved in stage day_end" % day)
-		var sim2 := Sim.new(data)
-		if not sim2.load_save(d):
-			check(false, "OIN-135: day %d autosave did not load" % day)
-			continue
-		var bot2 := BalancedBot.new(sim2, "balanced", 135)
-		var eods := 0
-		var last = null
-		var guard := 0
-		while not (int(sim2.st.day) > day and sim2.st.stage == "day_start") and guard < 5000:
-			var m := sim2.current_modal()
-			if m.get("type") == "end_of_day" and int(m.day) == day and not is_same(m, last):
-				eods += 1
-				last = m
-			if not bot2.step():
-				break
-			guard += 1
-		check(eods == 1, "OIN-135: day %d reload showed %d End of Day sheets" % [day, eods])
+	_collect_saves(bot.sim, saves)
+	var guard := 0
+	while saves.size() < count and guard < 5000:
+		guard += 1
+		var before := saves.size()
+		if not bot.step():
+			break
+		while reload and saves.size() > before and before < count:
+			before += 1
+			saves.resize(before)  # the kill comes right after the first autosave of this step
+			var sim := Sim.new(data)  # a killed app keeps nothing but the save
+			_collect_saves(sim, saves)
+			check(sim.load_save(JSON.parse_string(saves[-1])), "OIN-135: autosave %d did not load" % before)
+			bot.sim = sim
+			sim.advance()
+	return saves.slice(0, count)
+
+
+func _collect_saves(sim: Sim, saves: Array) -> void:
+	var ref: WeakRef = weakref(sim)  # a Sim whose own signal holds it would never be freed
+	sim.autosave_requested.connect(func(): saves.append(Sim.save_json(ref.get_ref().to_save())))
 
 
 # OIN-27 5c: a pre-change save made mid-weekend (no weekend.settled) settles exactly once at weekend end.
@@ -791,6 +805,29 @@ func test_save_migration_v1_pre_oin27() -> void:
 	check(play_days(sim, bot, 15), "pre-OIN-27: bot got stuck after migration")
 	check(int(sim.st.day) >= day0 + 15, "pre-OIN-27: did not play on")
 	check_roundtrip(sim, "pre-OIN-27 after 15 days")
+
+
+## OIN-161: a real save written by v0.1.8 (tools/dev/make_save_fixture.gd), mid-sprint with an event
+## card open. It loads unchanged, saves back byte for byte, and plays on. When SAVE_VERSION goes to
+## 3, this becomes the v2 -> v3 migration test: replace the byte-for-byte check with checks on what
+## the migration writes.
+func test_save_v2_from_0_1_8() -> void:
+	var d := load_fixture("save_v2.json")
+	# What the fixture is for. If it's ever made again, pick a moment that still has all of this.
+	check(int(d.version) == 2 and String(d.stage) == "block_action" and bool(d.sprint.active), "save_v2: not a v2 save in a sprint")
+	check(d.flags.has("mentor") and d.flags.has("theo_owes") and not d.event_state.cooldowns.is_empty() and not d.event_state.limits.is_empty(), "save_v2: no flags or used events")
+	check(not d.forced_blocks.is_empty() and not d.forced_rewards.is_empty(), "save_v2: no booked blocks or reward waiting")
+	var sim := Sim.new(data)
+	if not sim.load_save(d):
+		check(false, "save_v2 did not load")
+		return
+	check(Sim.save_json(sim.to_save()) == FileAccess.get_file_as_string(FIXTURES + "save_v2.json"), "save_v2: load -> save is not byte-identical to the file v0.1.8 wrote")
+	check(sim.current_modal().get("type") == "event" and sim.current_modal().get("id") == "EV_DL_SCOPE_CREEP", "save_v2: open event card lost")
+	var day0 := int(sim.st.day)
+	var bot := BalancedBot.new(sim, "balanced", 1078)
+	check(play_days(sim, bot, 15), "save_v2: bot got stuck")
+	check(int(sim.st.day) >= day0 + 15, "save_v2: did not play on")
+	check_roundtrip(sim, "save_v2 after 15 days")
 
 
 ## OIN-46: a save from a newer build, or with no or a garbage version, is refused without touching state.
@@ -1050,6 +1087,7 @@ func test_oin90_task_titles() -> void:
 		var sim: Sim = pair[0]
 		var last_day := -1
 		var twice := ""
+		var used_up := {}
 		while int(sim.st.day) < 120 and twice == "":
 			var m := sim.current_modal()
 			if String(m.get("type", "")) == "planning" and int(sim.st.day) != last_day:
@@ -1057,7 +1095,7 @@ func test_oin90_task_titles() -> void:
 				plans += 1
 				if not sim.st.sprint.tasks.is_empty() or m.cards.any(func(c): return c.get("caught", false) or c.get("keep", false)):
 					with_kept += 1
-			twice = _repeated_title(sim)
+			twice = _repeated_title(sim, used_up)
 			if not pair[1].step():
 				break
 		check(twice == "", "OIN-90 seed %d day %d: '%s' listed twice" % [seed_value, int(sim.st.day), twice])
@@ -1085,8 +1123,9 @@ func test_oin90_task_titles() -> void:
 
 
 ## A pool title that is on two of the tasks the player can see now (planning cards, sprint, backlog)
-## while its type still had a title to spare, or "".
-func _repeated_title(sim: Sim) -> String:
+## while its type still had a title to spare, or "". A type goes in `used_up` once it ran out: a
+## repeat made then can stay after a title frees up, so that type isn't checked again (OIN-161).
+func _repeated_title(sim: Sim, used_up := {}) -> String:
 	var tasks: Array = sim.st.sprint.tasks + sim.st.sprint.backlog
 	var m := sim.current_modal()
 	if String(m.get("type", "")) == "planning":
@@ -1094,7 +1133,9 @@ func _repeated_title(sim: Sim) -> String:
 	var titles := tasks.map(func(t): return String(t.title))
 	for type in data.tasks:
 		var pool: Array = data.tasks[type]
-		if not pool.all(func(title): return titles.has(title)):
+		if pool.all(func(title): return titles.has(title)):
+			used_up[type] = true
+		if not used_up.has(type):
 			for title in pool:
 				if titles.count(title) > 1:
 					return title
