@@ -234,23 +234,6 @@ static func count(key: String, n: int, args: Array = []) -> String:
 	return Data.s(key if n == 1 else key + "_plural") % (args if not args.is_empty() else [n])
 
 
-## How wide a text is in the game's font.
-static func text_width(text: String) -> float:
-	var theme := ThemeDB.get_project_theme()
-	return theme.default_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, theme.default_font_size).x
-
-
-## Joins short texts with two spaces, and starts a new line where the next one wouldn't fit.
-static func wrap_parts(parts: Array, width: float) -> String:
-	var lines: Array = []
-	for part: String in parts:
-		if not lines.is_empty() and text_width(lines[-1] + "  " + part) <= width:
-			lines[-1] += "  " + part
-		else:
-			lines.append(part)
-	return "\n".join(lines)
-
-
 ## What changed, as "Energy -52  Stress +4". `limit` keeps only the first few (0 = all).
 static func delta_line(deltas: Dictionary, limit := 0) -> String:
 	var parts: Array = []

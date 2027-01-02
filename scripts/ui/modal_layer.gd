@@ -6,7 +6,6 @@ extends Control
 
 const PANEL_W := 262
 const INNER_W := 248
-const BUTTON_TEXT_W := INNER_W - 12  # text laid over a button, 6 px in on each side
 const RIBBON_ITEMS := 3
 const RIBBON_TEXT_W := INNER_W - 8  # the button style's own margins
 const LINE_H := 13
@@ -133,7 +132,7 @@ func _ribbon_text(m: Dictionary) -> String:
 	var text := ""
 	for items in range(RIBBON_ITEMS, 0, -1):
 		text = Data.s("pacing.eod_ribbon") % (int(m.day) + 1) + "  " + UIKit.delta_line(m.deltas, items)
-		if UIKit.text_width(text) <= RIBBON_TEXT_W:
+		if TextWrap.width(text) <= RIBBON_TEXT_W:
 			break
 	return text
 
@@ -307,14 +306,14 @@ func _event(m: Dictionary) -> void:
 		var hint := Array(String(c.get("hint", "")).split(EventEngine.HINT_GAP, false))
 		if c.uses_block:
 			hint.push_front(Data.s("event.uses_block"))
-		var lines := 1
-		for muted: String in [String(c.check), UIKit.wrap_parts(hint, BUTTON_TEXT_W)]:
-			if muted != "":
-				var h := UIKit.label(muted)
-				h.add_theme_color_override("font_color", UIKit.MUTED)
-				v.add_child(h)
-				lines += muted.count("\n") + 1
-		b.custom_minimum_size.y = maxf(36, LINE_H * lines + 9)
+		var muted := TextWrap.lines(hint, TextWrap.HINT_W)
+		if String(c.check) != "":
+			muted.push_front(String(c.check))
+		for line: String in muted:
+			var h := UIKit.label(line)
+			h.add_theme_color_override("font_color", UIKit.MUTED)
+			v.add_child(h)
+		b.custom_minimum_size.y = maxf(36, LINE_H * (1 + muted.size()) + 9)
 		var idx: int = i
 		b.pressed.connect(func(): _resolve({"choice": idx}))
 		body.add_child(b)

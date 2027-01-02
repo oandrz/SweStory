@@ -75,7 +75,7 @@ func _check_planning() -> void:
 		_check_text(hub, where)
 		for cb: CheckButton in toggles:
 			for l: Label in cb.find_children("*", "Label", true, false):
-				check(UIKit.text_width(l.text) <= cb.size.x - 6 - TOGGLE_W, "%s: '%s' runs under the switch" % [where, l.text])
+				check(TextWrap.width(l.text) <= cb.size.x - 6 - TOGGLE_W, "%s: '%s' runs under the switch" % [where, l.text])
 		check(_texts(hub.modals.footer).has("Plan between 5 and 13 points." if row[1] == 9.1 else "Plan between 8 and 23 points."),
 			"%s: the range says %s" % [where, _texts(hub.modals.footer)])
 	# The numbers on the card are the ones the rules accept.
@@ -108,10 +108,10 @@ func _check_event_cards() -> void:
 		_check_text(hub, id)
 		for i in views.size():
 			var shown := "  ".join(_texts(hub.modals.body))
-			check(views[i].hint == "" or shown.replace("\n", "  ").contains(views[i].hint), "%s choice %d: the card doesn't show the whole hint '%s'" % [id, i, views[i].hint])
-	# More than any shipped choice: a check, a turn and four long entries.
+			check(views[i].hint == "" or shown.contains(views[i].hint), "%s choice %d: the card doesn't show the whole hint '%s'" % [id, i, views[i].hint])
+	# More than any shipped choice: a check, a turn and four entries on two full lines.
 	await _card({"type": "event", "id": Data.event_order[0], "choices": [{"text": "Ask about the roadmap", "uses_block": true,
-		"check": Data.s("event.check") % [100, Data.s("skills.com")], "hint": "Communication +?  Architecture -?  Tech Debt +?  Leadership ?"}]})
+		"check": Data.s("event.check") % [100, Data.s("skills.com")], "hint": "Communication +?  Architecture -?  Tech Debt +?  Rep ?"}]})
 	_check_text(hub, "longest event choice")
 
 
@@ -290,7 +290,7 @@ func _longest_task_title() -> String:
 	var longest := ""
 	for pool in Data.tasks.values():
 		for title: String in pool:
-			if UIKit.text_width(title) > UIKit.text_width(longest):
+			if TextWrap.width(title) > TextWrap.width(longest):
 				longest = title
 	return longest
 

@@ -47,6 +47,8 @@ func _init() -> void:
 	test_oin80_effect_texts_and_skip_kind()
 	test_oin90_task_titles()
 	test_oin168_string_keys_exist()
+	test_oin168_placeholders()
+	test_oin168_keys_built_in_code()
 	test_oin168_no_text_in_code()
 	test_oin168_old_words_are_gone()
 	test_frame_stats()
@@ -1184,6 +1186,115 @@ func test_oin168_string_keys_exist() -> void:
 					is_first = false
 				at = code.find(call_name, at + 1)
 	check(found > 200, "only %d string keys found in scripts/, the search is broken" % found)
+
+
+## OIN-168: a line whose %d and %s don't match the values the script gives it shows up raw in the
+## game ("Day %d of %d"). Checks how many there are, and the kind and order where the script makes
+## the kind plain: int() and roundi() for %d, float() for %.1f, Data.money() and String() for %s.
+func test_oin168_placeholders() -> void:
+	var literal := RegEx.create_from_string("^\\s*\"([^\"]*)\"")
+	var either := RegEx.create_from_string("^\\s*\"([^\"]*)\" if .* else \"([^\"]*)\"$")
+	var slot := RegEx.create_from_string("%(?:%|[+.\\d]*([dfs]))")
+	var lines := 0
+	for path in _script_files():
+		var code := FileAccess.get_file_as_string(path)
+		for call_name in [".s(", "UIKit.count("]:
+			var at := code.find(call_name)
+			while at >= 0:
+				var inside := _call_arguments(code, at + call_name.length() - 1)
+				var after := code.substr(at + call_name.length() + inside.length() + 1, 400)
+				at = code.find(call_name, at + 1)
+				var keys: Array = []
+				var values: Array = []
+				if call_name == ".s(":
+					var m := either.search(inside)
+					if m == null:
+						m = literal.search(inside)
+					if m == null or inside.begins_with("\"") and inside.contains("\" + "):
+						continue  # the key is built in code, see the next test
+					for i in range(1, m.get_group_count() + 1):
+						keys.append(m.get_string(i))
+					values = _format_values(after)
+				else:
+					var args := _split_arguments(inside)
+					keys = [args[0].trim_prefix("\"").trim_suffix("\"")]
+					keys.append(keys[0] + "_plural")
+					values = _split_arguments(args[2].trim_prefix("[").trim_suffix("]")) if args.size() > 2 else ["int(n)"]
+				for key: String in keys:
+					var text: Variant = _string_at(key)
+					if not text is String:
+						continue  # reported by test_oin168_string_keys_exist
+					var kinds: Array = []
+					for m in slot.search_all(text):
+						if m.get_string(1) != "":
+							kinds.append(m.get_string(1))
+					if values.is_empty() and (kinds.is_empty() or after.begins_with(")") or after.begins_with(",") or after.begins_with(" if ")):
+						continue  # no values here, or they are added outside a bracket
+					lines += 1
+					check(kinds.size() == values.size(), "%s: '%s' has %d placeholders for %d values: %s" % [path, key, kinds.size(), values.size(), text])
+					for i in mini(kinds.size(), values.size()):
+						var want := _value_kind(values[i])
+						check(want == "" or want == kinds[i], "%s: placeholder %d of '%s' is %%%s, but the script gives it %s" % [path, i + 1, key, kinds[i], values[i]])
+	check(lines > 70, "only %d formatted lines found in scripts/, the search is broken" % lines)
+
+
+## The values after a string: `% [a, b]`, `% a` or nothing.
+func _format_values(after: String) -> Array:
+	if not after.begins_with(" % "):
+		return []
+	after = after.substr(3)
+	if after.begins_with("["):
+		return _split_arguments(_call_arguments(after.replace("[", "(").replace("]", ")"), 0))
+	return [after.get_slice("\n", 0)]
+
+
+## Splits at the commas that aren't inside brackets or quotes.
+func _split_arguments(text: String) -> Array:
+	var out: Array = []
+	var depth := 0
+	var quoted := false
+	var start := 0
+	for i in text.length():
+		if text[i] == "\"":
+			quoted = not quoted
+		elif quoted:
+			continue
+		elif text[i] in "([{":
+			depth += 1
+		elif text[i] in ")]}":
+			depth -= 1
+		elif text[i] == "," and depth == 0:
+			out.append(text.substr(start, i - start).strip_edges())
+			start = i + 1
+	out.append(text.substr(start).strip_edges())
+	return out
+
+
+func _value_kind(value: String) -> String:
+	for start in ["int(", "roundi(", "maxi("]:
+		if value.begins_with(start):
+			return "d"
+	if value.begins_with("float("):
+		return "f"
+	for start in ["Data.money(", "D.money(", "Data.s(", "D.s(", "D().s(", "String(", "UIKit.signed("]:
+		if value.begins_with(start):
+			return "s"
+	return ""
+
+
+## OIN-168: keys with a part that comes from the game, such as "deltas." + stat. A missing one would
+## show the key itself, so every name the game can put there is listed here.
+func test_oin168_keys_built_in_code() -> void:
+	var task_types: Array = data.tasks.keys()
+	for group in [["deltas", ["energy", "stress", "rep", "clout", "debt", "xp"]], ["hints.labels", EventEngine.HINT_EFFECTS],
+		["avatar", ["skin", "hair", "shirt"]], ["settings", ["auto_dismiss_standup", "reduce_motion", "music", "sfx"]],
+		["skill_picker.title", ["learn", "study"]], ["away", ["burnout", "extended", "other"] + EventEngine.SKIP_KINDS],
+		["planning.verdict", ["add_more", "light", "just_right", "stretch", "too_much", "over_limit"]],
+		["skills", Sim.SKILLS], ["skills_short", Sim.SKILLS], ["task_types", task_types]]:
+		for name: String in group[1]:
+			check(_string_at(group[0] + "." + name) is String, "strings/en.json has no %s.%s" % [group[0], name])
+	for part in ["skin", "hair", "shirt"]:
+		check(str(_string_at("avatar." + part)).count("%d") == 2, "avatar.%s needs two %%d, for 1/4" % part)
 
 
 ## OIN-168: player-facing text lives in data, so nothing that draws text or makes a card or a
