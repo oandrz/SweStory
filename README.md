@@ -38,6 +38,7 @@ godot --headless --path . res://tools/tests/save_safety_test.tscn       # atomic
 godot --headless --path . res://tools/tests/debug_menu_touch_test.tscn  # debug menu fits a 270 px phone and scrolls by dragging on buttons
 godot --headless --path . res://tools/tests/sheet_touch_test.tscn       # swipes on sheet and modal buttons reach the scroll container
 godot --headless --path . res://tools/tests/text_fit_test.tscn          # no text is cut off or spills out at 270x480, in the longest cases
+godot --headless --path . res://tools/tests/next_step_test.tscn         # the next-step strip: taps, long press, the Profile row it lights up, its toast
 godot --headless --path . res://tools/tests/resize_layout_test.tscn     # screen fit at phone/fold/tablet sizes: picture covers, column >= 90% on phones, taps land, safe-area maths
 godot --path . res://tools/tests/sharp_present_test.tscn                # sharp scaling on 720/1008 px phones, read back from the GPU: needs a window, not --headless
 godot --headless --path . res://tools/tests/sound_test.tscn             # taps real buttons: one sound each, priorities, Auto, music never restarts, volume, files exist
@@ -62,7 +63,7 @@ CI (`.github/workflows/ci.yml`) runs the validator, the test suite and a 10-seed
 | Path | What |
 |---|---|
 | `data/` | **All designer-tunable content.** `balance.json` (every constant from GDD 1-5), `events/*.json` (41 events), `employers.json`, `shop.json`, `tasks.json` (task titles), `audio.json` (which sound plays when), `strings/en.json` (UI text), `cosmetics.json` (empty schema, GDD 8.4). |
-| `scripts/core/` | `sim.gd`: the rules engine (pure logic, no nodes, no file IO): state, calendar, day pipeline and public API, with the rules split into `week_cycle.gd`, `sprint_model.gd`, `career_model.gd`, `job_market.gd` and `action_tray.gd` (ARCHITECTURE.md §10). `event_engine.gd`: conditions, selection and effects. `data.gd` (autoload `Data`) and `game.gd` (autoload `Game`: save file and settings). |
+| `scripts/core/` | `sim.gd`: the rules engine (pure logic, no nodes, no file IO): state, calendar, day pipeline and public API, with the rules split into `week_cycle.gd`, `sprint_model.gd`, `career_model.gd`, `next_step.gd`, `job_market.gd` and `action_tray.gd` (ARCHITECTURE.md §10). `event_engine.gd`: conditions, selection and effects. `data.gd` (autoload `Data`) and `game.gd` (autoload `Game`: save file and settings). |
 | `scripts/ui/` | Office Hub, office scene, modal layer, debug menu, title and avatar creator. The UI is built in code with the art pack theme. |
 | `scripts/bot/` | Auto-play bot used by tests, balance runs and the debug menu. |
 | `tools/` | Headless validator, tests, bot runner and the art resource builders. |

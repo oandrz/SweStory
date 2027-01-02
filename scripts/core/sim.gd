@@ -34,6 +34,7 @@ var log_lines: Array = []  # debug event/roll log, not saved
 var week_cycle: WeekCycle
 var sprint_model: SprintModel
 var career_model: CareerModel
+var next_step: NextStep
 var job_market_model: JobMarket
 var action_tray: ActionTray
 var _day_snapshot: Dictionary = {}
@@ -45,6 +46,7 @@ func _init(data) -> void:
 	week_cycle = WeekCycle.new(self)
 	sprint_model = SprintModel.new(self)
 	career_model = CareerModel.new(self)
+	next_step = NextStep.new(self)
 	job_market_model = JobMarket.new(self)
 	action_tray = ActionTray.new(self)
 
@@ -806,6 +808,8 @@ func ramp_factor() -> float: return sprint_model.ramp_factor()
 func capacity() -> float: return sprint_model.capacity()
 func quality_scaled_text(breakdown: Dictionary) -> String: return career_model.quality_scaled_text(breakdown)
 func pip_standup_line() -> String: return career_model.pip_standup_line()
+func on_performance_plan() -> bool: return career_model.on_performance_plan()
+func pip_points_goal() -> float: return career_model.pip_points_goal()
 func planning_targets(m: Dictionary) -> Dictionary: return sprint_model.planning_targets(m)
 func planning_valid(m: Dictionary, chosen_count: int, total: float) -> bool: return sprint_model.planning_valid(m, chosen_count, total)
 func take_home_per_sprint() -> float: return sprint_model.take_home_per_sprint()
@@ -814,7 +818,9 @@ func take_home_per_sprint() -> float: return sprint_model.take_home_per_sprint()
 # ---- CareerModel forwarders (bodies in scripts/core/career_model.gd) ----
 func perf_review_breakdown() -> Dictionary: return career_model.perf_review_breakdown()
 func rating_info(id: String) -> Dictionary: return career_model.rating_info(id)
+func promotion_requirements() -> Array: return career_model.promotion_requirements()
 func promotion_checklist() -> Array: return career_model.promotion_checklist()
+func next_promotion_step() -> Dictionary: return next_step.next_promotion_step()
 func _promotion_check() -> bool: return career_model._promotion_check()
 func promotion_committee_chance(extra_q := 0) -> float: return career_model.promotion_committee_chance(extra_q)
 func promotion_committee_row() -> float: return career_model.promotion_committee_row()
