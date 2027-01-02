@@ -10,7 +10,10 @@
 ##   save_v1.json            v0.1.4-prototype  --seed 1004 --day 38 --until-modal end_of_day
 ##   save_v1_pre_oin27.json  v0.1.1-prototype  --seed 1004 --day 33 --until-modal weekend_intro
 ##   save_v2.json            v0.1.8-prototype  --seed 1078 --day 53 --until-modal event
-## Options: --seed N, --day N (play until this day), then optionally step until
+##   save_v3.json            6fbeb1a (main)     --seed 1078 --day 41 --burnout --skip 1 --until-modal away
+## Options: --seed N, --day N (play until this day), --burnout (then burn out, as the debug menu
+## does, at the next workday turn), --skip N (pass N cards of the type --until-modal names
+## first), then optionally step until
 ## --until-modal TYPE is the current modal or --until-stage STAGE is reached. --out PATH.
 ## Uses only the Sim / BalancedBot API that every save version has had.
 extends SceneTree
@@ -25,6 +28,8 @@ func _init() -> void:
 	var until_modal := _arg(args, "--until-modal", "")
 	var until_stage := _arg(args, "--until-stage", "")
 	var out := _arg(args, "--out", "")
+	var burnout := args.has("--burnout")
+	var skip := int(_arg(args, "--skip", "0"))
 	if out == "":
 		printerr("--out is required")
 		quit(1)
@@ -38,9 +43,23 @@ func _init() -> void:
 		quit(1)
 		return
 	var guard := 0
-	while guard < 5000:
-		if until_modal != "" and sim.current_modal().get("type", "") == until_modal:
+	while burnout and guard < 5000:
+		if sim.current_modal().is_empty() and String(sim.st.stage) == "block_action" and sim.employed():
+			sim.debug_burnout()
 			break
+		if not bot.step():
+			printerr("bot got stuck")
+			quit(1)
+			return
+		guard += 1
+	var last = null
+	while guard < 5000:
+		var cur := sim.current_modal()
+		if until_modal != "" and cur.get("type", "") == until_modal and not is_same(cur, last):
+			if skip <= 0:
+				break
+			skip -= 1
+			last = cur
 		if until_stage != "" and String(sim.st.stage) == until_stage:
 			break
 		if until_modal == "" and until_stage == "":
