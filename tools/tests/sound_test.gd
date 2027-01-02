@@ -3,7 +3,8 @@
 ## Taps real buttons through the root's input path and checks which effects start, using
 ## Sound.played, so it needs no audio device. Covers one sound per tap, priorities, the work
 ## limit under Auto, music that never restarts and dips for bad news, app pause, the volume steppers, and that every
-## file in data/audio.json exists. Whether the sound is audible is checked by recording the game
+## file in data/audio.json exists. The music list (OIN-179): a real piece change with the
+## silence between, then the rules on short pieces made during the test. The promotion sound. Whether the sound is audible is checked by recording the game
 ## (README, Tests and tools). Never writes the player's save or settings.
 extends Node
 
@@ -57,6 +58,9 @@ func _ready() -> void:
 	await _check_work_limit()
 	await _check_auto()
 	await _check_volume()
+	await _check_promotion()
+	await _check_real_piece_change()
+	await _check_playlist()
 	_finish()
 
 
@@ -78,18 +82,29 @@ func _check_data() -> void:
 		check(conf.actions.has(a), "action '%s' is not in data/audio.json" % a)
 	for a in conf.actions:
 		check(conf.actions[a] == "" or conf.sounds.has(conf.actions[a]), "action '%s' names an unknown sound '%s'" % [a, conf.actions[a]])
-	var music := load(conf.music.file) as AudioStreamWAV if ResourceLoader.exists(conf.music.file) else null
-	check(music != null, "%s is missing (the audio PR adds it)" % conf.music.file)
-	if music != null:
-		check(music.loop_mode == AudioStreamWAV.LOOP_FORWARD, "the music does not loop (edit/loop_mode in its .import file)")
-		var frames := roundi(music.get_length() * music.mix_rate)
-		check(music.loop_begin == 0 and absi(music.loop_end - frames) <= 1, "the music loops %d..%d but has %d frames" % [music.loop_begin, music.loop_end, frames])
+	check(not conf.music.pieces.is_empty(), "music.pieces is empty")
+	for file in conf.music.pieces:
+		var music := load(file) as AudioStreamWAV if ResourceLoader.exists(file) else null
+		check(music != null, "%s is missing (the audio PR adds it)" % file)
+		if music != null:
+			# Imported as loops: Sound ends each piece at its length, and a loop that runs on
+			# a little late stays seamless.
+			check(music.loop_mode == AudioStreamWAV.LOOP_FORWARD, "%s does not loop (edit/loop_mode in its .import file)" % file)
+			var frames := roundi(music.get_length() * music.mix_rate)
+			check(music.loop_begin == 0 and absi(music.loop_end - frames) <= 1, "%s loops %d..%d but has %d frames" % [file, music.loop_begin, music.loop_end, frames])
+	check(String(conf.music.pieces[0]).get_file() == "mus_office_day.wav", "the music does not start with Office Day")
+	for key in ["fade_in_seconds", "fade_out_seconds", "silence_seconds"]:
+		check(conf.music.get(key) is float and float(conf.music[key]) >= 0.0, "music.%s is not a number of seconds" % key)
+	for card in conf.get("card_sounds", {}):
+		check(conf.sounds.has(conf.card_sounds[card]), "card '%s' names an unknown sound '%s'" % [card, conf.card_sounds[card]])
+	check(conf.get("card_sounds", {}).get("promotion", "") == "promotion", "the promotion card has no sound of its own")
+	check(int(conf.sounds.promotion.priority) > int(conf.sounds.payday.priority), "the promotion sound is not above payday")
 
 
 ## A missing file is silence, never a crash. Prints two warnings, which is what it should do.
 func _check_missing_file() -> void:
 	var real: Dictionary = Data.audio
-	Data.audio = {"music": {"file": "res://audio/nope.wav"}, "actions": {},
+	Data.audio = {"music": {"pieces": ["res://audio/nope.wav"]}, "actions": {},
 		"sounds": {"tap": {"files": ["res://audio/nope.wav"], "priority": 1}}}
 	var player := SoundPlayer.new()
 	add_child(player)
@@ -474,6 +489,235 @@ func _check_bad_news() -> void:
 	await _new_day()
 
 
+# =====================================================================================
+# The promotion sound (OIN-179)
+# =====================================================================================
+## Through the real career code, so a renamed card type fails here. It replaces the paper
+## slide, and when a paid Sprint Review comes first, each card has its own sound.
+func _check_promotion() -> void:
+	await _new_day()
+	await _step()
+	heard.clear()
+	files.clear()
+	sim.career_model._promote()
+	sim.changed.emit()
+	await _step()
+	check(sim.current_modal().get("type", "") == "promotion", "no promotion card")
+	_expect(["promotion"], "the promotion card")
+	check(files == ["res://audio/sfx/sfx_promotion.wav"], "the promotion played %s" % [files])
+	files.clear()
+	for p in Sound._players:
+		check(is_equal_approx(p.volume_db, 0.0), "an effect player is boosted or lowered: %.1f dB" % p.volume_db)
+	check(not Sound._dipped, "the music dipped for a promotion")
+	var review := {"type": "sprint_review", "delivered": 5.0, "committed": 5.0, "ratio": 1.0, "rep": 2.0, "pay": 2600.0, "note": ""}
+	await _show_modal(review)
+	sim.career_model._promote()
+	sim.changed.emit()
+	await _step()
+	_expect(["payday"], "a paid Sprint Review before a promotion")
+	sim.resolve_modal({})
+	await _step()
+	_expect(["promotion"], "the promotion after a paid Sprint Review")
+	# An info card without a title is named "" and sounds like any card (OIN-126).
+	await _show_modal({"type": "info", "text": "no title"})
+	_expect(["card"], "an info card without a title")
+	check(SoundPlayer._card_name({"type": "info"}) == "", "an info card without a title is not named \"\"")
+	files.clear()
+
+
+# =====================================================================================
+# The music list (OIN-179)
+# =====================================================================================
+## The real pieces: near the end of the first one, a fade-out, the silence, and the next
+## piece from its start at full level. Sound's own Timer does the timing, on real time.
+func _check_real_piece_change() -> void:
+	var music: AudioStreamPlayer = Sound._music
+	var conf: Dictionary = Data.audio.music
+	if Sound._pieces.size() < 2 or Sound._piece != 0:
+		check(false, "the real music is not on its first piece of several")
+		return
+	await _new_day()
+	var first := music.stream
+	var started: Array = []
+	var on_start := func(file: String): started.append([Time.get_ticks_msec(), file])
+	Sound.piece_started.connect(on_start)
+	var length := first.get_length()
+	Sound.seek_music(length - float(conf.fade_out_seconds) - 1.0)
+	var t0 := Time.get_ticks_msec()
+	var end_ms := t0 + roundi((float(conf.fade_out_seconds) + 1.0) * 1000)
+	await get_tree().create_timer(0.5).timeout
+	check(music.playing and is_equal_approx(music.volume_linear, 1.0), "the first piece is not at full level before its end: %.2f" % music.volume_linear)
+	await get_tree().create_timer(0.5 + float(conf.fade_out_seconds) / 2).timeout
+	var mid := music.volume_linear
+	check(mid > 0.2 and mid < 0.8, "half way through the fade-out the music is at %.2f" % mid)
+	await get_tree().create_timer(float(conf.fade_out_seconds) / 2 + 0.3).timeout
+	check(not music.playing, "the first piece did not stop at its end")
+	check(Sound._phase == "silence", "no silence after the first piece: %s" % Sound._phase)
+	await get_tree().create_timer(float(conf.silence_seconds) - 0.6).timeout
+	check(not music.playing and started.is_empty(), "the silence was shorter than %.1f s" % conf.silence_seconds)
+	await get_tree().create_timer(0.6).timeout
+	check(started.size() == 1, "no next piece after the silence")
+	if started.size() == 1:
+		var silence := (int(started[0][0]) - end_ms) / 1000.0
+		print("real piece change: %s ended, %.2f s of silence, then %s" % [first.resource_path.get_file(), silence, String(started[0][1]).get_file()])
+		check(absf(silence - float(conf.silence_seconds)) < 0.25, "the silence between pieces was %.2f s" % silence)
+		check(started[0][1] == conf.pieces[1], "the second piece is %s, not %s" % [started[0][1], conf.pieces[1]])
+	check(music.playing and music.stream != first, "the next piece is not playing")
+	check(is_equal_approx(music.volume_linear, 1.0), "the second piece faded in: %.2f" % music.volume_linear)
+	if started.size() == 1:
+		var pos := music.get_playback_position()
+		var since := (Time.get_ticks_msec() - int(started[0][0])) / 1000.0
+		check(absf(pos - since) < 0.3, "the second piece is at %.2f s, %.2f s after it started" % [pos, since])
+	Sound.piece_started.disconnect(on_start)
+
+
+## The rules on short pieces made here: each plays once and fades out, the silence, a
+## different piece at full level, round the list, a pause in the middle, a dip in a silence,
+## one piece on its own, and no pieces.
+func _check_playlist() -> void:
+	var real: Dictionary = Data.audio
+	var conf := real.duplicate(true)
+	conf.music.merge({"fade_in_seconds": 0.3, "fade_out_seconds": 0.4, "silence_seconds": 0.6}, true)
+	var tones := [_tone(1.2, 330.0), _tone(1.4, 440.0), _tone(1.0, 550.0)]
+	var pieces: Array[AudioStream] = []
+	pieces.assign(tones)
+
+	Data.audio = conf
+	var player := SoundPlayer.new()
+	add_child(player)
+	player._pieces = pieces.duplicate()
+	var log := _watch(player)
+	player.start_music()
+	await get_tree().create_timer(0.1).timeout
+	check(player._music.volume_linear < 0.5, "the first piece did not fade in")
+	# A, B, C, then A again.
+	var total := 0.0
+	for t in tones:
+		total += t.get_length() + 0.6
+	await get_tree().create_timer(total + 0.4).timeout
+	var order: Array = log.starts.map(func(s): return s[1])
+	check(order == [tones[0], tones[1], tones[2], tones[0]], "the pieces played in the order %s" % [order.map(func(t): return tones.find(t))])
+	for i in range(1, mini(log.starts.size(), 4)):
+		var prev: AudioStream = log.starts[i - 1][1]
+		var gap: float = (int(log.starts[i][0]) - int(log.starts[i - 1][0])) / 1000.0 - prev.get_length()
+		check(absf(gap - 0.6) < 0.3, "piece %d: %.2f s of silence before it, want 0.6" % [i + 1, gap])
+		check(log.start_level[i] > 0.99, "piece %d faded in: %.2f at its start" % [i + 1, log.start_level[i]])
+	check(log.max_silent_level == 0.0, "something played during a silence: %.2f" % log.max_silent_level)
+	check(log.end_level.size() >= 3 and log.end_level.slice(0, 3).all(func(v): return v < 0.15), "a piece did not fade out to its end: %s" % [log.end_level])
+	check(log.pre_fade_level.size() >= 3 and log.pre_fade_level.slice(0, 3).all(func(v): return v > 0.99), "a piece was not at full level before its fade-out: %s" % [log.pre_fade_level])
+
+	# Home in the middle of a piece: it ends that much later, from the same place.
+	await player.piece_started
+	var piece_start := Time.get_ticks_msec()
+	var piece: AudioStream = player._music.stream
+	await get_tree().create_timer(0.3).timeout
+	var n: int = log.starts.size()
+	player.propagate_notification(NOTIFICATION_APPLICATION_PAUSED)
+	await get_tree().create_timer(1.0).timeout
+	check(player._music.stream == piece and player._phase == "play", "the piece ended while the app was in the background")
+	check(log.starts.size() == n, "a piece started while the app was in the background")
+	player.propagate_notification(NOTIFICATION_APPLICATION_RESUMED)
+	while player._phase != "silence":
+		await get_tree().process_frame
+	var played := (Time.get_ticks_msec() - piece_start) / 1000.0 - 1.0
+	check(absf(played - piece.get_length()) < 0.3, "after a pause the piece played %.2f s of %.2f" % [played, piece.get_length()])
+
+	# A bad-news card, then Home, during a fade-out: it still ends in silence, and it waits
+	# while the app is in the background.
+	while player._phase != "fade_out":
+		await get_tree().process_frame
+	player.dip_music_for({"type": "fresh_start"})
+	check(player._phase == "fade_out", "a dip stopped the fade-out")
+	await get_tree().create_timer(0.1).timeout
+	player.propagate_notification(NOTIFICATION_APPLICATION_PAUSED)
+	var held := player._music.volume_linear
+	await get_tree().create_timer(0.6).timeout
+	check(player._phase == "fade_out" and is_equal_approx(player._music.volume_linear, held), "the fade-out went on in the background")
+	player.propagate_notification(NOTIFICATION_APPLICATION_RESUMED)
+	while player._phase != "silence":
+		await get_tree().process_frame
+	check(log.end_level[-1] < 0.15, "after a dip and a pause the fade-out ended at %.2f" % log.end_level[-1])
+	player.dip_music_for({})
+
+	# A bad-news card during a silence: the next piece starts at the dipped level.
+	while player._phase != "silence":
+		await get_tree().process_frame
+	player.dip_music_for({"type": "fresh_start"})
+	check(not player._music.playing, "a dip in a silence started the music")
+	while player._phase != "play":
+		await get_tree().process_frame
+	await get_tree().process_frame
+	check(absf(linear_to_db(player._music.volume_linear) - float(conf.music.dip.db)) < 0.1, "a piece after a dip in a silence is at %.2f" % player._music.volume_linear)
+	player.free()
+
+	# One piece: it plays again after the silence, at full level, with no fade-in.
+	player = SoundPlayer.new()
+	add_child(player)
+	player._pieces = [tones[0]]
+	log = _watch(player)
+	player.start_music()
+	await get_tree().create_timer(tones[0].get_length() * 2 + 0.6 + 0.3).timeout
+	check(log.starts.size() == 2 and log.starts.all(func(s): return s[1] == tones[0]), "one piece: %d starts" % log.starts.size())
+	if log.starts.size() == 2:
+		var gap: float = (int(log.starts[1][0]) - int(log.starts[0][0])) / 1000.0 - tones[0].get_length()
+		check(absf(gap - 0.6) < 0.3, "one piece: %.2f s of silence before it played again" % gap)
+		check(log.start_level[1] > 0.99, "one piece: it faded in the second time")
+	player.free()
+
+	# No pieces: nothing plays and nothing fails.
+	player = SoundPlayer.new()
+	add_child(player)
+	player._pieces = []
+	player.start_music()
+	player.seek_music(1.0)
+	await get_tree().create_timer(0.2).timeout
+	check(not player._music.playing and player._phase == "", "music with no pieces")
+	player.free()
+	Data.audio = real
+
+
+## Follows a player every frame: when each piece starts and its level then, the level just
+## before each fade-out and at each end, and the loudest moment of any silence.
+func _watch(player: SoundPlayer) -> Dictionary:
+	var log := {"starts": [], "start_level": [], "pre_fade_level": [], "end_level": [], "max_silent_level": 0.0, "phase": ""}
+	player.piece_started.connect(func(_file: String):
+		log.starts.append([Time.get_ticks_msec(), player._music.stream])
+		log.start_level.append(player._music.volume_linear))
+	var follow := func():
+		if not is_instance_valid(player):
+			return
+		if player._phase != log.phase:
+			if player._phase == "fade_out":
+				log.pre_fade_level.append(log.get("last_level", 0.0))
+			elif player._phase == "silence":
+				log.end_level.append(log.get("last_level", 1.0))
+			log.phase = player._phase
+		if player._phase == "silence" and player._music.playing:
+			log.max_silent_level = maxf(log.max_silent_level, player._music.volume_linear)
+		log.last_level = player._music.volume_linear
+	get_tree().process_frame.connect(follow)
+	player.tree_exiting.connect(func(): get_tree().process_frame.disconnect(follow))
+	return log
+
+
+## A looping sine, faded in and out at its ends, like the real pieces as imported.
+func _tone(seconds: float, hz: float) -> AudioStreamWAV:
+	var rate := 32000
+	var frames := roundi(seconds * rate)
+	var data := PackedByteArray()
+	data.resize(frames * 2)
+	for i in frames:
+		var edge := minf(1.0, minf(i, frames - i) / 320.0)
+		data.encode_s16(i * 2, roundi(sin(TAU * hz * i / rate) * 8000.0 * edge))
+	var s := AudioStreamWAV.new()
+	s.format = AudioStreamWAV.FORMAT_16_BITS
+	s.mix_rate = rate
+	s.data = data
+	s.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	s.loop_end = frames
+	return s
+
+
 func _new_day() -> void:
 	Game.new_game("Test", {"skin": 0, "hair": 0, "shirt": 0}, 7)
 	sim = Game.sim
@@ -489,7 +733,7 @@ func _check_priority() -> void:
 	_day()
 	await _step()
 	heard.clear()
-	var order := ["tap", "card", "people", "task_done", "payday"]
+	var order := ["tap", "card", "people", "task_done", "payday", "promotion"]
 	for i in order.size():
 		for j in range(i + 1, order.size()):
 			var low: String = order[i]

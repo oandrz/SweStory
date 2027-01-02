@@ -1,8 +1,10 @@
 {
-	"_doc": "Which sound plays when, and its limits (OIN-113). Changing a sound needs no code change: edit this file and add the WAV under audio/. A sound with several files plays them in turn. priority: when two sounds land within priority_window_ms, only the higher number plays. min_gap_ms: the sound plays at most once in that time, and a skipped one is silent. actions: the sound for each day, evening and weekend action; an empty string means the action has no sound of its own. music.on_title: the music starts on the title screen, not when the office opens. music.dip: the music goes down by db while one of these cards is open. payday_not_before: a Sprint Review with pay sounds like any other card if one of these comes next. Cards are named by their title, or by their type if they have no title of their own.",
+	"_doc": "Which sound plays when, and its limits (OIN-113). Changing a sound needs no code change: edit this file and add the WAV under audio/. A sound with several files plays them in turn. priority: when two sounds land within priority_window_ms, only the higher number plays. min_gap_ms: the sound plays at most once in that time, and a skipped one is silent. actions: the sound for each day, evening and weekend action; an empty string means the action has no sound of its own. music.pieces: played in this order, each once to its end, then music.silence_seconds of silence, then the next, round and round; with one piece it plays again after the silence. Only the first piece fades in (fade_in_seconds); every piece fades out over its last fade_out_seconds. music.on_title: the music starts on the title screen, not when the office opens. music.dip: the music goes down by db while one of these cards is open. card_sounds: a card that has its own sound instead of the paper slide (or payday). payday_not_before: a Sprint Review with pay sounds like any other card if one of these comes next. Cards are named by their title, or by their type if they have no title of their own.",
 	"music": {
-		"file": "res://audio/music/mus_office_day.wav",
+		"pieces": ["res://audio/music/mus_office_day.wav", "res://audio/music/mus_coffee_corner.wav", "res://audio/music/mus_quiet_desks.wav"],
 		"fade_in_seconds": 2.0,
+		"fade_out_seconds": 1.5,
+		"silence_seconds": 4.0,
 		"on_title": true,
 		"dip": {
 			"db": -10.0,
@@ -21,8 +23,10 @@
 		"break": {"files": ["res://audio/sfx/sfx_break.wav"], "priority": 3},
 		"go_home": {"files": ["res://audio/sfx/sfx_go_home.wav"], "priority": 3},
 		"task_done": {"files": ["res://audio/sfx/sfx_task_done.wav"], "priority": 4},
-		"payday": {"files": ["res://audio/sfx/sfx_payday.wav"], "priority": 5}
+		"payday": {"files": ["res://audio/sfx/sfx_payday.wav"], "priority": 5},
+		"promotion": {"files": ["res://audio/sfx/sfx_promotion.wav"], "priority": 6}
 	},
+	"card_sounds": {"promotion": "promotion"},
 	"actions": {
 		"code": "work",
 		"fix_bug": "work",
