@@ -344,7 +344,7 @@ Nested effects (`on_complete`, `on_quarter_end_unfinished`, `forced_blocks.then`
 
 ### 7.3 Time and schedule
 
-Source: `engine:543-555`. `skip_days` `engine:544-545`, its kinds `engine:31`, titles `away` in `data/strings/en.json`, start and length `career_model:293-300`. `force_evening` actions `engine:32`, validated at `validator:659-677`. `forced_blocks` `engine:624-645`, paid or missed in `action_tray:263-295`, every morning from `sim:681`. Meetings `engine:649-672`. `modifier` `engine:563-569`. Only `modifier_mult("efficiency")` reads modifiers (`sim:388-392`, `sprint_model:72`). Modifier expiry `sim:704-707`. `extra_oncall_week` `engine:577-579`.
+Source: `engine:543-555`. `skip_days` `engine:544-545`, its kinds `engine:31`, titles `away` in `data/strings/en.json`, start and length `career_model:293-300`. `force_evening` actions `engine:32`, validated at `validator:659-677`. `forced_blocks` `engine:625-646`, paid or missed in `action_tray:263-295`, every morning from `sim:681`. Meetings `engine:649-671`. `modifier` `engine:563-569`. Only `modifier_mult("efficiency")` reads modifiers (`sim:388-392`, `sprint_model:72`). Modifier expiry `sim:704-707`. `extra_oncall_week` `engine:577-579`.
 
 | Key | Value | Effect |
 |---|---|---|
