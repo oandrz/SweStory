@@ -185,6 +185,7 @@ func _review_page() -> void:
 	_title(Data.s("feedback.review_title"))
 	_wrap(Data.s("feedback.review_intro"))
 	var box := UIKit.panel("PanelSelected")
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE  # a panel stops touches by default, and then swipes can't scroll
 	preview = Label.new()
 	preview.text = report
 	preview.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

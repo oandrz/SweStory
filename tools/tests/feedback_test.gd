@@ -206,6 +206,12 @@ func _check_page(sheet: FeedbackSheet, vp: Vector2, kb: float, tag: String) -> v
 		var r: Rect2 = b.get_global_rect()
 		check(r.size.y >= UIKit.TOUCH, tag + ": '%s' is %d px tall" % [b.text, r.size.y])
 		check(p.encloses(r), tag + ": '%s' is outside the sheet" % b.text)
+	# Swipes must reach the ScrollContainer: nothing in the body may stop a touch, except the
+	# message box, which needs it to place the cursor (found on the emulator: a panel did).
+	for c in sheet.body.find_children("*", "Control", true, false):
+		var in_box: bool = sheet.message_box != null and sheet.message_box.is_ancestor_of(c)
+		if not (c is BaseButton or c is TextEdit or in_box):
+			check(c.mouse_filter != Control.MOUSE_FILTER_STOP, tag + ": a %s in the body stops swipes" % c.get_class())
 	for b in sheet.body.find_children("*", "BaseButton", true, false):
 		check(b.mouse_filter != Control.MOUSE_FILTER_STOP, tag + ": '%s' swallows drags" % b.text)
 		check(b.get_global_rect().size.y >= UIKit.TOUCH, tag + ": '%s' is too small to tap" % b.text)
