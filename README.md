@@ -131,7 +131,7 @@ godot --headless --script res://tools/dev/pixel_diff.gd -- /tmp/shot.png docs/ar
 ## Audio pipeline
 All music and sound effects are generated from code (Python 3 standard library only). To rebuild and check them:
 ```sh
-python3 audio/tools/gen_music.py      # audio/music/mus_office_day.wav, 10 to 20 s
+python3 audio/tools/gen_music.py      # audio/music/*.wav, 10 to 20 s each; add a name to build one
 python3 audio/tools/gen_sfx.py        # audio/sfx/*.wav
 python3 audio/tools/check_audio.py    # format, loop join, peaks, overlap clipping, loudness
 godot --headless --import
@@ -139,6 +139,7 @@ godot --headless --script res://tools/tests/audio_import_test.gd   # QOA compres
 ```
 - **Format:** 16-bit 32 kHz WAV, music in stereo and effects in mono, imported with QOA compression.
 - **Loop points:** a new music track needs `edit/loop_mode=2` and `edit/loop_end=<frame count>` in its `.import` file. "Detect from WAV" drops the last sample.
+- **Endings:** `mus_coffee_corner` and `mus_quiet_desks` end on a chord that rings out, so they can loop or play once. `mus_office_day` has no ending and needs a fade if it stops.
 - **Levels:** music is -20 LUFS with peaks at -8 dB or lower, and effects peak at -10.5 dB or lower. That way the music and any two effects can't clip together at full volume, so don't boost them above 0 dB in playback.
 - The checks can't tell whether anything sounds good. That takes a person listening, ideally on a phone speaker.
 
