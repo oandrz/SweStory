@@ -67,6 +67,9 @@ func _init() -> void:
 	test_oin217_missed_sessions()
 	test_oin217_same_day_and_no_room()
 	test_oin217_migrate_4_to_5()
+	test_oin245_story_cards_wait()
+	test_oin245_no_random_card_with_a_story()
+	test_oin245_played_days()
 	test_oin90_task_titles()
 	test_oin168_string_keys_exist()
 	test_oin168_placeholders()
@@ -666,6 +669,142 @@ func test_oin25_balance() -> void:
 	jobs.unemployed_lower_employer = "pebblebyte"
 	# The gate-fail string takes the gate numbers from balance.json.
 	check(data.s("perf.gate_fail").count("%d") == 2, "perf.gate_fail must format the 2 gate numbers")
+
+
+# OIN-245: later story cards keep to quiet days. These two are always eligible at 50 days in the job.
+const STORY_A := "EV_STY_RIN_FAVOR"
+const STORY_B := "EV_STY_NULL_CHAIR"
+const STORY_LATER := "EV_STY_MENTEE_SHOUTOUT"  # not before 36 days at the employer
+
+
+## A morning with these chains queued. `calendar` picks a day with or without a calendar card.
+func _story_morning(chains: Array, calendar: bool, seed_value := 245) -> Sim:
+	var sim: Sim = fresh(seed_value)[0]
+	sim.st.modals = []
+	sim.st.block = 0
+	sim.st.job.days_at_employer = 50
+	sim.st.event_state.chains = []
+	for d in range(40, 60):
+		sim.st.day = d
+		if sim.weekday() < 4 and sim.events.has_event_due_today() == calendar:
+			sim.st.day = d + 1
+			var quiet_next := not sim.events.has_event_due_today()
+			sim.st.day = d
+			if quiet_next:
+				break
+	for c: Array in chains:
+		sim.st.event_state.chains.append({"event_id": c[0], "due_day": int(sim.st.day) + int(c[1])})
+	return sim
+
+
+## The chained and calendar cards the morning shows, without the random roll's.
+func _morning_cards(sim: Sim) -> Array:
+	sim.st.modals = []
+	sim.events.on_block_start()
+	var out: Array = []
+	for m in sim.st.modals:
+		if data.events[m.id].get("scheduled", false):
+			out.append(String(m.id))
+	return out
+
+
+func _stories_in(ids: Array) -> Array:
+	return ids.filter(func(id: String) -> bool: return EventEngine.is_story_card(id))
+
+
+func test_oin245_story_cards_wait() -> void:
+	# On a calendar-card day the story waits. It shows the next morning.
+	var sim := _story_morning([[STORY_A, 0]], true)
+	var due := int(sim.st.day)
+	var cards := _morning_cards(sim)
+	check(not cards.is_empty() and _stories_in(cards).is_empty(), "OIN-245: story shown next to a calendar card: %s" % [cards])
+	check(sim.st.event_state.chains == [{"event_id": STORY_A, "due_day": due}], "OIN-245: the waiting card changed: %s" % [sim.st.event_state.chains])
+	# It survives a save, unchanged.
+	var saved := Sim.save_json(sim.to_save())
+	var loaded := Sim.new(data)
+	check(loaded.load_save(JSON.parse_string(saved)), "OIN-245: save with a waiting story doesn't load")
+	check(Sim.save_json(loaded.to_save()) == saved, "OIN-245: save with a waiting story isn't byte-identical")
+	loaded.st.day = due + 1
+	check(loaded.events.has_event_due_today(), "OIN-245: the standup doesn't know about the waiting story")
+	check(_stories_in(_morning_cards(loaded)) == [STORY_A], "OIN-245: the waiting story didn't show the next morning")
+	check(loaded.st.event_state.chains.is_empty(), "OIN-245: the story stayed queued after it showed")
+
+	# Two due stories: one a morning, the longest-waiting first, whatever the queue order.
+	for order: Array in [[[STORY_A, 0], [STORY_B, -1]], [[STORY_B, -1], [STORY_A, 0]]]:
+		sim = _story_morning(order, false)
+		check(_morning_cards(sim) == [STORY_B], "OIN-245: the longest-waiting story isn't first")
+		sim.st.day = int(sim.st.day) + 1
+		check(_morning_cards(sim) == [STORY_A], "OIN-245: the second story didn't show the next morning")
+	# Due the same day: the one queued first.
+	sim = _story_morning([[STORY_A, 0], [STORY_B, 0]], false)
+	check(_morning_cards(sim) == [STORY_A], "OIN-245: a tie isn't settled by the queue order")
+
+	# A story whose conditions fail is dropped at once: it holds nothing back, and it doesn't wait.
+	for calendar: bool in [false, true]:
+		sim = _story_morning([[STORY_LATER, -3], [STORY_B, 0]], calendar)
+		sim.st.job.days_at_employer = 20
+		check(_stories_in(_morning_cards(sim)) == ([] if calendar else [STORY_B]), "OIN-245: a dropped story held another back")
+		var left: Array = sim.st.event_state.chains.map(func(c: Dictionary) -> String: return c.event_id)
+		check(left == ([STORY_B] if calendar else []), "OIN-245: after a dropped story, still queued: %s" % [left])
+
+	# Other chains show on their day, next to anything, in queue order. So does a story next to them.
+	sim = _story_morning([["EV_ONCALL_POSTMORTEM", 0], [STORY_A, 0], ["EV_LRN_EARLY_EXPERT", 0], [STORY_B, 1]], false)
+	check(_morning_cards(sim) == ["EV_ONCALL_POSTMORTEM", STORY_A, "EV_LRN_EARLY_EXPERT"], "OIN-245: other chains changed on a quiet day")
+	check(sim.st.event_state.chains.size() == 1, "OIN-245: a story due tomorrow left the queue")
+	sim = _story_morning([["EV_ONCALL_POSTMORTEM", 0], ["EV_LRN_EARLY_EXPERT", 0]], true)
+	cards = _morning_cards(sim)
+	check(cards.slice(-2) == ["EV_ONCALL_POSTMORTEM", "EV_LRN_EARLY_EXPERT"] and cards.size() > 2, "OIN-245: other chains wait on a calendar day: %s" % [cards])
+
+	# Only the prefix makes a story card.
+	check(EventEngine.is_story_card(STORY_A) and not EventEngine.is_story_card("EV_ONCALL_POSTMORTEM"), "OIN-245: is_story_card")
+
+
+func test_oin245_no_random_card_with_a_story() -> void:
+	var random_cards := {"story": 0, "other chain": 0, "calendar day, story waiting": 0}
+	for i in 120:
+		for how: String in random_cards:
+			var chain := "EV_ONCALL_POSTMORTEM" if how == "other chain" else STORY_A
+			var sim := _story_morning([[chain, 0]], how.begins_with("calendar"), 1000 + i)
+			for b in 3:
+				sim.st.block = b
+				sim.events.on_block_start()
+			for m in sim.st.modals:
+				if not data.events[m.id].get("scheduled", false):
+					random_cards[how] += 1
+	check(random_cards["story"] == 0, "OIN-245: %d random cards on story days" % random_cards["story"])
+	# About 45% of days have one: 1 - (1 - roll_p)^3. They must not disappear from the other days.
+	check(random_cards["other chain"] > 30, "OIN-245: a chain that isn't a story stopped the random cards")
+	check(random_cards["calendar day, story waiting"] > 30, "OIN-245: a story that only waits stopped the random cards")
+
+
+## Real days through the normal loop. The all-hands card is on day 1 of every quarter, so a story
+## due then shows a day later, and the standup sheet opens on both mornings.
+func test_oin245_played_days() -> void:
+	var p := fresh(246)
+	var sim: Sim = p[0]
+	var bot: BalancedBot = p[1]
+	bot.apply_jobs = false
+	bot.avoid_leave = true
+	bot.play_until_day(59)
+	sim.st.event_state.chains = [{"event_id": "EV_STY_DUCK_MISSING", "due_day": 60}]
+	var cards := {60: [], 61: []}
+	var standup_opens := {}
+	var last := {}
+	var guard := 0
+	while int(sim.st.day) <= 61 and guard < 1000:
+		guard += 1
+		var m := sim.current_modal()
+		var day := int(sim.st.day)
+		if cards.has(day) and not is_same(m, last):
+			if m.get("type", "") == "standup":
+				standup_opens[day] = bool(m.must_show)
+			elif m.get("type", "") == "event":
+				cards[day].append(String(m.id))
+		last = m
+		check(bot.step(), "OIN-245: stuck on day %d" % day)
+	check(cards[60].has("EV_MTG_ALL_HANDS") and not cards[60].has("EV_STY_DUCK_MISSING"), "OIN-245: day 60 showed %s" % [cards[60]])
+	check(cards[61].has("EV_STY_DUCK_MISSING"), "OIN-245: day 61 showed %s" % [cards[61]])
+	check(standup_opens == {60: true, 61: true}, "OIN-245: standup on the two mornings: %s" % standup_opens)
 
 
 # OIN-25: the standup sheet also opens on sprint day 1, scheduled/chained event days and in a PIP.
