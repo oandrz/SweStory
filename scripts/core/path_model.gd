@@ -69,3 +69,29 @@ func burnout_warning() -> String:
 ## True for a day that gets the full End of Day sheet instead of the ribbon.
 func is_big_day() -> bool:
 	return false
+
+
+# ---- events (ARCHITECTURE.md §11.4): by default no career card can come up -----------------
+## Event ids to try on the day's first turn.
+func planned_events() -> Array:
+	return []
+
+
+## False on days with no random card.
+func rolls_events_today() -> bool:
+	return true
+
+
+## May this event be picked at random.
+func allows_event(_e: Dictionary) -> bool:
+	return false
+
+
+func event_tag_weights() -> Dictionary:
+	return {}
+
+
+## Any condition the engine doesn't answer itself. False when the path doesn't know it, whatever
+## value it asks for: a missing job must never make an event eligible.
+func event_condition(_key: String, _value) -> bool:
+	return false

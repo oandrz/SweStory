@@ -76,10 +76,9 @@ func on_block_start() -> void:
 	if int(st.block) == 0:
 		# GDD 1.3 modal priority: scheduled > chained > random.
 		var calendar_card := false
-		if sim.employed():
-			for id in SCHEDULED_DAY_EVENTS:
-				if try_scheduled(id):
-					calendar_card = true
+		for id in sim.path.planned_events():
+			if try_scheduled(id):
+				calendar_card = true
 		# Chained events that are due (they ignore the daily cap).
 		var due := _due_this_morning(calendar_card)
 		st.event_state.chains = due.keep
@@ -129,7 +128,7 @@ func _random_roll() -> void:
 	var st := sim.st
 	if st.event_state.random_event_today:
 		return
-	if sim.employed() and int(st.job.days_at_employer) < 2:
+	if not sim.path.rolls_events_today():
 		return
 	if sim.rng.randf() >= float(D().b("events.roll_p")):
 		return
@@ -143,12 +142,12 @@ func _random_roll() -> void:
 func pick_random() -> Dictionary:
 	var pool: Array = []
 	var total := 0.0
-	var tag_w: Dictionary = sim.employer().get("tag_weights", {}) if sim.employed() else {}
+	var tag_w: Dictionary = sim.path.event_tag_weights()
 	for id in D().event_order:
 		var e: Dictionary = D().events[id]
 		if e.get("scheduled", false):
 			continue
-		if not sim.employed() and not e.get("tags", []).has("home"):
+		if not sim.path.allows_event(e):
 			continue
 		if not eligible(e):
 			continue
@@ -196,11 +195,10 @@ func meeting_cards_due_today() -> int:
 ## The calendar and chained events that will show this morning.
 func _due_today() -> Array:
 	var due: Array = []
-	if sim.employed():
-		for id in SCHEDULED_DAY_EVENTS:
-			var e: Dictionary = D().events.get(id, {})
-			if not e.is_empty() and eligible(e):
-				due.append(e)
+	for id in sim.path.planned_events():
+		var e: Dictionary = D().events.get(id, {})
+		if not e.is_empty() and eligible(e):
+			due.append(e)
 	for c in _due_this_morning(not due.is_empty()).show:
 		due.append(D().events[c.event_id])
 	return due
@@ -414,45 +412,18 @@ func check_conditions(cond: Dictionary) -> bool:
 	return true
 
 
+## The 11 shared conditions. Every other one is a rule of the current path, and asked there: on a
+## path that doesn't know it, it is false whatever value it asks for (ARCHITECTURE.md §11.4).
 func _cond(k: String, v) -> bool:
 	var st := sim.st
-	var sp: Dictionary = st.sprint
-	var sprint_ok: bool = sim.employed() and sp.active
 	match k:
-		"level_min": return sim.level() >= int(v)
-		"level_max": return sim.level() <= int(v)
-		"tier": return sim.employed() and st.job.tier == v
 		"weekday": return sim.weekday() + 1 == int(v)
 		"weekday_in": return (v as Array).map(func(x): return int(x)).has(sim.weekday() + 1)
 		"block": return int(st.block) < 3 and Sim.BLOCK_NAMES[int(st.block)] == String(v)
-		"sprint_day": return sprint_ok and sim.sprint_day() == int(v)
-		"sprint_day_min": return sprint_ok and sim.sprint_day() >= int(v)
-		"sprint_day_max": return sprint_ok and sim.sprint_day() <= int(v)
 		"quarter_day": return sim.quarter_day() == int(v)
-		"days_at_employer_gte": return sim.employed() and int(st.job.days_at_employer) >= int(v)
 		"stress_gte": return sim.stress() >= float(v)
 		"energy_lt": return sim.energy() < float(v)
-		"rep_gte": return sim.rep() >= float(v)
-		"debt_gte": return sim.employed() and sim.debt() >= float(v)
 		"clout_gte": return sim.clout() >= float(v)
-		"meetings_per_week_gte": return sim.employed() and sim.meetings_per_week() >= int(v)
-		"on_call": return sim.on_call() == bool(v)
-		"active_task_type":
-			var t := sim.active_task()
-			if t.is_empty():
-				return false
-			return (v as Array).has(String(t.type)) if v is Array else String(t.type) == String(v)
-		"has_meeting_today": return sim.employed() and (sim.meetings_on_day(int(st.day)) > 0) == bool(v)
-		"hotfix_open": return sim.hotfix_open() == bool(v)
-		"tasks_completed_sprint_gte": return sprint_ok and int(sp.tasks_completed) >= int(v)
-		"days_since_task_completed_lte": return sprint_ok and int(st.day) - int(sp.last_task_completed_day) <= int(v)
-		"task_completed_sprint_points_gte": return sprint_ok and int(sp.points_completed_max) >= int(v)
-		"delivered_ratio_lt": return sprint_ok and float(sp.delivered) / maxf(sim.committed_target(), 0.01) < float(v)
-		"behind_pace":
-			if not sprint_ok:
-				return false
-			var behind := float(sp.delivered) < sim.committed_target() * sim.sprint_day() / 10.0
-			return behind == bool(v)
 		"flags_all":
 			for f in v:
 				if not sim.has_flag(f):
@@ -473,19 +444,7 @@ func _cond(k: String, v) -> bool:
 				if sim.skill(s) < int(v[s]):
 					return false
 			return true
-		"hook": return _hook_condition(String(v))
-	push_warning("unknown condition " + k)
-	return false
-
-
-func _hook_condition(name: String) -> bool:
-	match name:
-		"theo_oncall_next_week":
-			# Theo is on call next week and you are free this week and next.
-			if not sim.employed() or sim.level() < int(D().b("oncall.unlock_level")):
-				return false
-			return not sim.on_call() and not sim._oncall_for_week(sim.week_abs() + 1)
-	return false
+	return sim.path.event_condition(k, v)
 
 
 # ---------------------------------------------------------------------------- effects

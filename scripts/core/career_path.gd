@@ -141,3 +141,71 @@ func is_big_day() -> bool:
 	if sim.employed() and sim.sprint_day() == 10 and st.sprint.active:
 		return true
 	return st.job_market.offer != null
+
+
+# ---- events (ARCHITECTURE.md §11.4) ---------------------------------------------------------
+## The calendar cards, tried on the day's first turn (GDD 1.3: before chained and random ones).
+func planned_events() -> Array:
+	return EventEngine.SCHEDULED_DAY_EVENTS if sim.employed() else []
+
+
+## No random card in the first days at a new employer.
+func rolls_events_today() -> bool:
+	return not (sim.employed() and int(st.job.days_at_employer) < 2)
+
+
+## Between jobs, only events tagged "home" come up at random.
+func allows_event(e: Dictionary) -> bool:
+	return sim.employed() or e.get("tags", []).has("home")
+
+
+func event_tag_weights() -> Dictionary:
+	return sim.employer().get("tag_weights", {}) if sim.employed() else {}
+
+
+## The career's 20 event conditions. Between jobs, `tier` and `days_at_employer_gte` are false,
+## `level_min` and `rep_gte` read the last job, and `on_call: false` is true.
+func event_condition(k: String, v) -> bool:
+	var sp: Dictionary = st.sprint
+	var sprint_ok: bool = sim.employed() and sp.active
+	match k:
+		"level_min": return sim.level() >= int(v)
+		"level_max": return sim.level() <= int(v)
+		"tier": return sim.employed() and st.job.tier == v
+		"sprint_day": return sprint_ok and sim.sprint_day() == int(v)
+		"sprint_day_min": return sprint_ok and sim.sprint_day() >= int(v)
+		"sprint_day_max": return sprint_ok and sim.sprint_day() <= int(v)
+		"days_at_employer_gte": return sim.employed() and int(st.job.days_at_employer) >= int(v)
+		"rep_gte": return sim.rep() >= float(v)
+		"debt_gte": return sim.employed() and sim.debt() >= float(v)
+		"meetings_per_week_gte": return sim.employed() and sim.meetings_per_week() >= int(v)
+		"on_call": return sim.on_call() == bool(v)
+		"active_task_type":
+			var t := sim.active_task()
+			if t.is_empty():
+				return false
+			return (v as Array).has(String(t.type)) if v is Array else String(t.type) == String(v)
+		"has_meeting_today": return sim.employed() and (sim.meetings_on_day(int(st.day)) > 0) == bool(v)
+		"hotfix_open": return sim.hotfix_open() == bool(v)
+		"tasks_completed_sprint_gte": return sprint_ok and int(sp.tasks_completed) >= int(v)
+		"days_since_task_completed_lte": return sprint_ok and int(st.day) - int(sp.last_task_completed_day) <= int(v)
+		"task_completed_sprint_points_gte": return sprint_ok and int(sp.points_completed_max) >= int(v)
+		"delivered_ratio_lt": return sprint_ok and float(sp.delivered) / maxf(sim.committed_target(), 0.01) < float(v)
+		"behind_pace":
+			if not sprint_ok:
+				return false
+			var behind := float(sp.delivered) < sim.committed_target() * sim.sprint_day() / 10.0
+			return behind == bool(v)
+		"hook": return _hook_condition(String(v))
+	push_warning("unknown condition " + k)
+	return false
+
+
+func _hook_condition(name: String) -> bool:
+	match name:
+		"theo_oncall_next_week":
+			# Theo is on call next week and you are free this week and next.
+			if not sim.employed() or sim.level() < int(D.b("oncall.unlock_level")):
+				return false
+			return not sim.on_call() and not sim._oncall_for_week(sim.week_abs() + 1)
+	return false

@@ -270,7 +270,7 @@ A behaviour change needs a check in `run_tests.gd`. A UI layout or touch fix nee
 |---|---|---|
 | Simulation core: state, calendar, day pipeline, public API | `scripts/core/sim.gd` (928 lines) | `st`, `new_game`/save/load/migrate, calendar and stat helpers, the modal queue, `advance()` and the day stages (`_day_start` … `_day_end`), Desk Shop, debug hooks, and the one-line forwarders for every model's public API. No longer a single hotspot (OIN-53), but still shared: keep changes small. |
 | Week cycle | `scripts/core/week_cycle.gd` (`WeekCycle`) | Week start, weekend start/end, the weekly settle and expenses. |
-| Path | `scripts/core/path_model.gd` (`PathModel`), `scripts/core/career_path.gd` (`CareerPath`) | What shared rules ask the current way of playing (§11). `PathModel` does nothing; `CareerPath` calls the career models. Day and week hooks so far (OIN-253 PR 3). |
+| Path | `scripts/core/path_model.gd` (`PathModel`), `scripts/core/career_path.gd` (`CareerPath`) | What shared rules ask the current way of playing (§11). `PathModel` does nothing; `CareerPath` calls the career models. Day, week and event hooks so far (OIN-253 PRs 3 and 4). |
 | Work week | `scripts/core/work_week.gd` (`WorkWeek`) | Career. On-call weeks and night rolls, meeting placement and counts, the standup helpers (OIN-253). |
 | Time off | `scripts/core/time_off.gd` (`TimeOff`) | Shared. Burnout, booked days away (`skip_days`), the burnout tip, the end of a leave and the recovery Stress steps (OIN-253). Counting a day away for the targets stays in `CareerModel`. |
 | Sprints and tasks | `scripts/core/sprint_model.gd` (`SprintModel`) | Task progress and efficiency, bug rolls and debt, sprint start, planning cards and commit, Sprint Review and pay. |
