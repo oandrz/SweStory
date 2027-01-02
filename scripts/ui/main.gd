@@ -66,7 +66,7 @@ func _show_title() -> void:
 			_show_avatar_creator())
 	col.add_child(ng)
 	col.add_child(UIKit.spacer(24))
-	var v := UIKit.label(Data.s("title.version"), "LabelLight")
+	var v := UIKit.label(Data.s("title.version") % ProjectSettings.get_setting("application/config/version"), "LabelLight")
 	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(v)
 

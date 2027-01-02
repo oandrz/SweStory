@@ -333,6 +333,15 @@ func _resolve_planning(commit: Array) -> bool:
 	return true
 
 
+## The whole-point targets a planning card shows: what the team expects, and the least and most the
+## player can plan. The exact capacity stays in the rules. Screens read targets from here only, so
+## a rule that lowers them changes one place (OIN-168).
+func planning_targets(m: Dictionary) -> Dictionary:
+	var cap := float(m.capacity)
+	return {"about": roundi(cap), "min": ceili(cap * float(D.b("planning.commit_min")) - 0.001),
+		"max": floori(cap * float(D.b("planning.commit_max")) + 0.001)}
+
+
 ## Commit must be 50-150% of capacity (GDD 3.2). Carry-over can't be uncommitted, so if it
 ## alone exceeds 150% you may start with no new cards; if all cards can't reach 50%, take all.
 func planning_valid(m: Dictionary, chosen_count: int, total: float) -> bool:
@@ -367,7 +376,7 @@ func _sprint_review() -> void:
 		var low := sim.lowest_skill()
 		var mxp := float(D.b("mentor.sprint_review_xp"))
 		sim.add_xp(low, mxp)
-		mentor_note = D.s("sprint_review.mentor_note") % [int(mxp), D.s("skills_short." + low)]
+		mentor_note = D.s("sprint_review.mentor_note") % [int(mxp), D.s("skills." + low)]
 	sim.push_modal({"type": "sprint_review", "delivered": float(sp.delivered), "committed": float(sp.committed),
 		"capacity": float(sp.capacity), "ratio": ratio, "rep": rep_delta, "pay": pay, "note": mentor_note})
 	if sp.pip_sprint:

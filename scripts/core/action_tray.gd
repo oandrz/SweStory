@@ -4,7 +4,7 @@ class_name ActionTray
 extends SimModel
 
 
-## Returns the tray for the current stage: [{id, label, enabled, reason, energy, stress, mode}].
+## Returns the tray for the current stage: [{id, label, enabled, reason, energy, stress, money, mode}].
 func available_actions() -> Array:
 	var out: Array = []
 	if not st.modals.is_empty():
@@ -59,7 +59,7 @@ func _act_entry(id: String, enabled: bool, reason: String, mode: String, sub := 
 	var conf: Dictionary = D.b("actions." + id, {}) if D.balance.actions.has(id) else {}
 	return {"id": id, "sub": sub, "label": D.s("actions.%s.label" % label_id, label_id.capitalize()),
 		"tip": D.s("actions.%s.tip" % label_id, ""), "enabled": enabled, "reason": reason, "mode": mode,
-		"energy": conf.get("energy", 0), "stress": conf.get("stress", 0)}
+		"energy": conf.get("energy", 0), "stress": conf.get("stress", 0), "money": conf.get("money", 0)}
 
 
 func _day_entry(id: String) -> Dictionary:
@@ -87,6 +87,7 @@ func _evening_entry(id: String) -> Dictionary:
 	var conf: Dictionary = D.balance.evening.get(id, {})
 	e.energy = conf.get("energy", 0)
 	e.stress = conf.get("stress", 0)
+	e.money = conf.get("money", 0)
 	match id:
 		"overtime":
 			if sim.open_tasks().is_empty():
@@ -113,6 +114,7 @@ func _weekend_entry(id: String) -> Dictionary:
 	var e := _act_entry(id, true, "", "weekend")
 	var conf: Dictionary = D.balance.weekend.get(id, {})
 	e.stress = conf.get("stress", 0)
+	e.money = conf.get("money", 0)
 	match id:
 		"social":
 			if sim.overdrawn():

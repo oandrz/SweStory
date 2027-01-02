@@ -47,7 +47,10 @@ func _init() -> void:
 	test_oin80_effect_texts_and_skip_kind()
 	test_oin90_task_titles()
 	test_oin168_string_keys_exist()
+	test_oin168_placeholders()
+	test_oin168_keys_built_in_code()
 	test_oin168_no_text_in_code()
+	test_oin168_old_words_are_gone()
 	test_frame_stats()
 	test_oin164_feedback_report()
 	test_oin164_feedback_log()
@@ -666,7 +669,7 @@ func test_oin33_eod_calendar() -> void:
 			seen += 1
 			check(int(sim.st.day) == int(m.day), "N1: day %d shown during End of Day for day %d" % [int(sim.st.day), int(m.day)])
 			check(sim.calendar_label() == String(m.label), "N1: HUD '%s' != End of Day '%s'" % [sim.calendar_label(), m.label])
-			check(sim.calendar_label().ends_with(" - " + String(data.strings.blocks[3])), "N1: HUD not on Evening: " + sim.calendar_label())
+			check(sim.calendar_label().ends_with(" " + String(data.strings.blocks[3])), "N1: HUD not on Evening: " + sim.calendar_label())
 		if not bot.step():
 			break
 		guard += 1
@@ -992,48 +995,48 @@ func test_oin79_shipped_hints() -> void:
 	var sim: Sim = fresh(79)[0]
 	for row in [
 		# Mixed, by chance.
-		["EV_CR_47_COMMENTS", "Propose a linter", "Arc+ Debt- Rep+/-"],
-		["EV_DL_DEMO_DAY", "Fake it with a mock", "Debt+ Rep+/-"],
-		["EV_MTG_ALL_HANDS", "Ask about snacks", "S- Rep+/-"],
+		["EV_CR_47_COMMENTS", "Propose a linter", "Architecture +  Tech Debt -  Rep ?"],
+		["EV_DL_DEMO_DAY", "Fake it with a mock", "Tech Debt +  Rep ?"],
+		["EV_MTG_ALL_HANDS", "Ask about snacks", "Stress -  Rep ?"],
 		# Mixed, behind a skill check.
-		["EV_MTG_ALL_HANDS", "Ask about the roadmap", "Rep+/- Clout+ S+"],
-		["EV_TEAM_REORG_RUMOR", "Ask Marisol directly", "S+/-"],
-		["EV_ONCALL_PAGE_3AM", "Dive in solo", "E- S+ Rep+/- Dbg+"],
-		["EV_PERF_CREDIT_TAKEN", "Clarify in the channel", "Rep+/- S+"],
-		["EV_CR_STYLE_WAR", "Call a vote, move on", "Rep+ S+/-"],
-		["EV_MTG_COULD_BE_A_MESSAGE", "Suggest async updates", "Rep+/-"],
+		["EV_MTG_ALL_HANDS", "Ask about the roadmap", "Rep ?  Clout +  Stress +"],
+		["EV_TEAM_REORG_RUMOR", "Ask Marisol directly", "Stress ?"],
+		["EV_ONCALL_PAGE_3AM", "Dive in solo", "Energy -  Stress +  Rep ?  Debugging +"],
+		["EV_PERF_CREDIT_TAKEN", "Clarify in the channel", "Rep ?  Stress +"],
+		["EV_CR_STYLE_WAR", "Call a vote, move on", "Rep +  Stress ?"],
+		["EV_MTG_COULD_BE_A_MESSAGE", "Suggest async updates", "Rep ?"],
 		# Only some outcomes touch the stat.
-		["EV_BUG_FRIDAY", "Quietly log off", "S- Rep-?"],
-		["EV_ONCALL_PAGE_3AM", "Snooze and hope", "Rep-? S+?"],
-		["EV_BUG_WORKS_LOCALLY", "Say staging is broken", "S- Rep-?"],
-		["EV_PERF_SELF_REVIEW", "Oversell a little", "Rep-?"],
-		["EV_PERF_CREDIT_TAKEN", "Talk to Callum privately", "Com+ Rep+?"],
-		["EV_CR_LGTM", "Review it carefully", "Cod+ Dbg+ Rep+?"],
-		["EV_DL_HOTFIX_FRIDAY", "Ship the hotfix now", "S+ Rep-?"],
-		["EV_MTG_COULD_BE_A_MESSAGE", "Attend and multitask", "Rep-?"],
-		["EV_DEBT_COMES_DUE", "Patch over it", "Debt+ Rep-?"],
-		["EV_WB_OFFICE_CAT", "Gently relocate Null", "Rep+?"],
+		["EV_BUG_FRIDAY", "Quietly log off", "Stress -  Rep -?"],
+		["EV_ONCALL_PAGE_3AM", "Snooze and hope", "Rep -?  Stress +?"],
+		["EV_BUG_WORKS_LOCALLY", "Say staging is broken", "Stress -  Rep -?"],
+		["EV_PERF_SELF_REVIEW", "Oversell a little", "Rep -?"],
+		["EV_PERF_CREDIT_TAKEN", "Talk to Callum privately", "Communication +  Rep +?"],
+		["EV_CR_LGTM", "Review it carefully", "Coding +  Debugging +  Rep +?"],
+		["EV_DL_HOTFIX_FRIDAY", "Ship the hotfix now", "Stress +  Rep -?"],
+		["EV_MTG_COULD_BE_A_MESSAGE", "Attend and multitask", "Rep -?"],
+		["EV_DEBT_COMES_DUE", "Patch over it", "Tech Debt +  Rep -?"],
+		["EV_WB_OFFICE_CAT", "Gently relocate Null", "Rep +?"],
 		# Certain, with and without a check.
-		["EV_CR_47_COMMENTS", "Address every one", "Cod+ Com+ S+ Rep+"],
-		["EV_CR_47_COMMENTS", "Hop on a quick call", "Rep+ Com+ S+"],
-		["EV_CR_LGTM", "Approve", "Rep+"],
+		["EV_CR_47_COMMENTS", "Address every one", "Coding +  Communication +  Stress +  Rep +"],
+		["EV_CR_47_COMMENTS", "Hop on a quick call", "Rep +  Communication +  Stress +"],
+		["EV_CR_LGTM", "Approve", "Rep +"],
 	]:
 		var hint := _card_hint(sim, row[0], row[1])
 		check(hint == row[2], "OIN-79 %s '%s': hint is '%s', not '%s'" % [row[0], row[1], hint, row[2]])
 
-	# Every shipped hint fits its button: 248 px wide, with the text 6 px in (modal_layer.gd).
+	# No entry is wider than its button (242 px of text), so the event card can always break a long
+	# hint between two of them. tools/tests/text_fit_test.gd checks the cards themselves.
 	var font: Font = load("res://art/fonts/desk9.fnt")
 	for id in data.event_order:
 		for c in data.events[id].choices:
-			var v := sim.events.choice_view(c)
-			var line: String = ("Uses block  " if v.uses_block else "") + v.hint
-			var width := font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x
-			check(width <= 242, "OIN-79 %s: hint '%s' is %d px wide" % [id, line, width])
+			for entry: String in sim.events.choice_view(c).hint.split(EventEngine.HINT_GAP):
+				var width := font.get_string_size(entry, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+				check(width <= 242, "OIN-79 %s: hint entry '%s' is %d px wide" % [id, entry, width])
 
 
 func test_oin79_hint_if_else() -> void:
 	var sim: Sim = fresh(79)[0]
-	for row in [[3, "Com+ Rep-"], [4, "Com+ Rep+"]]:
+	for row in [[3, "Communication +  Rep -"], [4, "Communication +  Rep +"]]:
 		sim.st.skills.com.lvl = row[0]
 		check(sim.skill("com") == row[0], "OIN-79 could not set Communication to %d" % row[0])
 		var rng_before: int = sim.rng.state
@@ -1049,19 +1052,19 @@ func test_oin79_hint_rules() -> void:
 	var either := func(a: Dictionary, b: Dictionary) -> Array:
 		return [{"chance": 0.5, "text": "", "effects": a}, {"chance": 0.5, "text": "", "effects": b}]
 	for row in [
-		["zero is left out", certain.call({"stress": 0, "rep": 2, "xp": {"cod": 0}}), "Rep+"],
-		["zero in one outcome is no change", either.call({"rep": 0}, {"rep": 2}), "Rep+?"],
-		["XP loss", certain.call({"xp": {"cod": -5}}), "Cod-"],
-		["mixed XP", either.call({"xp": {"cod": 5}}, {"xp": {"cod": -5}}), "Cod+/-"],
-		["both energy effects share a label", certain.call({"energy": -5, "next_morning_energy": -5}), "E-"],
+		["zero is left out", certain.call({"stress": 0, "rep": 2, "xp": {"cod": 0}}), "Rep +"],
+		["zero in one outcome is no change", either.call({"rep": 0}, {"rep": 2}), "Rep +?"],
+		["XP loss", certain.call({"xp": {"cod": -5}}), "Coding -"],
+		["mixed XP", either.call({"xp": {"cod": 5}}, {"xp": {"cod": -5}}), "Coding ?"],
+		["both energy effects share a label", certain.call({"energy": -5, "next_morning_energy": -5}), "Energy -"],
 		["mixed wins over maybe", [{"chance": 0.3, "effects": {"rep": 1}}, {"chance": 0.3, "effects": {"rep": -1}},
-			{"chance": 0.4, "effects": {}}], "Rep+/-"],
+			{"chance": 0.4, "effects": {}}], "Rep ?"],
 		["limit drops the last XP first", certain.call({"xp": {"cod": 5, "dbg": 5}, "rep": 1, "stress": 1, "debt": 1}),
-			"Cod+ Rep+ S+ Debt+"],
+			"Coding +  Rep +  Stress +  Tech Debt +"],
 		["limit drops the last stat when no XP is left",
-			certain.call({"rep": 1, "stress": 1, "energy": 1, "money": 1, "debt": 1}), "Rep+ S+ E+ $+"],
+			certain.call({"rep": 1, "stress": 1, "energy": 1, "money": 1, "debt": 1}), "Rep +  Stress +  Energy +  Money +"],
 		["limit keeps uncertain entries", either.call({"rep": 1, "stress": 1, "energy": 1, "money": 1, "xp": {"cod": 5}},
-			{"rep": 1, "stress": 1, "energy": 1, "money": -1}), "Rep+ S+ $+/- Cod+?"],
+			{"rep": 1, "stress": 1, "energy": 1, "money": -1}), "Rep +  Stress +  Money ?  Coding +?"],
 	]:
 		var hint: String = sim.events.choice_view({"text": "x", "outcomes": row[1]}).hint
 		check(hint == row[2], "OIN-79 %s: hint is '%s', not '%s'" % [row[0], hint, row[2]])
@@ -1303,9 +1306,10 @@ func test_oin168_string_keys_exist() -> void:
 	var found := 0
 	for path in _script_files():
 		var code := FileAccess.get_file_as_string(path)
-		for call_name in [".s(", "_count("]:
+		for call_name in [".s(", "UIKit.count("]:
 			var at := code.find(call_name)
 			while at >= 0:
+				var is_first := true
 				for m in literal.search_all(_call_arguments(code, at + call_name.length() - 1)):
 					var key := m.get_string(1)
 					if not key.contains("."):
@@ -1315,10 +1319,120 @@ func test_oin168_string_keys_exist() -> void:
 					var want: Variant = _string_at(key.get_slice("%", 0).trim_suffix("."))
 					check(want is Dictionary if is_group else want is String,
 						"%s asks for '%s', which isn't in strings/en.json" % [path, key])
-					if call_name == "_count(":
+					if call_name == "UIKit.count(" and is_first:
 						check(_string_at(key + "_plural") is String, "%s: '%s' has no _plural" % [path, key])
+					is_first = false
 				at = code.find(call_name, at + 1)
 	check(found > 200, "only %d string keys found in scripts/, the search is broken" % found)
+
+
+## OIN-168: a line whose %d and %s don't match the values the script gives it shows up raw in the
+## game ("Day %d of %d"). Checks how many there are, and the kind and order where the script makes
+## the kind plain: int() and roundi() for %d, float() for %.1f, Data.money() and String() for %s.
+func test_oin168_placeholders() -> void:
+	var literal := RegEx.create_from_string("^\\s*\"([^\"]*)\"")
+	var either := RegEx.create_from_string("^\\s*\"([^\"]*)\" if .* else \"([^\"]*)\"$")
+	var slot := RegEx.create_from_string("%(?:%|[+.\\d]*([dfs]))")
+	var lines := 0
+	for path in _script_files():
+		var code := FileAccess.get_file_as_string(path)
+		for call_name in [".s(", "UIKit.count("]:
+			var at := code.find(call_name)
+			while at >= 0:
+				var inside := _call_arguments(code, at + call_name.length() - 1)
+				var after := code.substr(at + call_name.length() + inside.length() + 1, 400)
+				at = code.find(call_name, at + 1)
+				var keys: Array = []
+				var values: Array = []
+				if call_name == ".s(":
+					var m := either.search(inside)
+					if m == null:
+						m = literal.search(inside)
+					if m == null or inside.begins_with("\"") and inside.contains("\" + "):
+						continue  # the key is built in code, see the next test
+					for i in range(1, m.get_group_count() + 1):
+						keys.append(m.get_string(i))
+					values = _format_values(after)
+				else:
+					var args := _split_arguments(inside)
+					keys = [args[0].trim_prefix("\"").trim_suffix("\"")]
+					keys.append(keys[0] + "_plural")
+					values = _split_arguments(args[2].trim_prefix("[").trim_suffix("]")) if args.size() > 2 else ["int(n)"]
+				for key: String in keys:
+					var text: Variant = _string_at(key)
+					if not text is String:
+						continue  # reported by test_oin168_string_keys_exist
+					var kinds: Array = []
+					for m in slot.search_all(text):
+						if m.get_string(1) != "":
+							kinds.append(m.get_string(1))
+					if values.is_empty() and (kinds.is_empty() or after.begins_with(")") or after.begins_with(",") or after.begins_with(" if ")):
+						continue  # no values here, or they are added outside a bracket
+					lines += 1
+					check(kinds.size() == values.size(), "%s: '%s' has %d placeholders for %d values: %s" % [path, key, kinds.size(), values.size(), text])
+					for i in mini(kinds.size(), values.size()):
+						var want := _value_kind(values[i])
+						check(want == "" or want == kinds[i], "%s: placeholder %d of '%s' is %%%s, but the script gives it %s" % [path, i + 1, key, kinds[i], values[i]])
+	check(lines > 70, "only %d formatted lines found in scripts/, the search is broken" % lines)
+
+
+## The values after a string: `% [a, b]`, `% a` or nothing.
+func _format_values(after: String) -> Array:
+	if not after.begins_with(" % "):
+		return []
+	after = after.substr(3)
+	if after.begins_with("["):
+		return _split_arguments(_call_arguments(after.replace("[", "(").replace("]", ")"), 0))
+	return [after.get_slice("\n", 0)]
+
+
+## Splits at the commas that aren't inside brackets or quotes.
+func _split_arguments(text: String) -> Array:
+	var out: Array = []
+	var depth := 0
+	var quoted := false
+	var start := 0
+	for i in text.length():
+		if text[i] == "\"":
+			quoted = not quoted
+		elif quoted:
+			continue
+		elif text[i] in "([{":
+			depth += 1
+		elif text[i] in ")]}":
+			depth -= 1
+		elif text[i] == "," and depth == 0:
+			out.append(text.substr(start, i - start).strip_edges())
+			start = i + 1
+	out.append(text.substr(start).strip_edges())
+	return out
+
+
+func _value_kind(value: String) -> String:
+	for start in ["int(", "roundi(", "maxi("]:
+		if value.begins_with(start):
+			return "d"
+	if value.begins_with("float("):
+		return "f"
+	for start in ["Data.money(", "D.money(", "Data.s(", "D.s(", "D().s(", "String(", "UIKit.signed("]:
+		if value.begins_with(start):
+			return "s"
+	return ""
+
+
+## OIN-168: keys with a part that comes from the game, such as "deltas." + stat. A missing one would
+## show the key itself, so every name the game can put there is listed here.
+func test_oin168_keys_built_in_code() -> void:
+	var task_types: Array = data.tasks.keys()
+	for group in [["deltas", ["energy", "stress", "rep", "clout", "debt", "xp"]], ["hints.labels", EventEngine.HINT_EFFECTS],
+		["avatar", ["skin", "hair", "shirt"]], ["settings", ["auto_dismiss_standup", "reduce_motion", "music", "sfx"]],
+		["skill_picker.title", ["learn", "study"]], ["away", ["burnout", "extended", "other"] + EventEngine.SKIP_KINDS],
+		["planning.verdict", ["add_more", "light", "just_right", "stretch", "too_much", "over_limit"]],
+		["skills", Sim.SKILLS], ["skills_short", Sim.SKILLS], ["task_types", task_types]]:
+		for name: String in group[1]:
+			check(_string_at(group[0] + "." + name) is String, "strings/en.json has no %s.%s" % [group[0], name])
+	for part in ["skin", "hair", "shirt"]:
+		check(str(_string_at("avatar." + part)).count("%d") == 2, "avatar.%s needs two %%d, for 1/4" % part)
 
 
 ## OIN-168: player-facing text lives in data, so nothing that draws text or makes a card or a
@@ -1332,6 +1446,35 @@ func test_oin168_no_text_in_code() -> void:
 			continue
 		for m in draws.search_all(FileAccess.get_file_as_string(path)):
 			check(words.search(m.get_string(1)) == null, "%s has the text '%s', move it to strings/en.json" % [path, m.get_string(1)])
+
+
+## OIN-168: one word for one thing. These words were replaced and must not come back. The
+## performance plan texts keep "PIP" until OIN-178 brings the new rules and words: remove them from
+## `on_hold` there. The short skill names stay in the Profile bars, where width forces them.
+func test_oin168_old_words_are_gone() -> void:
+	var old := RegEx.create_from_string("\\b(pts?|[Cc]ommit(ted)?|Collab|PIP|[Bb]locks?|backlog|Refactor|Cod|Dbg|Arc|Com|Ldr)\\b")
+	var on_hold := ["standup.pip_line", "career.pip_title", "career.pip_text", "career.pip_pass_title", "career.pip_pass_text",
+		"hub.banner_pip_next", "hub.banner_pip_now"]
+	var texts := {}
+	_collect_texts(data.strings, "", texts)
+	check(texts.size() > 250, "only %d texts found in strings/en.json" % texts.size())
+	for key in on_hold:
+		check(texts.has(key), "on_hold lists '%s', which isn't in strings/en.json" % key)
+	for key: String in texts:
+		if key != "_doc" and not key.begins_with("skills_short.") and not on_hold.has(key):
+			var found := old.search(texts[key])
+			check(found == null, "strings/en.json %s uses the old word '%s': %s" % [key, found.get_string() if found != null else "", texts[key]])
+
+
+func _collect_texts(v: Variant, path: String, out: Dictionary) -> void:
+	if v is Dictionary:
+		for k: String in v:
+			_collect_texts(v[k], k if path == "" else path + "." + k, out)
+	elif v is Array:
+		for i in v.size():
+			_collect_texts(v[i], "%s.%d" % [path, i], out)
+	else:
+		out[path] = str(v)
 
 
 func _script_files() -> Array:

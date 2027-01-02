@@ -189,7 +189,7 @@ Follow the official GDScript style guide. On top of that:
 - Script member order: `class_name`, `extends`, `##` doc comment, signals, enums, constants, `@export`, vars, `@onready`, built-ins (`_init`, `_ready`, …), public methods, private methods.
 - Every script starts with a `##` comment saying what it owns. Long scripts use `# ====` section banners, as `sim.gd` does.
 - Tabs for indentation.
-- Player-facing strings live in `data/` (events, `strings/en.json`). Code reads them with `Data.s()`, or `D.s()` in `scripts/core/`. `run_tests.gd` fails on text written in a script or a key that isn't in `en.json` (OIN-168). Keep text within the Desk 9 glyph set (no `( ) & " # < > =`). The validator checks this for data files.
+- Player-facing strings live in `data/` (events, `strings/en.json`). Code reads them with `Data.s()`, or `D.s()` in `scripts/core/`. `run_tests.gd` fails on most text written in a script, a key that isn't in `en.json`, and a `%d` or `%s` that doesn't match its value (OIN-168). Keep text within the Desk 9 glyph set (no `( ) & " # < > =`). The validator checks this for data files.
 - Comments that cite the design reference the GDD section or the task (`GDD 3.10`, `OIN-27 5a`). Keep doing that.
 
 ## 9. Testing, performance, PRs
@@ -200,7 +200,7 @@ godot --headless --script res://tools/validate_events.gd                 # schem
 godot --headless --script res://tools/tests/event_validator_test.gd      # each validator rule against a broken event
 godot --headless --script res://tools/run_tests.gd                       # unit and integration checks, save round-trip
 godot --headless --path . res://tools/tests/save_safety_test.tscn        # atomic save, .bak fallback, failed writes
-godot --headless --path . res://tools/tests/<touch|resize>_test.tscn     # layout and touch on real UI
+godot --headless --path . res://tools/tests/<touch|resize|text_fit>_test.tscn  # layout, touch and text fit on real UI
 godot --path . res://tools/tests/sharp_present_test.tscn                 # sharp fractional scaling, read back from the GPU; needs a window (CI: Xvfb)
 godot --headless --path . res://tools/tests/sound_test.tscn              # one sound per tap, priorities, music, volume, every sound file exists
 godot --headless --script res://tools/run_bot.gd -- --seeds 10 --days 120 --roundtrip

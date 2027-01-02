@@ -144,8 +144,8 @@ func _check_music_and_title() -> void:
 		_expect(["tap"], "Start a new career")
 	await _tap(_button("+"))
 	_expect(["tap"], "avatar +")
-	await _tap(_button("Start my career"))
-	_expect(["card"], "Start my career opens Sprint Planning")
+	await _tap(_button(Data.s("avatar.start")))
+	_expect(["card"], "starting a career opens Sprint Planning")
 	sim = Game.sim
 	still_going.call("going from the title to the office")
 	_day()
@@ -748,7 +748,7 @@ func _tray_button(id: String) -> Button:
 		if b.is_queued_for_deletion() or not b is Button:
 			continue
 		for l in b.find_children("*", "Label", true, false):
-			if l.text.trim_suffix("... tap to attend") == label:
+			if l.text in [label, Data.s("hub.meeting_tap") % label]:
 				return b
 	return null
 

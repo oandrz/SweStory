@@ -60,6 +60,10 @@ jobs:
         run: |
           tools/ci/expect.sh '^resize layout test: [0-9]+ checks passed$' godot --headless --path . res://tools/tests/resize_layout_test.tscn
 
+      - name: Text fits its space at 270x480, longest cases (OIN-168)
+        run: |
+          tools/ci/expect.sh '^text fit: .* 0 failed$' godot --headless --path . res://tools/tests/text_fit_test.tscn
+
       - name: Sharp scaling renders correctly (windowed, Xvfb + Mesa software GL, OIN-103)
         timeout-minutes: 5
         run: |

@@ -26,6 +26,7 @@ const NO_COOLDOWN_NEEDED := {
 }
 ## ActionTray only counts a forced block as done, and pays out `then`, for "help".
 const FORCED_BLOCK_ACTIONS := ["help"]
+const TextWrap := preload("res://scripts/ui/text_wrap.gd")
 ## Keys inside add_task and forced_blocks that hold effects which run later.
 const LATER_EFFECTS := ["on_complete", "on_quarter_end_unfinished", "then"]
 
@@ -37,6 +38,7 @@ var _event_id := ""  # the event being checked, for _chains
 var _flag_reads := {}  # flag -> places that read it
 var _flag_sets := {}  # flag -> places that set it
 var _chains := {}  # event id -> ids it chains to
+var _sim: Sim  # builds the hints for _hint_fits
 
 
 func _init(d) -> void:
@@ -234,7 +236,10 @@ func _check_event(e: Dictionary) -> void:
 		_err(w, "needs 1-3 choices")
 	var texts: Array = []
 	for i in choices.size():
+		var errors_before := errors.size()
 		_choice(choices[i], "%s.choice%d" % [w, i], texts)
+		if errors.size() == errors_before:  # a broken choice can't be turned into a hint
+			_hint_fits(choices[i], "%s.choice%d" % [w, i])
 
 
 ## scheduled, weight, cooldown_days and limit.
@@ -692,3 +697,40 @@ func _check_strings(v, w: String) -> void:
 			_check_strings(v[i], "%s[%d]" % [w, i])
 	elif v is String:
 		_text(v.replace("%s", "").replace("%d", ""), 200, w)
+
+
+## The hint under a choice has room for two lines (OIN-193). The player sees only the if/else
+## outcome that fits them, so each of those is checked as its own hint.
+func _hint_fits(c: Dictionary, w: String) -> void:
+	if _sim == null:
+		_sim = Sim.new(data)
+		_sim.new_game("", {"skin": 0, "hair": 0, "shirt": 0}, 1)
+	var worst: Array = []
+	for version: Dictionary in _hint_versions(c):
+		var entries := Array(String(_sim.events.choice_view(version).hint).split(EventEngine.HINT_GAP, false))
+		if c.get("uses_block", false):
+			entries.push_front(data.s("event.uses_block"))
+		var lines := TextWrap.lines(entries, TextWrap.HINT_W)
+		if lines.size() > worst.size():
+			worst = lines
+	if worst.size() > TextWrap.HINT_LINES:
+		_err(w, "the hint needs %d lines and the button has room for %d, so change fewer stats or skills: %s" % [worst.size(), TextWrap.HINT_LINES, EventEngine.HINT_GAP.join(worst)])
+
+
+func _hint_versions(c: Dictionary) -> Array:
+	var out: Array = []
+	if not c.has("check"):
+		for items: Array in _seen_together(c.outcomes):
+			out.append({"text": c.text, "outcomes": items})
+		return out
+	for success: Array in _seen_together(c.result.success):
+		for fail: Array in _seen_together(c.result.fail):
+			out.append({"text": c.text, "check": c.check, "result": {"success": success, "fail": fail}})
+	return out
+
+
+## The sets of outcomes one hint can cover: each if/else outcome alone, or all the random ones.
+func _seen_together(items: Array) -> Array:
+	if items.any(func(o: Dictionary) -> bool: return o.has("if")):
+		return items.map(func(o: Dictionary) -> Array: return [{"effects": o.get("effects", {})}])
+	return [items]
