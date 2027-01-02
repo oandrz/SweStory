@@ -174,7 +174,7 @@ func _resolve_job_board(m: Dictionary, answer: Dictionary) -> bool:
 		var d := int(st.day) + rng.randi_range(1, within)
 		var b := rng.randi_range(0, 2)
 		st.job_market.interviews.append({"key": "%d:%d" % [d, b], "posting": posting})
-		sim._toast("Interview booked. It shows as a 'Dentist appointment'.")
+		sim._toast(D.s("toasts.interview_booked"))
 	match String(m.get("context", "")):
 		"day":
 			if applied:
@@ -241,8 +241,8 @@ func accept_switch() -> void:
 		start += 10
 	st.job_market.pending_switch = {"offer": offer, "start_day": start}
 	var emp_name: String = D.employers[offer.employer_id].name
-	sim.push_modal({"type": "info", "title": "Offer accepted", "portrait": "recruiter",
-		"text": "You start at %s on day 1 of the next sprint." % emp_name})
+	sim.push_modal({"type": "info", "title": D.s("career.offer_accepted_title"), "portrait": "recruiter",
+		"text": D.s("career.offer_accepted_text") % emp_name})
 
 
 func cancel_offer_counter() -> void:
@@ -267,5 +267,5 @@ func _do_switch(offer: Dictionary) -> void:
 	st.job.oncall_this_week = false
 	_refresh_postings()
 	var emp: Dictionary = D.employers[offer.employer_id]
-	sim.push_modal({"type": "info", "title": "First day at %s" % emp.name, "portrait": "newhire",
-		"text": "Welcome, %s! Salary: %s a year." % [D.level_info(int(offer.level)).title, D.money(float(offer.salary))]})
+	sim.push_modal({"type": "info", "title": D.s("career.first_day_title") % emp.name, "portrait": "newhire",
+		"text": D.s("career.first_day_text") % [D.level_info(int(offer.level)).title, D.money(float(offer.salary))]})

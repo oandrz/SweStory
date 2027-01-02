@@ -109,7 +109,7 @@ func _settle_week() -> Dictionary:
 		if int(st.job.oncall_incidents_week) == 0:
 			sim.add_rep(float(D.b("oncall.quiet_week_rep")))
 			sim.add_stress(float(D.b("oncall.quiet_week_stress")))
-			oncall_note = "Quiet on-call week: Rep +2, Stress -5"
+			oncall_note = D.s("pacing.oncall_quiet")
 	# Overdraft and Fresh Start (GDD 3.9).
 	if sim.overdrawn() and not sim.employed():
 		st.employment.overdraft_weeks = int(st.employment.overdraft_weeks) + 1

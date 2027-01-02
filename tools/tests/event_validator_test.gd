@@ -264,11 +264,8 @@ func test_icons_match_ui_kit() -> void:
 
 ## The away screen falls back to "Away" for a kind it has no title for (OIN-80, G15).
 func test_skip_kinds_have_a_title() -> void:
-	var text := FileAccess.get_file_as_string("res://scripts/ui/modal_layer.gd")
-	var titles := RegEx.create_from_string("func _away\\(.*\\n\\tvar titles := \\{(.*)\\}").search(text)
-	check(titles != null, "G15 no titles in ModalLayer._away()")
 	for kind in EventEngine.SKIP_KINDS:
-		check(titles != null and titles.get_string(1).contains("\"%s\": " % kind), "G15 skip_days kind '%s' has no title in ModalLayer._away()" % kind)
+		check(data.strings.get("away", {}).get(kind) is String, "G15 skip_days kind '%s' has no title in strings/en.json, away" % kind)
 
 
 func test_events_without_a_cooldown() -> void:
