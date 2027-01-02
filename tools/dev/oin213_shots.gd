@@ -1,8 +1,8 @@
 ## Dev helper (OIN-213): a burnout and an extended leave played through the real day loop at phone
 ## size: the burnout card, each away card with its Stress line, the Welcome back card, the standup,
 ## the office on the first light day and its End of Day. Then the Welcome back card when the week
-## is already at the meeting minimum. Never writes the player's save. Runs as a scene so the real
-## autoloads are used:
+## is already at the meeting minimum, and a return inside the light-day cooldown (no card). Never
+## writes the player's save. Runs as a scene so the real autoloads are used:
 ##   godot --path . res://tools/dev/oin213_shots.tscn -- <out_dir>
 extends Node
 
@@ -32,9 +32,17 @@ func _ready() -> void:
 	# A second burnout in the same quarter: extended leave, 10 light days.
 	while sim.st.employment.light_days_left > 0 or not sim.current_modal().is_empty() or String(sim.st.stage) != "block_action":
 		bot.step()
+	# Within leave.light_cooldown_days this return would get no light days and no card (OIN-227),
+	# so clear the cooldown to show the extended-leave card.
+	sim.st.employment.light_started_day = -1
 	await _leave(bot, "extended")
+	# A third burnout inside the cooldown: the return is as before this PR, straight to the day.
+	while not sim.current_modal().is_empty() or String(sim.st.stage) != "block_action":
+		bot.step()
+	await _leave(bot, "cooldown")
 	# At the weekly meeting minimum the card doesn't promise a meeting fewer.
 	sim.st.modals = []
+	sim.st.employment.light_started_day = -1
 	sim.st.meeting_mods.append({"value": -20, "until_day": -1})
 	sim.career_model._start_light_days("burnout")
 	sim.career_model._welcome_back_card()
@@ -42,12 +50,14 @@ func _ready() -> void:
 	get_tree().quit()
 
 
-## Burns out now and plays on, one shot per new card, until the End of Day of the first light day.
+## Burns out now and plays on, one shot per new card, until the End of Day of the first day back.
 func _leave(bot: BalancedBot, tag: String) -> void:
 	sim.debug_burnout()
 	var last = null
 	var back := false
 	var office := false
+	var returned := false
+	var burn_day := int(sim.st.day)
 	for i in 4000:
 		var m := sim.current_modal()
 		if not m.is_empty() and not is_same(m, last):
@@ -60,11 +70,13 @@ func _leave(bot: BalancedBot, tag: String) -> void:
 			elif what == "away":
 				what = "away_day_%d" % int(m.n)
 			await _shot("%s_%s" % [tag, what])
-			if back and m.type == "end_of_day":
+			if (back or returned) and m.type == "end_of_day":
 				return
-		if back and not office and m.is_empty() and String(sim.st.stage) == "block_action":
+		if int(sim.st.employment.skip_days_left) == 0 and int(sim.st.day) > burn_day:
+			returned = true
+		if (back or returned) and not office and m.is_empty() and String(sim.st.stage) == "block_action":
 			office = true
-			await _shot("%s_office_first_light_day" % tag)
+			await _shot("%s_office_first_day_back" % tag)
 		last = m if not m.is_empty() else null
 		if not bot.step():
 			return
