@@ -3,6 +3,7 @@ extends Control
 
 var title_screen: Control
 var hub: Hub
+var quit_dialog: Control  # OIN-247: "Quit SWEStory?", asked by Android Back; null when closed
 
 
 func _ready() -> void:
@@ -28,6 +29,68 @@ func _ready() -> void:
 		Game.new_game("Bot", {"skin": 0, "hair": 0, "shirt": 0})
 		return
 	_show_title()
+
+
+## OIN-247: Android Back (the project setting quit_on_go_back is off). In the office it closes
+## the open sheet, and does nothing while a card needs a choice. With nothing open, here or on
+## the title screen, it asks before quitting. Back on that question keeps playing.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		handle_back()
+
+
+func handle_back() -> void:
+	if quit_dialog != null and is_instance_valid(quit_dialog):
+		close_quit_dialog()
+		return
+	if hub != null and is_instance_valid(hub) and hub.handle_back() != "none":
+		return
+	ask_quit()
+
+
+## Staying is the big button on top; tapping outside also stays. In a game it saves first, and
+## says the progress is saved only when it is (QA: a killed app lost the day since the last save).
+func ask_quit() -> void:
+	var in_game := hub != null and is_instance_valid(hub)
+	var saved := Game.save_game() if in_game else false
+	if in_game:
+		hub.auto_held = true  # the day doesn't play on behind the question
+	quit_dialog = Control.new()
+	quit_dialog.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(quit_dialog)
+	var scrim := ColorRect.new()
+	scrim.color = Color(0.17, 0.13, 0.21, 0.6)
+	scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	scrim.gui_input.connect(func(ev: InputEvent):
+		if ev is InputEventMouseButton and ev.pressed:
+			close_quit_dialog())
+	quit_dialog.add_child(scrim)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	quit_dialog.add_child(center)
+	var panel := UIKit.panel()
+	center.add_child(panel)
+	var col := UIKit.vbox(6)
+	panel.add_child(col)
+	col.add_child(UIKit.label(Data.s("quit.title"), "LabelBold"))
+	if in_game:
+		col.add_child(UIKit.label(Data.s("quit.saved" if saved else "quit.not_saved"), "", 200))
+	var stay := UIKit.button(Data.s("quit.stay"), Vector2(200, 44))
+	stay.pressed.connect(close_quit_dialog)
+	col.add_child(stay)
+	var leave := UIKit.button(Data.s("quit.leave"), Vector2(200, 32))
+	leave.pressed.connect(func(): get_tree().quit())
+	col.add_child(leave)
+
+
+func close_quit_dialog() -> void:
+	if quit_dialog != null and is_instance_valid(quit_dialog):
+		quit_dialog.queue_free()
+	quit_dialog = null
+	if hub != null and is_instance_valid(hub) and hub.auto_held:
+		hub.auto_held = false
+		hub._maybe_auto()
 
 
 func _clear() -> void:

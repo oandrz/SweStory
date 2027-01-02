@@ -49,6 +49,8 @@ var tooltip_label: Label
 var modals: ModalLayer
 var tutorial: Tutorial  # the first-day tips (OIN-180), on top of the modals
 var auto_on := false
+var auto_held := false  # OIN-247: Main's quit question is open, so Auto waits
+const AUTO_NO_REPEAT := ["learn"]  # day actions Auto can't repeat (they open a picker)
 var _toasts: Array = []
 var _toast_busy := false
 var _toast_on_top := ""
@@ -504,7 +506,14 @@ func _refresh_tray() -> void:
 	var shown: Array = []
 	var stage: String = sim.st.stage
 	more_btn.disabled = true
-	auto_btn.disabled = stage != "block_action" or sim.st.day_state.block_kind != "work"
+	# A card up (events, reviews) isn't a reason to switch Auto off: it carries on once answered.
+	var work_block: bool = stage == "block_action" and sim.st.day_state.block_kind == "work" and sim.current_modal().is_empty()
+	auto_btn.disabled = not work_block or not auto_can_repeat()
+	if work_block and auto_btn.disabled and auto_on:
+		# OIN-247: nothing Auto can repeat (the day's first choice is the player's, and Learn
+		# needs a skill), so it greys out and goes off rather than staying on unseen.
+		auto_btn.set_pressed_no_signal(false)
+		auto_on = false
 	if acts.is_empty():
 		var waiting := UIKit.label("...", "LabelLight")
 		tray_grid.add_child(waiting)
@@ -628,12 +637,36 @@ func _sim_act(id: String, params := {}) -> void:
 		tutorial.acted(id, stage)
 
 
+## OIN-247: what Android Back does in the office. It closes the feedback form or the open
+## sheet ("closed"). A card that needs a choice (events, reviews, planning) stays up and Back
+## does nothing ("card"): Back never skips a card or picks an answer; that includes the End of
+## Day ribbon's short wait. "none": nothing is open, so Main asks before quitting.
+func handle_back() -> String:
+	for c in modals.get_children():
+		if c is FeedbackSheet and not c.is_queued_for_deletion():
+			c.close()
+			return "closed"
+	if modals.shown_modal != null:
+		return "card"
+	if modals.sheet != "":
+		modals.close_sheet()
+		return "closed"
+	return "none"
+
+
 func act_with_params(id: String, params: Dictionary) -> void:
 	_act(id, params)
 
 
+## OIN-247: Auto repeats today's last action, so it is greyed out until there is one it can
+## repeat. Learn asks for a skill each time, so Auto can't repeat it.
+func auto_can_repeat() -> bool:
+	var last: String = sim.st.day_state.get("last_action", "")
+	return last != "" and last not in AUTO_NO_REPEAT and sim.action_enabled(last)
+
+
 func _maybe_auto() -> void:
-	if not auto_on or _auto_pending:
+	if not auto_on or _auto_pending or auto_held:
 		return
 	if sim.st.stage != "block_action" or not sim.current_modal().is_empty() or sim.st.day_state.block_kind != "work":
 		if sim.st.stage == "evening":
@@ -642,13 +675,12 @@ func _maybe_auto() -> void:
 	if tutorial.holds_auto():  # after the Evening check: Auto goes off there, also under a tip
 		return
 	var last: String = sim.st.day_state.get("last_action", "")
-	if last == "" or not sim.action_enabled(last) or last in ["learn"]:
-		auto_btn.button_pressed = false
+	if not auto_can_repeat():  # greyed out by _refresh_tray; belt and braces
 		return
 	_auto_pending = true
 	get_tree().create_timer(0.35).timeout.connect(func():
 		_auto_pending = false
-		if auto_on and sim.st.stage == "block_action" and sim.current_modal().is_empty() and sim.action_enabled(last) and not tutorial.holds_auto():
+		if auto_on and not auto_held and sim.st.stage == "block_action" and sim.current_modal().is_empty() and sim.action_enabled(last) and not tutorial.holds_auto():
 			_sim_act(last)
 			office.play_action(last, bool(Game.settings.get("reduce_motion", false))))
 
