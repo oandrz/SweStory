@@ -446,7 +446,7 @@ The validator checks that every flag that's read is set somewhere, and the other
 
 ## 9. Portraits
 
-Source: `engine:26`, validated at `validator:226-227`. Art mapping `scripts/ui/ui_kit.gd:28`.
+Source: `engine:26`, validated at `validator:226-227`. Art mapping `scripts/ui/ui_kit.gd:29`.
 
 | ID | Who | Shown today as |
 |---|---|---|
@@ -460,7 +460,7 @@ Source: `engine:26`, validated at `validator:226-227`. Art mapping `scripts/ui/u
 | `newhire` | The new hire | Player sheet, yellow tint |
 | `recruiter` | Recruiter | Coworker C, purple tint |
 | `null` | Null, the office cat | The animated cat sprite |
-| `pager` | The pager | The energy icon |
+| `pager` | The pager | The pager icon |
 | `?` | Unknown | A "?" |
 
 These are placeholders until the 48×48 portrait set lands (README "Known gaps"). The roles above are inferred from the event text. The Game Designer owns the cast. A new portrait needs a code change in two places (`EventEngine.PORTRAITS` and `UIKit.PORTRAIT_SHEETS`) and is announced on the PR.
@@ -490,7 +490,7 @@ So there are no `( ) & " # < > = ; * _ @` or brackets, no curly quotes, no em or
 - Use `-` or a full stop where you'd use a dash.
 - The cap counts characters, not pixels, so all-caps text is wider. Check long lines in the game.
 
-**Icons.** `[i:name]` puts a small icon inline, for example `"[i:pager] Checkout error rate: 40%."`. Icons only render in the **event body** and **outcome text**. In event titles, choice labels and task titles the tag would show up as literal text, so the validator rejects it. Names that have art: `money`, `energy`, `calendar`, `code`, `social`, `heart`, `star` and `check`. These use another icon's art for now: `coin` (money), `pager` (energy), `tooth` (calendar) and `stress` (heart). Any other name fails validation. To add an icon, add it to `UIKit.ICON_FILES` and to `ICONS` in the validator. A test keeps the two lists the same.
+**Icons.** `[i:name]` puts a small icon inline, for example `"[i:pager] Checkout error rate: 40%."`. Icons only render in the **event body** and **outcome text**. In event titles, choice labels and task titles the tag would show up as literal text, so the validator rejects it. Names that have art: `money`, `energy`, `calendar`, `code`, `social`, `heart`, `star`, `check`, `rep` (Reputation), `stress` (Stress) and `pager` (on call). These use another icon's art for now: `coin` (money) and `tooth` (calendar). Any other name fails validation. To add an icon, add it to `UIKit.ICON_FILES` and to `ICONS` in the validator. A test keeps the two lists the same.
 
 ## 11. Worked example: `EV_BUG_FRIDAY`
 
