@@ -1,5 +1,5 @@
 ## Headless bot runs (GDD 7.3 acceptance 1, 2, 4, 6).
-##   godot --headless --script res://tools/run_bot.gd -- [--seeds 20] [--days 120] [--style balanced] [--treats] [--roundtrip] [--ratings] [--no-leave]
+##   godot --headless --script res://tools/run_bot.gd -- [--seeds 20] [--days 120] [--style balanced] [--treats] [--roundtrip] [--ratings] [--no-leave] [--ignore-warning]
 ## Prints one line per seed and a summary. Exit code 1 on a stuck game or save mismatch.
 ## --ratings adds a "ratings seed N: ..." line per seed (each review in order, and whether the
 ## career had any leave), for comparing two builds seed by seed (OIN-178). --no-leave makes the
@@ -21,6 +21,7 @@ func _init() -> void:
 	var verbose := args.has("--verbose")
 	var show_ratings := args.has("--ratings")
 	var no_leave := args.has("--no-leave")
+	var ignore_warning := args.has("--ignore-warning")
 	data = DataScript.new()
 	if not data.load_errors.is_empty():
 		printerr("data errors: ", data.load_errors)
@@ -47,6 +48,7 @@ func _init() -> void:
 		var bot := BalancedBot.new(sim, style, seed_value)
 		bot.buy_treats = treats
 		bot.avoid_leave = no_leave
+		bot.ignore_warning = ignore_warning
 		var promo_day := {}
 		var modal_types := {}
 		var burn := 0
