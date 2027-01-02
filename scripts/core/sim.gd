@@ -281,9 +281,9 @@ func calendar_label() -> String:
 	var wd: String = D.strings.weekdays[weekday()]
 	if st.stage in ["weekend_action", "weekend_end"]:
 		wd = D.strings.weekdays[5 + mini(int(st.weekend.block), 1)]
-		return "Y%d Q%d W%d %s" % [year(), quarter_in_year(), week_in_quarter(), wd]
+		return D.s("hub.calendar_weekend") % [year(), quarter_in_year(), week_in_quarter(), wd]
 	var blk: String = D.strings.blocks[3 if st.stage in ["day_end", "day_rollover", "weekend_start"] else mini(int(st.block), 3)]
-	return "Y%d Q%d W%d %s - %s" % [year(), quarter_in_year(), week_in_quarter(), wd, blk]
+	return D.s("hub.calendar") % [year(), quarter_in_year(), week_in_quarter(), wd, blk]
 
 
 # =====================================================================================
@@ -357,7 +357,7 @@ func add_xp(s: String, base: float, learn := false, course := false) -> float:
 		sk.xp = float(sk.xp) - xp_to_next(int(sk.lvl))
 		sk.lvl = int(sk.lvl) + 1
 		st.quarter_counters.skill_levelups += 1
-		_toast("%s level %d!" % [D.s("skills." + s), int(sk.lvl)])
+		_toast(D.s("toasts.skill_level") % [D.s("skills." + s), int(sk.lvl)])
 	if int(sk.lvl) >= max_lvl:
 		sk.xp = 0
 	return gain
@@ -662,7 +662,7 @@ func _day_end() -> void:
 	var offer = st.job_market.offer
 	if offer != null and int(offer.expires_day) <= int(st.day):
 		st.job_market.offer = null
-		_toast("The job offer expired.")
+		_toast(D.s("toasts.offer_expired"))
 	ds.overtime_streak = int(ds.overtime_streak) + (1 if ds.overtime_tonight else 0)
 	# OIN-33 N1: the day number moves on in its own stage, after the End of Day sheet is
 	# resolved, so the HUD still shows today while the ribbon or sheet is up.

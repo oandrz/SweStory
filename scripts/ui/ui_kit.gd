@@ -230,12 +230,11 @@ static func signed(v: float, decimals := 0) -> String:
 
 static func delta_line(deltas: Dictionary) -> String:
 	var parts: Array = []
-	var names := {"energy": "E", "stress": "S", "money": "$", "rep": "Rep", "clout": "Clout", "debt": "Debt", "xp": "XP"}
 	for k in ["energy", "stress", "money", "rep", "clout", "debt", "xp"]:
 		if deltas.has(k) and absf(float(deltas[k])) >= 0.5:
 			var v := float(deltas[k])
 			if k == "money":
 				parts.append(("+" if v >= 0 else "-") + Data.money(absf(v)))
 			else:
-				parts.append("%s %s" % [names[k], signed(v)])
+				parts.append("%s %s" % [Data.s("deltas." + k), signed(v)])
 	return "  ".join(parts)

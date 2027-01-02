@@ -47,9 +47,9 @@ const CODE_FLAGS := {
 	"ignored_warning": ["read"],
 	"resume_ready": ["read"],
 }
-## Effects the choice hint shows, with their short names. XP uses the skill's short name.
-const HINT_LABELS := {"rep": "Rep", "stress": "S", "energy": "E", "next_morning_energy": "E",
-	"money": "$", "debt": "Debt", "clout": "Clout"}
+## Effects the choice hint shows. Their names are in strings/en.json, hints.labels; XP uses the
+## skill's short name.
+const HINT_EFFECTS := ["rep", "stress", "energy", "next_morning_energy", "money", "debt", "clout"]
 const HINT_MAX := 4
 
 ## Weak back-reference: Sim owns this engine, so a strong one would be a RefCounted cycle and
@@ -222,7 +222,7 @@ func choice_view(c: Dictionary) -> Dictionary:
 	var v := {"text": c.text, "uses_block": c.get("uses_block", false), "check": ""}
 	if c.has("check"):
 		var p := check_chance(c.check)
-		v.check = "%s %d - %d%%" % [D().s("skills_short." + String(c.check.skill)), int(c.check.difficulty), int(round(p * 100))]
+		v.check = D().s("event.check") % [D().s("skills_short." + String(c.check.skill)), int(c.check.difficulty), int(round(p * 100))]
 	v.hint = _choice_hint(c)
 	return v
 
@@ -276,8 +276,8 @@ func _hint_changes(fx: Dictionary) -> Array:
 		if k == "xp":
 			for s in fx.xp:
 				changes.append({"label": D().s("skills_short." + String(s)), "amount": float(fx.xp[s]), "xp": true})
-		elif HINT_LABELS.has(k):
-			changes.append({"label": HINT_LABELS[k], "amount": float(fx[k]), "xp": false})
+		elif HINT_EFFECTS.has(k):
+			changes.append({"label": D().s("hints.labels." + String(k)), "amount": float(fx[k]), "xp": false})
 	return changes
 
 

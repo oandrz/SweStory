@@ -217,8 +217,8 @@ func _button(t: String, cb: Callable, enabled := true, pinned := false) -> Butto
 	return b
 
 
-func _continue(label := "Continue", answer := {}) -> void:
-	_button(label, func(): _resolve(answer), true, true)
+func _continue(label := "", answer := {}) -> void:
+	_button(label if label != "" else Data.s("common.continue"), func(): _resolve(answer), true, true)
 
 
 func _resolve(answer: Dictionary) -> void:
@@ -237,6 +237,11 @@ func _stamp(text: String, color: Color) -> void:
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	p.add_child(l)
 	body.add_child(p)
+
+
+## A line with a number in it: `key` for exactly one, `key` + "_plural" for any other number.
+func _count(key: String, n: int) -> String:
+	return Data.s(key if n == 1 else key + "_plural") % n
 
 
 func _bar_row(label: String, value: float, max_v := 100.0, variation := "BarProgress") -> void:
@@ -294,7 +299,7 @@ func _event(m: Dictionary) -> void:
 		v.add_child(UIKit.label(top))
 		var hint := String(c.get("hint", ""))
 		if c.uses_block:
-			hint = ("Uses block  " + hint).strip_edges()
+			hint = (Data.s("event.uses_block") + "  " + hint).strip_edges()
 		if hint != "":
 			var h := UIKit.label(hint)
 			h.add_theme_color_override("font_color", UIKit.MUTED)
@@ -308,8 +313,8 @@ func _event_outcome(m: Dictionary) -> void:
 	var e: Dictionary = Data.events[m.id]
 	_title(e.title, e.get("portrait", "?"))
 	if m.success != null:
-		_stamp("SUCCESS" if m.success else "FAIL", UIKit.GREEN if m.success else UIKit.CORAL)
-	_line("You: " + String(m.choice)).add_theme_color_override("font_color", UIKit.MUTED)
+		_stamp(Data.s("event.success" if m.success else "event.fail"), UIKit.GREEN if m.success else UIKit.CORAL)
+	_line(Data.s("event.you_chose") % String(m.choice)).add_theme_color_override("font_color", UIKit.MUTED)
 	_text(m.text)
 	var d := UIKit.delta_line(m.deltas)
 	if d != "":
@@ -318,30 +323,30 @@ func _event_outcome(m: Dictionary) -> void:
 
 
 func _standup() -> void:
-	_title("Standup", "marisol")
+	_title(Data.s("standup.title"), "marisol")
 	# OIN-67: the PIP target first, in the Job Board's 0% coral.
 	var pip := sim.pip_standup_line()
 	if pip != "":
 		_line(pip).add_theme_color_override("font_color", UIKit.CORAL)
 	if sim.st.sprint.active:
 		var ot := sim.open_tasks()
-		_line("Sprint day %d/10. %d open tasks." % [sim.sprint_day(), ot.size()])
+		_line(Data.s("standup.day") % [sim.sprint_day(), ot.size()])
 		var t := sim.active_task()
 		if not t.is_empty():
-			_line("Today: %s" % t.title)
+			_line(Data.s("standup.today") % t.title)
 	var mt := sim.meetings_on_day(int(sim.st.day))
-	_line("Meetings today: %d" % mt if mt > 0 else "No meetings today.")
+	_line(Data.s("standup.meetings") % mt if mt > 0 else Data.s("standup.no_meetings"))
 	if sim.on_call():
-		_text("[i:pager] You're on call this week.")
+		_text(Data.s("standup.on_call"))
 	for iv in sim.st.job_market.interviews:
 		if int(String(iv.key).get_slice(":", 0)) == int(sim.st.day):
-			_text("[i:tooth] Dentist appointment today.")
-	_continue("Start day")
+			_text(Data.s("standup.interview"))
+	_continue(Data.s("standup.start"))
 
 
 func _planning(m: Dictionary) -> void:
 	var picked := {}
-	_title("Sprint Planning")
+	_title(Data.s("planning.title"))
 	var cap := float(m.capacity)
 	var bar := UIKit.bar("BarProgress", 0, Vector2(INNER_W, 7))
 	bar.max_value = 150
@@ -352,11 +357,11 @@ func _planning(m: Dictionary) -> void:
 		body.remove_child(n)
 		header.add_child(n)
 	if float(m.carry_points) > 0:
-		_line("Carried over: %d pt, auto-committed" % int(m.carry_points)).add_theme_color_override("font_color", UIKit.MUTED)
+		_line(Data.s("planning.carry") % int(m.carry_points)).add_theme_color_override("font_color", UIKit.MUTED)
 	# Build the button before `update`: GDScript lambdas capture locals by value, so a
 	# button assigned after the lambda is created would stay null inside it (OIN-66).
 	# It lives in the footer, so creating it early doesn't change the layout.
-	var start_btn := _button("Start Sprint", func():
+	var start_btn := _button(Data.s("planning.start"), func():
 		var ids: Array = []
 		for k in picked:
 			if picked[k]:
@@ -373,10 +378,10 @@ func _planning(m: Dictionary) -> void:
 		bar.value = pct
 		var warn := ""
 		if pct > 130:
-			warn = "  ++ way over"
+			warn = "  " + Data.s("planning.verdict.way_over")
 		elif pct > 100:
-			warn = "  + over"
-		cap_label.text = "Committed %d / %.1f pt - %d%%%s" % [int(total), cap, int(pct), warn]
+			warn = "  " + Data.s("planning.verdict.over")
+		cap_label.text = Data.s("planning.meter") % [int(total), cap, int(pct), warn]
 		cap_label.add_theme_color_override("font_color", UIKit.CORAL if pct > 130 else (UIKit.AMBER if pct > 100 else UIKit.INK))
 		start_btn.disabled = not sim.planning_valid(m, n, total)
 	for c in m.cards:
@@ -385,10 +390,10 @@ func _planning(m: Dictionary) -> void:
 		cb.custom_minimum_size = Vector2(INNER_W, 36)
 		var tag := ""
 		if c.get("caught", false):
-			tag = " - caught"
+			tag = Data.s("planning.tag_caught")
 		if c.get("staff_project", false):
-			tag = " - Staff"
-		cb.text = "%d  %s: %s%s" % [int(c.points), Data.s("task_types." + String(c.type)), String(c.title).left(22), tag]
+			tag = Data.s("planning.tag_staff")
+		cb.text = Data.s("planning.card") % [int(c.points), Data.s("task_types." + String(c.type)), String(c.title).left(22), tag]
 		cb.button_pressed = picked.get(int(c.id), false)
 		var cid := int(c.id)
 		UIKit.tap_sound(cb)
@@ -396,30 +401,30 @@ func _planning(m: Dictionary) -> void:
 			picked[cid] = on
 			update.call())
 		body.add_child(cb)
-	var tip := UIKit.label("Commit 50-150% of capacity.", "", INNER_W)
+	var tip := UIKit.label(Data.s("planning.range"), "", INNER_W)
 	footer.add_child(tip)
 	tip.add_theme_color_override("font_color", UIKit.MUTED)
 	update.call()
 
 
 func _end_of_day(m: Dictionary) -> void:
-	_title("End of Day")
+	_title(Data.s("end_of_day.title"))
 	_line(String(m.label))
 	var d := UIKit.delta_line(m.deltas)
-	_line(d if d != "" else "A quiet day.", "LabelBold")
+	_line(d if d != "" else Data.s("end_of_day.quiet"), "LabelBold")
 	if int(m.tomorrow_meetings) > 0:
-		_line("Tomorrow: %d meeting%s" % [int(m.tomorrow_meetings), "s" if int(m.tomorrow_meetings) > 1 else ""])
+		_line(_count("end_of_day.tomorrow", int(m.tomorrow_meetings)))
 	body.add_child(UIKit.spacer(20))  # 44 px reserved under Continue for post-MVP
-	_continue("Next day")
+	_continue(Data.s("end_of_day.next"))
 
 
 func _sprint_review(m: Dictionary) -> void:
-	_title("Sprint Review", "marisol")
+	_title(Data.s("sprint_review.title"), "marisol")
 	var ratio := float(m.ratio)
-	_bar_row("Delivered", minf(ratio * 100.0, 150.0), 150.0)
-	_line("%.1f of %.1f points - %d%%" % [float(m.delivered), float(m.committed), int(ratio * 100)])
-	_line("Reputation %s" % UIKit.signed(float(m.rep)), "LabelBold")
-	_text("[i:coin] Paycheck: %s" % Data.money(float(m.pay)))
+	_bar_row(Data.s("sprint_review.delivered"), minf(ratio * 100.0, 150.0), 150.0)
+	_line(Data.s("sprint_review.points") % [float(m.delivered), float(m.committed), int(ratio * 100)])
+	_line(Data.s("common.reputation") % UIKit.signed(float(m.rep)), "LabelBold")
+	_text(Data.s("sprint_review.pay") % Data.money(float(m.pay)))
 	if String(m.note) != "":
 		_line(m.note)
 	_continue()
@@ -427,16 +432,16 @@ func _sprint_review(m: Dictionary) -> void:
 
 func _perf_review(m: Dictionary) -> void:
 	var b: Dictionary = m.breakdown
-	_title("Performance Review", "marisol")
-	_bar_row("Delivery", float(b.delivery), float(Data.b("perf.delivery_cap", 120.0)))
-	_bar_row("Quality", float(b.quality))
+	_title(Data.s("perf.title"), "marisol")
+	_bar_row(Data.s("perf.delivery"), float(b.delivery), float(Data.b("perf.delivery_cap", 120.0)))
+	_bar_row(Data.s("perf.quality"), float(b.quality))
 	# OIN-25 / OIN-67: Quality is scaled by how much shipped; say so, in body ink, when it bit.
 	var qs := sim.quality_scaled_text(b)
 	if qs != "":
 		_line(qs)
-	_bar_row("Collab", float(b.collab))
-	_bar_row("Growth", float(b.growth))
-	_line("Score %d" % int(b.score), "LabelBold")
+	_bar_row(Data.s("perf.collab"), float(b.collab))
+	_bar_row(Data.s("perf.growth"), float(b.growth))
+	_line(Data.s("perf.score") % int(b.score), "LabelBold")
 	var colors := {"ni": UIKit.CORAL, "meets": UIKit.MUTED, "exceeds": UIKit.TEAL, "outstanding": UIKit.GREEN}
 	_stamp(String(m.rating_name).to_upper(), colors.get(b.rating, UIKit.MUTED))
 	# Only when the gate set the rating; an Extended Leave cap to Meets has a different reason.
@@ -444,17 +449,17 @@ func _perf_review(m: Dictionary) -> void:
 		var gate: Dictionary = _rating_gate("outstanding")
 		_line(Data.s("perf.gate_fail") % [int(gate.get("delivery", 0)), int(gate.get("collab_or_growth", 0))]) \
 			.add_theme_color_override("font_color", UIKit.CORAL)
-	var money := "Raise +%d%%" % int(round(float(m.raise) * 100))
+	var money := Data.s("perf.raise") % int(round(float(m.raise) * 100))
 	if float(m.bonus) > 0:
-		money += "  Bonus %s" % Data.money(float(m.bonus))
+		money += "  " + Data.s("perf.bonus") % Data.money(float(m.bonus))
 	_line(money)
 	if float(m.rep) != 0:
-		_line("Reputation %s" % UIKit.signed(float(m.rep)))
+		_line(Data.s("common.reputation") % UIKit.signed(float(m.rep)))
 	var cl: Array = m.checklist
 	if not cl.is_empty():
-		_line("Next promotion:", "LabelBold")
+		_line(Data.s("promo.next"), "LabelBold")
 		for c in cl:
-			var l := _line(("OK  " if c.met else "--  ") + String(c.label))
+			var l := _line(Data.s("promo.met" if c.met else "promo.unmet") + "  " + String(c.label))
 			l.add_theme_color_override("font_color", UIKit.GREEN if c.met else UIKit.CORAL)
 		_committee_row(float(m.committee))
 	_continue()
@@ -477,31 +482,31 @@ func _committee_row(chance: float) -> void:
 
 
 func _promotion(m: Dictionary) -> void:
-	_title("Promotion!", "marisol")
+	_title(Data.s("promo.title"), "marisol")
 	_stamp(String(m.title).to_upper(), UIKit.GREEN)
-	_text("Marisol: 'You've earned this. Congratulations!'")
-	_line("New salary: %s a year" % Data.money(float(m.salary)), "LabelBold")
+	_text(Data.s("promo.text"))
+	_line(Data.s("promo.salary") % Data.money(float(m.salary)), "LabelBold")
 	if m.final:
-		_text("[i:star] Staff Engineer! You reached the top of the prototype ladder. The sandbox keeps going.")
+		_text(Data.s("promo.final"))
 	elif int(m.level) == 3:
-		_line("Manager track - coming soon.").add_theme_color_override("font_color", UIKit.MUTED)
-	_continue("Celebrate")
+		_line(Data.s("promo.manager_track")).add_theme_color_override("font_color", UIKit.MUTED)
+	_continue(Data.s("promo.celebrate"))
 
 
 func _job_board(m: Dictionary) -> void:
-	_title("Job Board", "recruiter")
+	_title(Data.s("job_board.title"), "recruiter")
 	var postings: Array = sim.st.job_market.postings
 	if postings.is_empty():
-		_line("No postings right now. Check back later.")
+		_line(Data.s("job_board.none"))
 	for p in postings:
 		var emp: Dictionary = Data.employers[p.employer_id]
 		var row := UIKit.panel("PanelDark")
 		var v := UIKit.vbox(1)
 		row.add_child(v)
-		var title := "%s - %s%s" % [emp.name, Data.level_info(int(p.level)).title, " - via recruiter" if p.get("recruiter", false) else ""]
+		var title := "%s - %s%s" % [emp.name, Data.level_info(int(p.level)).title, Data.s("job_board.via_recruiter") if p.get("recruiter", false) else ""]
 		v.add_child(UIKit.label(title, "LabelLight", INNER_W - 8))
 		var chance := sim.interview_chance(p)
-		v.add_child(UIKit.label("%s - %s   Pass %d%%" % [Data.money(float(p.salary_lo)), Data.money(float(p.salary_hi)), int(round(chance * 100))], "LabelLight"))
+		v.add_child(UIKit.label(Data.s("job_board.pay") % [Data.money(float(p.salary_lo)), Data.money(float(p.salary_hi)), int(round(chance * 100))], "LabelLight"))
 		# OIN-27 2c: show why the chance is what it is.
 		var mods: Array = sim.posting_modifiers(p)
 		if chance <= 0.0:
@@ -510,58 +515,57 @@ func _job_board(m: Dictionary) -> void:
 			var ml := UIKit.label(", ".join(mods), "LabelLight", INNER_W - 8)
 			ml.add_theme_color_override("font_color", UIKit.CORAL if chance <= 0.0 else UIKit.MUTED)
 			v.add_child(ml)
-		var ap := UIKit.button("Applied" if p.applied else "Apply - uses block", Vector2(INNER_W - 8, 32))
+		var ap := UIKit.button(Data.s("job_board.applied" if p.applied else "job_board.apply"), Vector2(INNER_W - 8, 32))
 		ap.disabled = p.applied or String(m.get("context", "")) == "none" and false
 		var pid := int(p.id)
 		ap.pressed.connect(func(): _resolve({"apply": pid}))
 		v.add_child(ap)
 		body.add_child(row)
-	_continue("Close", {})
+	_continue(Data.s("common.close"), {})
 
 
 func _interview_result(m: Dictionary) -> void:
-	_title("Interview at %s" % m.employer, "recruiter")
-	_stamp("PASSED" if m.passed else "NOT THIS TIME", UIKit.GREEN if m.passed else UIKit.CORAL)
-	_text("They want to make you an offer!" if m.passed else "They went with another candidate. Keep at it.")
+	_title(Data.s("interview.title") % m.employer, "recruiter")
+	_stamp(Data.s("interview.passed" if m.passed else "interview.failed"), UIKit.GREEN if m.passed else UIKit.CORAL)
+	_text(Data.s("interview.passed_text" if m.passed else "interview.failed_text"))
 	_continue()
 
 
 func _offer() -> void:
 	var o = sim.st.job_market.offer
 	if o == null:
-		_line("The offer is no longer available.")
+		_line(Data.s("offer.gone"))
 		_continue()
 		return
 	var emp: Dictionary = Data.employers[o.employer_id]
-	_title("Job Offer", "recruiter")
+	_title(Data.s("offer.title"), "recruiter")
 	_line("%s" % emp.name, "LabelBold")
 	_line(Data.level_info(int(o.level)).title)
-	_line("Salary: %s a year" % Data.money(float(o.salary)))
-	_line("Expires in %d day%s" % [maxi(0, int(o.expires_day) - int(sim.st.day)), "" if int(o.expires_day) - int(sim.st.day) == 1 else "s"])
+	_line(Data.s("offer.salary") % Data.money(float(o.salary)))
+	_line(_count("offer.expires", maxi(0, int(o.expires_day) - int(sim.st.day))))
 	if sim.employed():
-		_line("Current: %s a year" % Data.money(float(sim.st.job.salary))).add_theme_color_override("font_color", UIKit.MUTED)
-	_button("Accept", func(): _resolve({"decision": "accept"}))
-	_button("Decline", func(): _resolve({"decision": "decline"}))
-	_button("Decide later", func(): _resolve({"decision": "later"}))
+		_line(Data.s("offer.current") % Data.money(float(sim.st.job.salary))).add_theme_color_override("font_color", UIKit.MUTED)
+	_button(Data.s("offer.accept"), func(): _resolve({"decision": "accept"}))
+	_button(Data.s("offer.decline"), func(): _resolve({"decision": "decline"}))
+	_button(Data.s("offer.later"), func(): _resolve({"decision": "later"}))
 
 
 func _away(m: Dictionary) -> void:
-	var titles := {"burnout": "Recovering at home", "extended": "Extended leave", "pto": "Day off", "conference": "At the conference", "sick": "Sick day"}
-	_title(titles.get(m.kind, "Away"), "player")
-	_line("Day %d of %d" % [int(m.n), int(m.total)], "LabelBold")
+	_title(Data.s("away." + String(m.kind), Data.s("away.other")), "player")
+	_line(Data.s("away.day") % [int(m.n), int(m.total)], "LabelBold")
 	if String(m.get("tip", "")) != "":
 		var p := UIKit.panel("PanelSelected")
-		p.add_child(UIKit.label("Tip: " + String(m.tip), "", INNER_W - 8))
+		p.add_child(UIKit.label(Data.s("common.tip") % String(m.tip), "", INNER_W - 8))
 		body.add_child(p)
 	body.add_child(UIKit.spacer(20))
 	_continue()
 
 
 func _weekend_intro(m: Dictionary) -> void:
-	_title("Weekend!", "null")
-	_text("You have %d free block%s. Rest, learn or work on a side project." % [int(m.blocks), "" if int(m.blocks) == 1 else "s"])
+	_title(Data.s("pacing.weekend_title"), "null")
+	_text(_count("pacing.weekend_intro", int(m.blocks)))
 	if sim.on_call():
-		_text("[i:pager] Still on call this weekend.")
+		_text(Data.s("pacing.weekend_on_call"))
 	_continue()
 
 
@@ -576,26 +580,26 @@ func _weekend(m: Dictionary) -> void:
 		v.add_child(UIKit.label(m.oncall_note, "", INNER_W - 8))
 	body.add_child(strip)
 	_title(Data.s("pacing.weekend_title"), "null")
-	_text(Data.s("pacing.weekend_blocks") % [int(m.blocks), "" if int(m.blocks) == 1 else "s"])
+	_text(_count("pacing.weekend_blocks", int(m.blocks)))
 	if sim.on_call():
 		_text(Data.s("pacing.weekend_on_call"))
 	_continue(Data.s("pacing.weekend_start"))
 
 
 func _week_summary(m: Dictionary) -> void:
-	_title("Week done")
-	_text("[i:coin] Weekly costs: -%s" % Data.money(float(m.expenses)))
+	_title(Data.s("pacing.week_header"))
+	_text(Data.s("pacing.weekly_costs") % Data.money(float(m.expenses)))
 	if String(m.oncall_note) != "":
 		_line(m.oncall_note)
-	_continue("New week")
+	_continue(Data.s("pacing.new_week"))
 
 
 func _fresh_start(m: Dictionary) -> void:
-	_title("A Fresh Start", "player")
-	_text("Money ran out. It's time to start over, a little wiser.")
-	_line("You keep: Clout %d and 25%% of your skill XP." % int(m.clout))
-	_line("You start as: %s at Harborline" % Data.level_info(int(m.level)).title)
-	_continue("Begin New Game+")
+	_title(Data.s("fresh_start.title"), "player")
+	_text(Data.s("fresh_start.text"))
+	_line(Data.s("fresh_start.keep") % int(m.clout))
+	_line(Data.s("fresh_start.start_as") % Data.level_info(int(m.level)).title)
+	_continue(Data.s("fresh_start.begin"))
 
 
 func _info(m: Dictionary) -> void:
@@ -603,9 +607,9 @@ func _info(m: Dictionary) -> void:
 	_text(String(m.get("text", "")))
 	if String(m.get("tip", "")) != "":
 		var p := UIKit.panel("PanelSelected")
-		p.add_child(UIKit.label("Tip: " + String(m.tip), "", INNER_W - 8))
+		p.add_child(UIKit.label(Data.s("common.tip") % String(m.tip), "", INNER_W - 8))
 		body.add_child(p)
-	_continue("OK")
+	_continue(Data.s("common.ok"))
 
 
 # =====================================================================================
@@ -646,45 +650,45 @@ func _draw_sheet() -> void:
 
 func _back_button() -> void:
 	body.add_child(UIKit.spacer(2))
-	_button("Close", close_sheet)
+	_button(Data.s("common.close"), close_sheet)
 
 
 func _menu() -> void:
-	_title("Menu")
-	_button("Profile and Skills", func(): open_sheet("profile"))
-	_button("Tasks", func(): open_sheet("tasks"))
-	_button("Desk Shop", func(): open_sheet("shop"), not sim.overdrawn())
+	_title(Data.s("menu.title"))
+	_button(Data.s("menu.profile"), func(): open_sheet("profile"))
+	_button(Data.s("menu.tasks"), func(): open_sheet("tasks"))
+	_button(Data.s("menu.shop"), func(): open_sheet("shop"), not sim.overdrawn())
 	var can_board: bool = sim.action_enabled("job_search")
-	var jb := _button("Job Board" if can_board else "Job Board - evening only", func():
+	var jb := _button(Data.s("menu.job_board" if can_board else "menu.job_board_closed"), func():
 		hub.act_with_params("job_search", {}), can_board)
 	if not can_board:
 		jb.tooltip_text = Data.s("disabled.evening_only")
 	if sim.st.job_market.offer != null:
-		_button("Job offer waiting!", func():
+		_button(Data.s("menu.offer"), func():
 			close_sheet()
 			sim.push_modal({"type": "offer"}, true)
 			sim.changed.emit())
-	_button("Settings", func(): open_sheet("settings"))
+	_button(Data.s("menu.settings"), func(): open_sheet("settings"))
 	if FeedbackSheet.available():  # OIN-164: hidden until data/feedback.json has a form link
 		_button(Data.s("feedback.menu"), func():
 			close_sheet()
 			add_child(FeedbackSheet.new()))
-	_button("Save and Quit", func():
+	_button(Data.s("menu.quit"), func():
 		close_sheet()
 		hub.save_and_quit())
 	_back_button()
 
 
 func _tasks_sheet() -> void:
-	_title("Tasks")
+	_title(Data.s("tasks.title"))
 	if not sim.employed() or not sim.st.sprint.active:
-		_line("No active sprint.")
+		_line(Data.s("tasks.no_sprint"))
 		_back_button()
 		return
-	_line("Committed %.1f - Delivered %.1f" % [float(sim.st.sprint.committed), float(sim.st.sprint.delivered)])
+	_line(Data.s("tasks.totals") % [float(sim.st.sprint.committed), float(sim.st.sprint.delivered)])
 	var active := sim.active_task()
 	for t in sim.st.sprint.tasks:
-		var label := "%s %s: %s  %.1f/%d" % ["Done" if t.done else ("Now" if not active.is_empty() and int(t.id) == int(active.id) else "-"),
+		var label := Data.s("tasks.row") % [Data.s("tasks.done") if t.done else (Data.s("tasks.now") if not active.is_empty() and int(t.id) == int(active.id) else "-"),
 			Data.s("task_types." + String(t.type)), String(t.title).left(18), float(t.progress), int(t.points)]
 		var b := UIKit.button(label, Vector2(INNER_W, 36))
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -695,9 +699,9 @@ func _tasks_sheet() -> void:
 			_draw_sheet())
 		body.add_child(b)
 	if not sim.st.sprint.backlog.is_empty():
-		_line("Backlog - tap to pull into the sprint", "LabelBold")
+		_line(Data.s("tasks.backlog"), "LabelBold")
 		for c in sim.st.sprint.backlog:
-			var b := UIKit.button("+ %d %s: %s" % [int(c.points), Data.s("task_types." + String(c.type)), String(c.title).left(20)], Vector2(INNER_W, 36))
+			var b := UIKit.button(Data.s("tasks.backlog_row") % [int(c.points), Data.s("task_types." + String(c.type)), String(c.title).left(20)], Vector2(INNER_W, 36))
 			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			var cid := int(c.id)
 			b.pressed.connect(func():
@@ -709,12 +713,12 @@ func _tasks_sheet() -> void:
 
 func _skill_picker() -> void:
 	var action: String = sheet_data.get("action", "learn")
-	_title("Pick a skill to %s" % action)
+	_title(Data.s("skill_picker.title." + action))
 	var use_course: bool = sheet_data.get("course", false)
 	var charges := int(sim.st.inventory.course_charges)
 	if charges > 0:
 		var cb := CheckButton.new()
-		cb.text = "Use course - %d left" % charges
+		cb.text = Data.s("skill_picker.course") % charges
 		cb.button_pressed = use_course
 		cb.custom_minimum_size = Vector2(INNER_W, 32)
 		UIKit.tap_sound(cb)
@@ -733,7 +737,7 @@ func _skill_picker() -> void:
 			hub.act_with_params(id, params))
 		row.add_child(b)
 		var book: bool = sim.st.inventory.books.has(s)
-		var bb := UIKit.button("Book" if not book else "Have book", Vector2(94, 36))
+		var bb := UIKit.button(Data.s("skill_picker.book" if not book else "skill_picker.have_book"), Vector2(94, 36))
 		bb.disabled = book or sim.overdrawn() or sim.money() < float(Data.shop.book.price)
 		bb.tooltip_text = "%s: %s" % [Data.money(float(Data.shop.book.price)), Data.shop.book.desc]
 		bb.pressed.connect(func():
@@ -747,17 +751,17 @@ func _skill_picker() -> void:
 
 
 func _treats() -> void:
-	_title("Treats")
+	_title(Data.s("treats.title"))
 	for t in Data.shop.treats:
 		var ok := sim.available_treats().has(t)
 		var tid: String = t.id
-		_button("%s - %s, %d block%s, S%d" % [t.name, Data.money(float(t.price)), int(t.blocks), "s" if int(t.blocks) > 1 else "", int(t.stress)],
+		_button(Data.s("treats.row" if int(t.blocks) == 1 else "treats.row_plural") % [t.name, Data.money(float(t.price)), int(t.blocks), int(t.stress)],
 			func(): hub.act_with_params("treat", {"treat": tid}), ok)
 	_back_button()
 
 
 func _more() -> void:
-	_title("More actions")
+	_title(Data.s("more.title"))
 	for a in hub.more_actions():
 		var act: Dictionary = a
 		var b := _button("%s  %s" % [a.label, hub._cost_text(a)], func():
@@ -769,21 +773,21 @@ func _more() -> void:
 
 
 func _shop() -> void:
-	_title("Desk Shop")
-	_line("Money: %s" % Data.money(sim.money()), "LabelBold")
+	_title(Data.s("shop.title"))
+	_line(Data.s("shop.money") % Data.money(sim.money()), "LabelBold")
 	for it in Data.shop.desk_items:
 		var have := sim.has_item(it.id)
 		var iid: String = it.id
-		var b := _button("%s - %s" % [it.name, "owned" if have else Data.money(float(it.price))], func():
+		var b := _button("%s - %s" % [it.name, Data.s("shop.owned") if have else Data.money(float(it.price))], func():
 			sim.buy_item(iid)
 			_draw_sheet(), not have and sim.money() >= float(it.price) and not sim.overdrawn())
 		b.tooltip_text = it.desc
 		var d := _line("   " + String(it.desc))
 		d.add_theme_color_override("font_color", UIKit.MUTED)
-	_button("Online course - %s for %d" % [Data.money(float(Data.shop.course.price)), int(Data.shop.course.charges)], func():
+	_button(Data.s("shop.course") % [Data.money(float(Data.shop.course.price)), int(Data.shop.course.charges)], func():
 		sim.buy_course()
 		_draw_sheet(), sim.money() >= float(Data.shop.course.price) and not sim.overdrawn())
-	_line("Books are in the Learn skill picker.").add_theme_color_override("font_color", UIKit.MUTED)
+	_line(Data.s("shop.books_hint")).add_theme_color_override("font_color", UIKit.MUTED)
 	_back_button()
 
 
@@ -791,35 +795,34 @@ func _profile() -> void:
 	var p: Dictionary = sim.st.player
 	_title(String(p.name), "player")
 	if sim.employed():
-		_line("%s at %s" % [Data.level_info(sim.level()).title, sim.employer().name], "LabelBold")
-		_line("Salary %s a year" % Data.money(float(sim.st.job.salary)))
+		_line(Data.s("profile.job") % [Data.level_info(sim.level()).title, sim.employer().name], "LabelBold")
+		_line(Data.s("profile.salary") % Data.money(float(sim.st.job.salary)))
 	else:
-		_line("Between jobs - last level L%d" % int(sim.st.career.last_level), "LabelBold")
-	_line("Clout %d   Rep %d   Debt %d" % [int(sim.clout()), int(sim.rep()), int(sim.debt())])
+		_line(Data.s("profile.between_jobs") % int(sim.st.career.last_level), "LabelBold")
+	_line(Data.s("profile.stats") % [int(sim.clout()), int(sim.rep()), int(sim.debt())])
 	for s in Sim.SKILLS:
 		var sk: Dictionary = sim.st.skills[s]
 		_bar_row("%s %d" % [Data.s("skills_short." + s), int(sk.lvl)], float(sk.xp), float(sim.xp_to_next(int(sk.lvl))), "BarSkill")
 	var cl := sim.promotion_checklist()
 	if not cl.is_empty():
-		_line("Next promotion:", "LabelBold")
+		_line(Data.s("promo.next"), "LabelBold")
 		for c in cl:
-			var l := _line(("OK  " if c.met else "--  ") + String(c.label))
+			var l := _line(Data.s("promo.met" if c.met else "promo.unmet") + "  " + String(c.label))
 			l.add_theme_color_override("font_color", UIKit.GREEN if c.met else UIKit.CORAL)
 		_committee_row(sim.promotion_committee_row())
 	if sim.level() >= 3:
-		_line("Manager track - coming soon").add_theme_color_override("font_color", UIKit.MUTED)
-	_button("Found a company - coming later", func(): pass, false)
+		_line(Data.s("profile.manager_track")).add_theme_color_override("font_color", UIKit.MUTED)
+	_button(Data.s("profile.company"), func(): pass, false)
 	_back_button()
 
 
 func _settings() -> void:
-	_title("Settings")
-	for key in [["auto_dismiss_standup", "Skip the standup sheet"], ["reduce_motion", "Reduce motion"]]:
+	_title(Data.s("settings.title"))
+	for k: String in ["auto_dismiss_standup", "reduce_motion"]:
 		var cb := CheckButton.new()
-		cb.text = key[1]
+		cb.text = Data.s("settings." + k)
 		cb.custom_minimum_size = Vector2(INNER_W, 32)
-		cb.button_pressed = bool(Game.settings.get(key[0], false))
-		var k: String = key[0]
+		cb.button_pressed = bool(Game.settings.get(k, false))
 		UIKit.tap_sound(cb)
 		cb.toggled.connect(func(on):
 			Game.settings[k] = on

@@ -88,7 +88,7 @@ func _work(id: String, types: Array, eff_mult: float, pay_cost: bool) -> void:
 	if int(st.flaky_retry.left) > 0 and int(st.day) <= int(st.flaky_retry.until_day) and rng.randf() < float(fr.chance):
 		st.flaky_retry.left = int(st.flaky_retry.left) - 1
 		eff *= float(fr.factor)
-		sim._toast("Flaky CI ate half your progress.")
+		sim._toast(D.s("toasts.flaky_ci"))
 	_progress_task(t, eff)
 
 
@@ -130,10 +130,10 @@ func _complete_task(t: Dictionary) -> void:
 		qc.debt_tasks_done = int(qc.debt_tasks_done) + 1
 	if t.get("staff_project", false):
 		st.career.staff_project_done = true
-		sim._toast("Staff Project shipped!")
+		sim._toast(D.s("toasts.staff_shipped"))
 	if t.get("on_complete") is Dictionary:
 		events.apply_effects(t.on_complete, {})
-	sim._toast("Done: %s" % t.title)
+	sim._toast(D.s("toasts.task_done") % t.title)
 	if String(t.type) in ["feature", "chore"]:
 		_bug_roll(t)
 	if int(st.sprint.active_task) == int(t.id):
@@ -165,17 +165,17 @@ func _bug_roll(t: Dictionary) -> void:
 		var caught: Array = st.sprint.backlog.filter(func(c): return c.get("caught", false))
 		if caught.size() >= int(b.caught_max):
 			st.sprint.backlog.erase(caught[0])
-			sim._toast("Theo fixed it.")
+			sim._toast(D.s("toasts.theo_fixed"))
 		st.sprint.backlog.append(card)
-		sim._toast("QA caught a bug. It's in the backlog.")
+		sim._toast(D.s("toasts.bug_caught"))
 	else:
 		st.quarter_counters.escaped_bugs = float(st.quarter_counters.escaped_bugs) + 1.0
 		st.sprint.escapes = int(st.sprint.escapes) + 1
 		var hf := make_task("bug", int(b.hotfix_points))
 		hf.hotfix = true
-		hf.title = "Hotfix: " + String(t.title).left(21)
+		hf.title = D.s("tasks.hotfix_title") % String(t.title).left(21)
 		add_committed_task(hf)
-		sim._toast("A bug escaped to production! Hotfix added.")
+		sim._toast(D.s("toasts.bug_escaped"))
 
 
 ## `others`: tasks about to join the sprint that aren't in `st` yet, so their titles count as taken.
@@ -367,7 +367,7 @@ func _sprint_review() -> void:
 		var low := sim.lowest_skill()
 		var mxp := float(D.b("mentor.sprint_review_xp"))
 		sim.add_xp(low, mxp)
-		mentor_note = "Odessa's mentoring: +%d %s XP" % [int(mxp), D.s("skills_short." + low)]
+		mentor_note = D.s("sprint_review.mentor_note") % [int(mxp), D.s("skills_short." + low)]
 	sim.push_modal({"type": "sprint_review", "delivered": float(sp.delivered), "committed": float(sp.committed),
 		"capacity": float(sp.capacity), "ratio": ratio, "rep": rep_delta, "pay": pay, "note": mentor_note})
 	if sp.pip_sprint:
