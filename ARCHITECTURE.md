@@ -200,7 +200,7 @@ godot --headless --script res://tools/validate_events.gd                 # schem
 godot --headless --script res://tools/tests/event_validator_test.gd      # each validator rule against a broken event
 godot --headless --script res://tools/run_tests.gd                       # unit and integration checks, save round-trip
 godot --headless --path . res://tools/tests/save_safety_test.tscn        # atomic save, .bak fallback, failed writes
-godot --headless --path . res://tools/tests/<touch|resize|text_fit>_test.tscn  # layout, touch and text fit on real UI
+godot --headless --path . res://tools/tests/<touch|resize|text_fit|next_step>_test.tscn  # layout, touch and text fit on real UI
 godot --path . res://tools/tests/sharp_present_test.tscn                 # sharp fractional scaling, read back from the GPU; needs a window (CI: Xvfb)
 godot --headless --path . res://tools/tests/sound_test.tscn              # one sound per tap, priorities, music, volume, every sound file exists
 godot --headless --script res://tools/run_bot.gd -- --seeds 10 --days 120 --roundtrip
@@ -249,6 +249,7 @@ A behaviour change needs a check in `run_tests.gd`. A UI layout or touch fix nee
 | Week cycle | `scripts/core/week_cycle.gd` (`WeekCycle`) | Week start, meeting placement, on-call week and night rolls, weekend start/end, the weekly settle and expenses. |
 | Sprints and tasks | `scripts/core/sprint_model.gd` (`SprintModel`) | Task progress and efficiency, bug rolls and debt, sprint start, planning cards and commit, Sprint Review and pay. |
 | Career | `scripts/core/career_model.gd` (`CareerModel`) | Quarter end, performance review, promotion and committee, burnout and skipped days, PIP, let-go and layoff, Fresh Start and New Game+, starting a job. |
+| Next step | `scripts/core/next_step.gd` (`NextStep`) | Which promotion requirement or state the hub's next-step strip shows, its words and what a tap opens (OIN-177). Reads only, no RNG. The order is `next_step_priority` in `balance.json`. The requirements come from `CareerModel.promotion_requirements()`, never from the saved checklist rows. |
 | Job market | `scripts/core/job_market.gd` (`JobMarket`) | Postings, interview odds and modifiers, the Job Board, interviews, offers, counter-offers and the employer switch. |
 | Action tray | `scripts/core/action_tray.gd` (`ActionTray`) | Which day/evening/weekend actions are offered (`available_actions`) and what each does (`act`). |
 | Events and content | `scripts/core/event_engine.gd`, `data/events/*.json`, `tools/validate_events.gd`, `tools/event_validator.gd` | Separable today. |

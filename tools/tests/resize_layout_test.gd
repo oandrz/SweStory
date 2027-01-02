@@ -63,6 +63,7 @@ func _ready() -> void:
 		_check_layout(hub, sz)
 		_check_cover(sz)
 		_check_office_fill(hub, "%dx%d" % [sz.x, sz.y])
+		_check_next_step(hub, "%dx%d" % [sz.x, sz.y])
 		_place_probes(probes)
 		await get_tree().process_frame
 		_check_taps(probes, sz)
@@ -111,6 +112,21 @@ func _check_office_fill(hub: Hub, tag: String) -> void:
 	check(hub.banners_at_bottom == (extra >= Hub.BANNERS_BOTTOM_EXTRA), tag + ": banners at bottom=%s with %d px spare" % [hub.banners_at_bottom, extra])
 
 
+## The next-step strip (OIN-177) ends on the office band's bottom edge, clear of the task card and
+## of the "You" marker, with a touch area that is big enough and stays on the office.
+func _check_next_step(hub: Hub, tag: String) -> void:
+	var band := hub.office_clip.get_global_rect()
+	var strip := hub.next_panel.get_global_rect()
+	var touch := hub.next_btn.get_global_rect()
+	check(strip.size == Vector2(OfficeView.W, Hub.NEXT_SIZE_Y), tag + ": next-step strip is %s" % strip.size)
+	check(absf(strip.end.y - band.end.y) < 0.5 and absf(strip.get_center().x - band.get_center().x) <= 1.0, tag + ": next-step strip %s isn't at the bottom of the band %s" % [strip, band])
+	check(not strip.intersects(hub.task_card.get_global_rect()), tag + ": next-step strip covers the task card")
+	check(touch.size.y >= UIKit.TOUCH and touch.encloses(strip) and band.encloses(touch), tag + ": next-step touch area is %s" % touch)
+	var you := hub.office.player_marker
+	var marker := you.get_global_transform() * you.get_rect()
+	check(not strip.intersects(marker), tag + ": next-step strip %s covers the You marker %s" % [strip, marker])
+
+
 ## Rug cells below the office rows (the lounge rug), counted in the office floor.
 func _lounge_rug_cells(office: OfficeView) -> int:
 	var n := 0
@@ -135,8 +151,8 @@ func _check_lounge_threshold(hub: Hub) -> void:
 	hub._layout_office()
 
 
-## With both banners on, they sit at the bottom of the band at 32 px spare (clear of the
-## wall and build light) and at the top at 31. Bottom placement follows the banner count.
+## With both banners on, they sit on the next-step strip at the bottom of the band at 46 px spare
+## (clear of the wall and build light) and at the top at 45. Bottom placement follows the count.
 func _check_banner_placement(hub: Hub) -> void:
 	var sim := hub.sim
 	var money: float = sim.st.stats.money
@@ -147,7 +163,7 @@ func _check_banner_placement(hub: Hub) -> void:
 	await get_tree().process_frame
 	check(hub.banners.get_child_count() == 2, "want two banners (overdrawn, on call), got %d" % hub.banners.get_child_count())
 	var w := hub.office_clip.size.x
-	for step in [[32, true], [31, false], [32, true]]:
+	for step in [[46, true], [45, false], [46, true]]:
 		hub.office_clip.size = Vector2(w, OfficeView.H + step[0])
 		await get_tree().process_frame
 		var band := hub.office_clip.get_global_rect()
@@ -156,13 +172,15 @@ func _check_banner_placement(hub: Hub) -> void:
 		check(hub.banners_at_bottom == step[1], tag + ": at bottom=%s, want %s" % [hub.banners_at_bottom, step[1]])
 		check(b.size.y >= 24, tag + ": stack is %d px tall, want both banners" % b.size.y)
 		if step[1]:
-			check(absf(b.end.y - band.end.y) < 0.5, tag + ": stack ends at y=%d, band at %d" % [b.end.y, band.end.y])
+			var strip := hub.next_panel.get_global_rect()
+			check(absf(b.end.y - strip.position.y) < 0.5, tag + ": stack ends at y=%d, next-step strip starts at %d" % [b.end.y, strip.position.y])
 			var light := hub.office.build_light
 			var light_y := hub.office.global_position.y + light.position.y
 			check(b.position.y > light_y, tag + ": stack top %d covers the build light at %d" % [b.position.y, light_y])
 		else:
 			check(absf(b.position.y - band.position.y) < 0.5, tag + ": stack starts at y=%d, band at %d" % [b.position.y, band.position.y])
-	# One banner gone: the stack shrinks and still ends on the band's bottom edge.
+		check(not b.intersects(hub.next_panel.get_global_rect()), tag + ": stack covers the next-step strip")
+	# One banner gone: the stack shrinks and still ends on the next-step strip.
 	hub.office_clip.size = Vector2(w, OfficeView.H + 120)
 	sim.st.job.oncall_this_week = false
 	hub.refresh()
@@ -170,7 +188,7 @@ func _check_banner_placement(hub: Hub) -> void:
 		await get_tree().process_frame
 	var band := hub.office_clip.get_global_rect()
 	var b := hub.banners.get_global_rect()
-	check(b.size.y < 24 and absf(b.end.y - band.end.y) < 0.5, "one banner at the bottom: stack %s, band ends at %d" % [b, band.end.y])
+	check(b.size.y < 24 and absf(b.end.y - (band.end.y - Hub.NEXT_SIZE_Y)) < 0.5, "one banner at the bottom: stack %s, band ends at %d" % [b, band.end.y])
 	sim.st.stats.money = money
 	sim.st.job.oncall_this_week = oncall
 	hub.refresh()

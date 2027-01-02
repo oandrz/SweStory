@@ -129,37 +129,69 @@ func _apply_rating(r: Dictionary) -> void:
 		"rep": float(info.rep), "checklist": promotion_checklist(), "committee": promotion_committee_row(), "level": sim.level()})
 
 
-## Promotion requirements as a checklist [{label, met}] (GDD 3.4 review screen, 3.5).
-func promotion_checklist() -> Array:
+## What the next level asks for, in numbers (GDD 3.5): [{key, goal, need, have, met}], or [] at the
+## top level. Skills add {skill, xp_left}, ratings add {rating, of_last}. `goal` tells rows apart.
+## The checklist and the next-step strip both come from this. Never put these rows in a saved card.
+func promotion_requirements() -> Array:
 	var out: Array = []
 	if st.job.is_empty() or sim.level() >= int(D.b("max_level")):
 		return out
 	var req: Dictionary = D.b("promotion.requirements").get(str(sim.level()), {})
-	var need_q := int(D.level_info(sim.level()).min_quarters) + int(sim.employer().get("promo_quarters_mod", 0))
-	need_q = maxi(need_q, 1)
-	out.append({"key": "quarters", "label": D.s("promo.checklist.quarters") % [need_q, int(st.job.quarters_at_level)],
-		"met": int(st.job.quarters_at_level) >= need_q})
+	out.append({"key": "quarters", "need": _quarters_needed(), "have": int(st.job.quarters_at_level)})
 	for s in req.get("skills", {}):
-		var need := int(req.skills[s])
-		out.append({"key": "skill", "label": D.s("promo.checklist.skill") % [D.s("skills." + s), need, sim.skill(s)], "met": sim.skill(s) >= need})
+		out.append({"key": "skill", "goal": "skill " + s, "skill": s, "need": int(req.skills[s]), "have": sim.skill(s),
+			"xp_left": _xp_left(s, int(req.skills[s]))})
 	if req.has("ratings"):
 		var rr: Dictionary = req.ratings
 		var hist: Array = st.job.rating_history
-		var last: Array = hist.slice(maxi(0, hist.size() - int(rr.of_last)))
 		var good := 0
-		for x in last:
+		for x in hist.slice(maxi(0, hist.size() - int(rr.of_last))):
 			if Sim.RATING_ORDER.find(x) >= Sim.RATING_ORDER.find(rr.min):
 				good += 1
-		var rname: String = rating_info(rr.min).name
-		var lbl: String = (D.s("promo.checklist.last_rating") % rname) if int(rr.of_last) == 1 else (D.s("promo.checklist.ratings") % [int(rr.need), int(rr.of_last), rname])
-		out.append({"key": "ratings", "label": lbl, "met": good >= int(rr.need)})
+		out.append({"key": "ratings", "need": int(rr.need), "have": good, "of_last": int(rr.of_last), "rating": rating_info(rr.min).name})
 	if req.has("rep"):
-		out.append({"key": "rep", "label": D.s("promo.checklist.rep") % [int(req.rep), int(sim.rep())], "met": sim.rep() >= float(req.rep)})
+		out.append({"key": "rep", "need": float(req.rep), "have": sim.rep()})
 	if req.has("oncall_weeks"):
-		out.append({"key": "oncall", "label": D.s("promo.checklist.oncall"), "met": int(st.career.oncall_weeks) >= int(req.oncall_weeks)})
+		out.append({"key": "oncall", "need": int(req.oncall_weeks), "have": int(st.career.oncall_weeks)})
 	if req.get("staff_project", false):
-		out.append({"key": "staff", "label": D.s("promo.checklist.staff"), "met": bool(st.career.staff_project_done)})
+		out.append({"key": "staff", "need": 1, "have": 1 if st.career.staff_project_done else 0})
+	for r in out:
+		r.met = r.have >= r.need
+		r.goal = r.get("goal", r.key)
 	return out
+
+
+func _quarters_needed() -> int:
+	return maxi(int(D.level_info(sim.level()).min_quarters) + int(sim.employer().get("promo_quarters_mod", 0)), 1)
+
+
+func _xp_left(s: String, need: int) -> float:
+	var left := -float(st.skills[s].xp)
+	for lvl in range(sim.skill(s), need):
+		left += sim.xp_to_next(lvl)
+	return maxf(left, 0.0)
+
+
+## Promotion requirements as a checklist [{key, label, met}] (GDD 3.4 review screen, 3.5). The review
+## card keeps these rows in the save, so a new field here is a save change (ARCHITECTURE.md §7).
+func promotion_checklist() -> Array:
+	return promotion_requirements().map(func(r: Dictionary) -> Dictionary:
+		return {"key": r.key, "label": _checklist_label(r), "met": r.met})
+
+
+func _checklist_label(r: Dictionary) -> String:
+	match r.key:
+		"quarters":
+			return D.s("promo.checklist.quarters" if r.need == 1 else "promo.checklist.quarters_plural") % [int(r.need), int(r.have)]
+		"skill":
+			return D.s("promo.checklist.skill") % [D.s("skills." + r.skill), int(r.need), int(r.have)]
+		"ratings":
+			if int(r.of_last) == 1:
+				return D.s("promo.checklist.last_rating") % String(r.rating)
+			return D.s("promo.checklist.ratings") % [int(r.need), String(r.rating), int(r.of_last), int(r.have)]
+		"rep":
+			return D.s("promo.checklist.rep") % [int(r.need), int(r.have)]
+	return D.s("promo.checklist." + String(r.key))
 
 
 func _promotion_check() -> bool:
@@ -192,13 +224,12 @@ func promotion_committee_chance(extra_q := 0) -> float:
 	var ch = D.balance.get("promotion", {}).get("chance")
 	if not ch is Dictionary or st.job.is_empty():
 		return 1.0
-	var need_q := maxi(int(D.level_info(sim.level()).min_quarters) + int(sim.employer().get("promo_quarters_mod", 0)), 1)
 	var hist: Array = st.job.rating_history
 	var outstanding := 0
 	for x in hist.slice(maxi(0, hist.size() - 3)):
 		if x == "outstanding":
 			outstanding += 1
-	var extra := maxi(0, int(st.job.quarters_at_level) + extra_q - need_q)
+	var extra := maxi(0, int(st.job.quarters_at_level) + extra_q - _quarters_needed())
 	var c := float(ch.base.get(str(sim.level()), 1.0)) + float(ch.per_outstanding) * outstanding + float(ch.per_extra_quarter) * extra
 	return clampf(c, 0.0, 1.0)
 
@@ -274,7 +305,7 @@ func _pip_review() -> void:
 	var sp: Dictionary = st.sprint
 	var p: Dictionary = D.b("pip")
 	var escapes := float(st.quarter_counters.escaped_bugs) - float(sp.get("pip_escapes_start", 0))
-	var pass_deliver := float(sp.delivered) >= float(sp.capacity) * float(p.deliver_ratio) - 0.001
+	var pass_deliver := float(sp.delivered) >= pip_points_goal() - 0.001
 	var pass_feature := float(sp.feature_delivered) >= float(sp.delivered) * float(p.feature_share) - 0.001
 	var pass_bugs := escapes <= float(p.max_escapes)
 	st.job.pip = {"active": false, "goals": []}
@@ -294,16 +325,27 @@ func quality_scaled_text(b: Dictionary) -> String:
 	return D.s("perf.quality_scaled") % [int(round(float(b.quality_raw))), pct, int(round(float(b.quality)))]
 
 
+## In the performance plan's sprint. `pip_sprint` alone stays true after that sprint's review, and
+## `pip.active` alone is also true in the days before it starts.
+func on_performance_plan() -> bool:
+	return sim.employed() and bool(st.job.pip.active) and bool(st.sprint.active) and bool(st.sprint.pip_sprint)
+
+
+## The points to finish in the performance plan's sprint. The review passes at this exact number;
+## the standup and the next-step strip show it rounded up.
+func pip_points_goal() -> float:
+	return float(st.sprint.capacity) * float(D.b("pip.deliver_ratio"))
+
+
 ## OIN-67: the line at the top of the standup during a PIP sprint, or "" outside one. A PIP is
 ## one sprint (GDD 3.9); the target is the pass check in _pip_review, rounded up to whole points.
 func pip_standup_line() -> String:
-	if not bool(st.job.pip.get("active", false)) or not bool(st.sprint.get("active", false)) \
-			or not bool(st.sprint.get("pip_sprint", false)):
+	if not on_performance_plan():
 		return ""
 	var p: Dictionary = D.b("pip")
 	var week := (sim.sprint_day() - 1) / Sim.WEEK_DAYS + 1
 	var weeks := Sim.SPRINT_DAYS / Sim.WEEK_DAYS
-	var pts := int(ceil(float(st.sprint.capacity) * float(p.deliver_ratio) - 0.001))
+	var pts := int(ceil(pip_points_goal() - 0.001))
 	return D.s("standup.pip_line") % [week, weeks, pts, int(p.max_escapes)]
 
 
