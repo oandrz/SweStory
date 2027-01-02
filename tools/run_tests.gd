@@ -49,6 +49,10 @@ func _init() -> void:
 	test_oin178_pip_review()
 	test_oin178_pip_help_and_banner()
 	test_oin178_migrate_pip()
+	test_oin213_recovery_and_welcome_back()
+	test_oin213_light_day_targets()
+	test_oin213_light_day_edges()
+	test_oin213_migrate_3_to_4()
 	test_oin178_pip_review_fixes()
 	test_save_version_refused()
 	test_oin75_choices_reordered()
@@ -907,7 +911,14 @@ func test_save_v2_from_0_1_8() -> void:
 	want.career.stress_warned = false
 	want.job.low_streak = 0
 	want.job.pip = {"active": false, "extensions": 0}
-	check(Sim.save_json(sim.to_save()) == Sim.save_json(Sim.normalize(want)), "save_v2: load -> save changed more than the v3 step adds")
+	# And what the v3 -> v4 step adds (OIN-213).
+	want.employment.light_days_left = 0
+	want.employment.light_kind = ""
+	want.employment.return_card = ""
+	want.sprint.light_days = 0
+	want.quarter_counters.light_days = 0
+	want.day_state.light_counted = false
+	check(Sim.save_json(sim.to_save()) == Sim.save_json(Sim.normalize(want)), "save_v2: load -> save changed more than the v3 and v4 steps add")
 	check(sim.current_modal().get("type") == "event" and sim.current_modal().get("id") == "EV_DL_SCOPE_CREEP", "save_v2: open event card lost")
 	_check_step(sim, "Next: raise Communication to 3 - now 2", "save_v2")
 	var day0 := int(sim.st.day)
@@ -924,7 +935,7 @@ func test_oin178_migrate_2_to_3() -> void:
 	var d := load_fixture("save_v2.json")
 	var sim := Sim.new(data)
 	check(sim.load_save(d), "v3: save_v2 did not load")
-	check(int(sim.st.version) == 3 and int(sim.st.sprint.away_days) == 0 and int(sim.st.quarter_counters.away_days) == 0
+	check(int(sim.st.version) == Sim.SAVE_VERSION and int(sim.st.sprint.away_days) == 0 and int(sim.st.quarter_counters.away_days) == 0
 		and not bool(sim.st.day_state.away_counted) and int(sim.st.sprint.away_precut) == 0, "v3: wrong new fields")
 	# A burnout running in an old save: the old rule already cut this sprint's plan for its
 	# remaining days (away_precut), only if it began in this sprint, and not twice for a day
@@ -985,9 +996,197 @@ func test_oin178_migrate_2_to_3() -> void:
 	w2.event_state.limits["EV_WB_BURNOUT_WARNING"] = {"count": 1, "period": "q%d" % (int(w2.day) / 30 - 1)}
 	var sw2 := Sim.new(data)
 	check(sw2.load_save(w2) and not bool(sw2.st.career.stress_warned), "v3: a warning from an earlier quarter counted as shown")
-	# A v3 save loads as it is.
+	# A current save loads as it is.
 	var again := Sim.new(data)
-	check(again.load_save(JSON.parse_string(Sim.save_json(sim.to_save()))) and int(again.st.version) == 3, "v3: a v3 save did not load")
+	check(again.load_save(JSON.parse_string(Sim.save_json(sim.to_save()))) and int(again.st.version) == Sim.SAVE_VERSION, "v3: a current save did not load")
+
+
+## OIN-213: plays until `until` returns true, or `max_steps`. Returns each new card, in order.
+func _cards_until(sim: Sim, bot: BalancedBot, until: Callable, max_steps := 3000) -> Array:
+	var seen: Array = []
+	var last = null
+	for i in max_steps:
+		var m := sim.current_modal()
+		if not m.is_empty() and not is_same(m, last):
+			seen.append(m)
+		last = m if not m.is_empty() else null
+		if until.call(seen):
+			break
+		if not bot.step():
+			break
+	return seen
+
+
+## OIN-213 (fairness text sections 6 and 9): Stress falls evenly over the leave to the same end
+## value on the same day, the away card shows it, and the morning after the leave a Welcome back
+## card comes before the standup, with light days and one meeting fewer a week.
+func test_oin213_recovery_and_welcome_back() -> void:
+	for kind in ["burnout", "extended"]:
+		var sim := _at_turn(71, 0, "block_action")
+		var bot := BalancedBot.new(sim, "balanced", 71)
+		var base_meetings := sim.meetings_per_week()
+		if kind == "extended":
+			sim.st.quarter_counters.burnouts = 1
+		sim.debug_burnout()
+		var days := int(data.b("burnout.extended_days" if kind == "extended" else "burnout.days"))
+		var target := float(data.b("burnout.extended_stress_after" if kind == "extended" else "burnout.stress_after"))
+		var light := int(data.b("leave.light_days_extended" if kind == "extended" else "leave.light_days"))
+		check(String(sim.st.employment.skip_kind) == kind and int(sim.st.employment.skip_days_left) == days, "%s: did not start" % kind)
+		var cards := _cards_until(sim, bot, func(seen): return not seen.is_empty() and String(seen[-1].type) == "standup")
+		var aways: Array = cards.filter(func(m): return m.type == "away")
+		check(aways.size() == days, "%s: %d away cards, want %d" % [kind, aways.size(), days])
+		# An even step from 100 on day 1, never up, and the usual value on the last day. (A weekend
+		# in between can move Stress; the steps after it even that out.)
+		var ok := aways.size() == days and int(aways[0].stress) == roundi(100.0 - (100.0 - target) / days) and int(aways[-1].stress) == roundi(target)
+		for i in range(1, aways.size()):
+			ok = ok and int(aways[i].stress) <= int(aways[i - 1].stress)
+		check(ok, "%s: away card Stress %s" % [kind, str(aways.map(func(m): return int(m.stress)))])
+		var i_back := -1
+		var i_away := -1
+		for i in cards.size():
+			if cards[i].type == "info" and String(cards[i].get("title", "")) == data.s("career.return_title"):
+				i_back = i
+			if cards[i].type == "away":
+				i_away = i
+		check(i_back > i_away and i_back < cards.size() - 1, "%s: no Welcome back card between the leave and the standup" % kind)
+		if i_back < 0:
+			continue
+		var c: Dictionary = cards[i_back]
+		check(String(c.text) == data.s("career.return_text") % light and String(c.tip) == data.s("career.return_tip")
+			and String(c.tip_label) == data.s("career.return_label"), "%s: Welcome back text: %s" % [kind, c.text])
+		check(int(sim.st.employment.light_days_left) == light - 1 and int(sim.st.sprint.light_days) >= 1, "%s: first light day not counted" % kind)
+		check(sim.stress() <= target + 15.0, "%s: Stress on return %.1f" % [kind, sim.stress()])
+		check(sim.meetings_per_week() == maxi(base_meetings - 1, int(data.b("meetings.min_per_week"))), "%s: no meeting fewer a week" % kind)
+		check(String(sim.st.employment.return_card) == "", "%s: card would show twice" % kind)
+		# The light days run out: the meeting goes back.
+		var light_left := func(_seen): return int(sim.st.employment.light_days_left) == 0 and String(sim.st.employment.light_kind) == ""
+		_cards_until(sim, bot, light_left, 8000)
+		check(sim.meetings_per_week() == base_meetings or int(sim.st.employment.skip_days_left) > 0, "%s: meeting not back after the light days" % kind)
+		check(not sim.st.meeting_mods.any(func(m): return String(m.get("source", "")) == "light"), "%s: light meeting change kept" % kind)
+		check_roundtrip(sim, "OIN-213 %s" % kind)
+
+
+## OIN-213 section 9: target_s = capacity x (10 - a_s - 0.5 x l_s) / 10, the plan the same, and the
+## quarter (30 - a_q - 0.5 x l_q) / 30 with l_q counting light days after a first burnout only.
+func test_oin213_light_day_targets() -> void:
+	var sim := _at_turn(72, 0, "block_action")
+	sim.st.sprint.capacity = 10.0
+	sim.st.sprint.committed = 12.0
+	sim.st.sprint.away_days = 2
+	sim.st.sprint.light_days = 3
+	check(is_equal_approx(sim.sprint_target(), 6.5) and is_equal_approx(sim.committed_target(), 7.8), "light days: sprint targets %.2f / %.2f" % [sim.sprint_target(), sim.committed_target()])
+	var pt := sim.planning_targets({"capacity": 10.0})
+	check(int(pt.about) == roundi(6.5), "light days: planning target %s" % [pt])
+	var qc: Dictionary = sim.st.quarter_counters
+	qc.leave_days = 3
+	qc.burnout_days = 1
+	qc.light_days = 4
+	check(is_equal_approx(sim.career_model.quarter_share(), 24.0 / 30.0), "light days: quarter share %.3f" % sim.career_model.quarter_share())
+	# Counting: after a first burnout a light day counts in the sprint and the quarter; after
+	# extended leave only in the sprint (extended leave doesn't lower the quarter target, OIN-203).
+	for kind in ["burnout", "extended"]:
+		sim = _at_turn(73, 0, "block_action")
+		sim.st.sprint.light_days = 0
+		sim.st.quarter_counters.light_days = 0
+		sim.career_model._start_light_days(kind)
+		sim.st.day_state.light_counted = false
+		sim.career_model._count_light_today()
+		var q_want := 1 if kind == "burnout" else 0
+		check(int(sim.st.sprint.light_days) == 1 and int(sim.st.quarter_counters.light_days) == q_want, "%s: light day counted %d / %d" % [kind, int(sim.st.sprint.light_days), int(sim.st.quarter_counters.light_days)])
+	# Without light days nothing changes from the OIN-178 numbers.
+	sim = _at_turn(74, 0, "block_action")
+	sim.st.sprint.capacity = 10.0
+	sim.st.sprint.away_days = 3
+	check(is_equal_approx(sim.sprint_target(), 7.0), "no light days: target changed")
+
+
+## OIN-213: a light day that becomes a day away is given back, a new burnout replaces the light
+## days, the card doesn't promise a meeting at the weekly minimum, and the job ending clears it all.
+func test_oin213_light_day_edges() -> void:
+	var sim := _at_turn(75, 0, "block_action")
+	sim.career_model._start_light_days("burnout")
+	sim.career_model._count_light_today()
+	check(int(sim.st.employment.light_days_left) == 4 and int(sim.st.sprint.light_days) == 1, "edges: light day not counted")
+	sim.events.apply_effects({"skip_days": {"n": 1, "start": "today", "kind": "sick"}}, {})
+	check(int(sim.st.employment.light_days_left) == 5 and int(sim.st.sprint.light_days) == 0 and int(sim.st.quarter_counters.light_days) == 0
+		and int(sim.st.sprint.away_days) == 1, "edges: a sick light day still counted as light")
+	# A new burnout on a light day: the day is away, not light, and the old light days go.
+	sim = _at_turn(76, 0, "block_end")
+	sim.career_model._start_light_days("burnout")
+	sim.career_model._count_light_today()
+	sim.st.stats.stress = 100.0
+	sim._end_of_block_checks()
+	check(int(sim.st.employment.light_days_left) == 0 and String(sim.st.employment.light_kind) == "" and int(sim.st.sprint.light_days) == 0
+		and int(sim.st.quarter_counters.light_days) == 0 and String(sim.st.employment.return_card) == "", "edges: burnout on a light day kept light days")
+	check(not sim.st.meeting_mods.any(func(m): return String(m.get("source", "")) == "light"), "edges: burnout kept the light meeting change")
+	# Returning midweek: one of this week's meetings still to come is dropped.
+	sim = _at_turn(77, 0, "block_action")
+	sim.st.day = 5 * (int(sim.st.day) / 5 + 1) + 1  # a Tuesday
+	var before := sim.meetings_per_week()
+	var slots: Array = ["%d:0" % int(sim.st.day)]
+	for i in before - 1:
+		slots.append("%d:%d" % [int(sim.st.day) + 1 + i / 2, i % 2])
+	sim.st.job.meeting_slots = slots.duplicate()
+	sim.career_model._start_light_days("burnout")
+	check(before > int(data.b("meetings.min_per_week")), "edges: test needs a week above the meeting minimum")
+	check(sim.st.job.meeting_slots.size() == before - 1 and sim.st.job.meeting_slots.has(slots[0]) and not sim.st.job.meeting_slots.has(slots[-1]),
+		"edges: midweek return did not drop one meeting still to come: %s" % [sim.st.job.meeting_slots])
+	# At the weekly minimum: the card says so instead.
+	sim = _at_turn(78, 0, "block_action")
+	sim.st.meeting_mods.append({"value": -20, "until_day": -1})
+	sim.career_model._start_light_days("burnout")
+	check(String(sim.st.employment.return_card) == "career.return_text_no_meeting", "edges: card promises a meeting at the minimum")
+	sim.st.modals = [{"type": "planning", "cards": [], "carry_points": 0.0, "capacity": 9.0}]
+	sim.career_model._welcome_back_card()
+	check(sim.st.modals.size() == 2 and String(sim.st.modals[0].get("title", "")) == data.s("career.return_title")
+		and String(sim.st.modals[0].text) == data.s("career.return_text_no_meeting") % int(data.b("leave.light_days")),
+		"edges: Welcome back not before sprint planning")
+	# Job ends: light days go with it.
+	sim.career_model._become_unemployed()
+	check(int(sim.st.employment.light_days_left) == 0 and String(sim.st.employment.return_card) == ""
+		and not sim.st.meeting_mods.any(func(m): return String(m.get("source", "")) == "light"), "edges: light days kept after the job ended")
+	# No Stress line on other away cards.
+	sim = _at_turn(79, 0, "block_action")
+	sim.events.apply_effects({"skip_days": {"n": 2, "start": "tomorrow", "kind": "pto"}}, {})
+	sim.st.modals = []
+	sim.st.stage = "day_start"
+	var s0 := sim.stress()
+	sim._day_start()
+	var aw: Dictionary = sim.current_modal()
+	check(aw.get("type") == "away" and int(aw.stress) == -1 and is_equal_approx(sim.stress(), s0), "edges: a day off shows or moves Stress")
+
+
+## OIN-213: a real v3 save (tools/dev/make_save_fixture.gd on 016c48f + OIN-183), in a burnout
+## on its second day with the away card open and Stress still at 100. It gains only the v4 fields,
+## Stress then falls to the usual value on the last day, and the light days and card follow.
+func test_oin213_migrate_3_to_4() -> void:
+	var d := load_fixture("save_v3.json")
+	check(int(d.get("version", 0)) == 3 and String(d.employment.skip_kind) == "burnout" and int(d.employment.skip_days_left) == 2
+		and d.modals.size() == 1 and String(d.modals[0].type) == "away", "save_v3: not a v3 save in a burnout")
+	var sim := Sim.new(data)
+	if not sim.load_save(d):
+		check(false, "save_v3 did not load")
+		return
+	var want := d.duplicate(true)
+	want.version = Sim.SAVE_VERSION
+	want.employment.light_days_left = 0
+	want.employment.light_kind = ""
+	want.employment.return_card = ""
+	want.sprint.light_days = 0
+	want.quarter_counters.light_days = 0
+	want.day_state.light_counted = false
+	want.modals[0].stress = -1
+	check(Sim.save_json(sim.to_save()) == Sim.save_json(Sim.normalize(want)), "save_v3: load -> save changed more than the v4 step adds")
+	var bot := BalancedBot.new(sim, "balanced", 1078)
+	var cards := _cards_until(sim, bot, func(seen): return not seen.is_empty() and String(seen[-1].type) == "standup")
+	var aways: Array = cards.filter(func(m): return m.type == "away")
+	check(cards.size() >= 1 and int(cards[0].get("stress", 0)) == -1, "save_v3: the open away card gained a Stress line")
+	check(aways.size() == 2 and int(aways[-1].stress) == int(data.b("burnout.stress_after")), "save_v3: last leave day Stress %s" % str(aways.map(func(m): return m.get("stress"))))
+	var back: Array = cards.filter(func(m): return m.type == "info" and String(m.get("title", "")) == data.s("career.return_title"))
+	check(back.size() == 1 and int(sim.st.employment.light_days_left) == int(data.b("leave.light_days")) - 1, "save_v3: no light days after the burnout")
+	var day0 := int(sim.st.day)
+	check(play_days(sim, bot, 15) and int(sim.st.day) >= day0 + 15, "save_v3: did not play on")
+	check_roundtrip(sim, "save_v3 after 15 days")
 
 
 ## A fresh sim at the start of a workday turn with no cards up, for the OIN-178 tests.
