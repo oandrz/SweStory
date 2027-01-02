@@ -6,6 +6,15 @@
 - All sprites, tiles, UI, and the **Desk 9** bitmap fonts are **original**. They are drawn from code by `art/tools/gen_art_v2.py` and `art/tools/export_pack.py` (pure Python 3 stdlib). No third-party images, fonts or traced references are used.
 - Ownership: project-owned original work, for use in SWEStory.
 
+Later additions, same source, licence and ownership:
+
+| File | Source |
+|---|---|
+| `art/ui/icons/icon_rep_16.png` | `art/tools/gen_art_v2.py`, `ICONS["rep"]` (Reputation, thumbs-up; OIN-167, pack 1.2.0) |
+| `art/ui/icons/icon_stress_16.png` | `art/tools/gen_art_v2.py`, `ICONS["stress"]` (Stress, storm cloud; OIN-167, pack 1.2.0) |
+| `art/ui/icons/icon_pager_16.png` | `art/tools/gen_art_v2.py`, `ICONS["pager"]` (on call, pager; OIN-167, pack 1.2.0) |
+| `docs/art_reference/icons_oin167_compare.png` | `art/tools/preview_icons_oin167.py` (review sheet, not used in game) |
+
 ## Placeholder art in code
 - `scripts/ui/cat_sprite.gd`: a 12×9 pixel pattern for Null the cat, drawn in code by the Game Engineer using the art pack palette. It's original and temporary until the cat sprite from the art list arrives.
 - Event-card portraits are crops of the art pack character sheets (see above). Nothing new is added.

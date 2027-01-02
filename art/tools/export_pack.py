@@ -99,13 +99,18 @@ save(cv, f"props/prop_build_light_{w}x{h}_f2.png", "sprite_strip", notes="Wall-m
      frames={"cell": [w, h], "hframes": 2, "names": ["passing", "failing"]})
 
 # ---------------- UI icons
+ICON_NOTES = {
+    "rep": "OIN-167. Reputation (how the team sees you): thumbs-up. Reads at 11x11 on dark and cream.",
+    "stress": "OIN-167. Stress: storm cloud with a red bolt. Reads at 11x11 on dark and cream.",
+    "pager": "OIN-167. On call this week: pager with a red light. Reads at 11x11 on dark and cream.",
+}
 icons = g.Canvas(16 * len(g.ICON_ORDER), 16)
 for i, n in enumerate(g.ICON_ORDER):
     ic = g.icon(n)
-    save(ic, f"ui/icons/icon_{n}_16.png", "ui_icon")
+    save(ic, f"ui/icons/icon_{n}_16.png", "ui_icon", notes=ICON_NOTES.get(n, ""))
     icons.blit(ic, i * 16, 0)
 save(icons, "ui/icons/icons_atlas_16.png", "ui_icon_atlas", frames={"cell": [16, 16], "hframes": len(g.ICON_ORDER), "names": g.ICON_ORDER},
-     notes="money=coin, energy=bolt, calendar, code=work/coding skill, social, heart=mood, star=XP/learning.")
+     notes="money=coin, energy=bolt, calendar, code=work/coding skill, social, heart=mood, star=XP/learning, rep=reputation, stress, pager=on call.")
 
 # ---------------- UI chips, marker, bars, panels
 for k in ("done", "stuck", "idle", "hire"):
@@ -193,7 +198,7 @@ build_font(False); build_font(True)
 
 # ---------------- manifest
 with open(os.path.join(ROOT, "manifest.json"), "w") as f:
-    json.dump({"pack": "swestory_art", "version": "1.1.0", "style": "art-style-guide v2 (approved)",
+    json.dump({"pack": "swestory_art", "version": "1.2.0", "style": "art-style-guide v2 (approved)",
                "base_viewport": [270, 480], "tile_size": 16, "palette": "palette/palette_cozy32_v2_32x1.png",
                "import": {"filter": "nearest", "mipmaps": False, "compress": "lossless"}, "assets": MANIFEST}, f, indent=1)
 
@@ -211,6 +216,9 @@ md = ["# SWEStory starter art pack — manifest", "",
       "- So the ink sits in the top 9 rows of a 13 px line, and centring a Label vertically puts caps **2 px high**. For single-line text in a chip or button, either place the Label with top alignment at the mock's cap-top offset, or give the stylebox `content_margin_top` 2 px more than `content_margin_bottom`.",
       "- Mock cap-top offsets: level chip (15 px tall) +3; Expand button (17 px) +4; bottom buttons +25 below the button top.",
       "- Width: Godot's string width = `text_width()` in gen_art_v2.py + 1 (Godot counts the trailing 1 px advance). Mocks use the inked width.", "",
+      "## Changes in 1.2.0",
+      "- New icons (OIN-167): `icon_rep_16` (Reputation, thumbs-up), `icon_stress_16` (Stress, storm cloud), `icon_pager_16` (on call, pager). Until now Reputation and Stress reused the heart and on call reused the Energy bolt. They are also appended to `icons_atlas_16` (cells 7-9); earlier cells keep their positions.",
+      "- All three are drawn so they still read when rich text shrinks them to 11x11.", "",
       "## Changes in 1.1.0",
       "- `floor_concrete_tape`: unchanged. The reference mock now phases its stripes from world x, so it matches the tiled engine result.",
       "- New: `bar_frame_small_8x5` + `bar_fill_task_6x3` (20x5 worker task bar), `bar_ticks_energy_seg10_40x7` (segmented 10-pip energy bar).",
@@ -235,7 +243,7 @@ md += ["", "## MVP coverage (career prototype brief)",
        "- Office tiles ✔ (floor ×2, wall shadow, rug, kitchen, concrete, tape, wall upper/lower)",
        "- Desk / computer / furniture ✔ (desk, standing desk, chairs, laptops ×3, monitors ×2, keyboard, 30+ props)",
        "- Player with idle / walk (4 dirs via flip) / typing ✔; 3 coworkers ✔ (same layout)",
-       "- Core UI icons ✔ money, energy, calendar, code skill, social, mood, XP; plus panels, bars, chips, 'You' marker, emotes, code fx, font",
+       "- Core UI icons ✔ money, energy, calendar, code skill, social, mood, XP, reputation, stress, on call; plus panels, bars, chips, 'You' marker, emotes, code fx, font",
        "",
        "**Pending the game design document:** screen-specific UI (job board, shop, calendar view, menus), extra stats icons, and office-upgrade tiers. These will be added as a follow-up once the design doc is approved.",
        "", "Regenerate everything with `python3 tools/export_pack.py` (pure Python 3, no dependencies)."]

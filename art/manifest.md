@@ -16,6 +16,10 @@ Approved style: `art-style-guide` v2. All art is original and code-drawn (protot
 - Mock cap-top offsets: level chip (15 px tall) +3; Expand button (17 px) +4; bottom buttons +25 below the button top.
 - Width: Godot's string width = `text_width()` in gen_art_v2.py + 1 (Godot counts the trailing 1 px advance). Mocks use the inked width.
 
+## Changes in 1.2.0
+- New icons (OIN-167): `icon_rep_16` (Reputation, thumbs-up), `icon_stress_16` (Stress, storm cloud), `icon_pager_16` (on call, pager). Until now Reputation and Stress reused the heart and on call reused the Energy bolt. They are also appended to `icons_atlas_16` (cells 7-9); earlier cells keep their positions.
+- All three are drawn so they still read when rich text shrinks them to 11x11.
+
 ## Changes in 1.1.0
 - `floor_concrete_tape`: unchanged. The reference mock now phases its stripes from world x, so it matches the tiled engine result.
 - New: `bar_frame_small_8x5` + `bar_fill_task_6x3` (20x5 worker task bar), `bar_ticks_energy_seg10_40x7` (segmented 10-pip energy bar).
@@ -74,7 +78,10 @@ Approved style: `art-style-guide` v2. All art is original and code-drawn (protot
 | `ui/icons/icon_social_16.png` | 16×16 |  |  |
 | `ui/icons/icon_heart_16.png` | 16×16 |  |  |
 | `ui/icons/icon_star_16.png` | 16×16 |  |  |
-| `ui/icons/icons_atlas_16.png` | 112×16 | cell 16×16 ×7 (money, energy, calendar, code, social, heart, star) | money=coin, energy=bolt, calendar, code=work/coding skill, social, heart=mood, star=XP/learning. |
+| `ui/icons/icon_rep_16.png` | 16×16 |  | OIN-167. Reputation (how the team sees you): thumbs-up. Reads at 11x11 on dark and cream. |
+| `ui/icons/icon_stress_16.png` | 16×16 |  | OIN-167. Stress: storm cloud with a red bolt. Reads at 11x11 on dark and cream. |
+| `ui/icons/icon_pager_16.png` | 16×16 |  | OIN-167. On call this week: pager with a red light. Reads at 11x11 on dark and cream. |
+| `ui/icons/icons_atlas_16.png` | 160×16 | cell 16×16 ×10 (money, energy, calendar, code, social, heart, star, rep, stress, pager) | money=coin, energy=bolt, calendar, code=work/coding skill, social, heart=mood, star=XP/learning, rep=reputation, stress, pager=on call. |
 | `ui/chips/chip_done_11x9.png` | 11×9 |  | Float over worker head (or empty desk for hire) only when relevant. |
 | `ui/chips/chip_stuck_11x9.png` | 11×9 |  | Float over worker head (or empty desk for hire) only when relevant. |
 | `ui/chips/chip_idle_11x9.png` | 11×9 |  | Float over worker head (or empty desk for hire) only when relevant. |
@@ -103,7 +110,7 @@ Approved style: `art-style-guide` v2. All art is original and code-drawn (protot
 - Office tiles ✔ (floor ×2, wall shadow, rug, kitchen, concrete, tape, wall upper/lower)
 - Desk / computer / furniture ✔ (desk, standing desk, chairs, laptops ×3, monitors ×2, keyboard, 30+ props)
 - Player with idle / walk (4 dirs via flip) / typing ✔; 3 coworkers ✔ (same layout)
-- Core UI icons ✔ money, energy, calendar, code skill, social, mood, XP; plus panels, bars, chips, 'You' marker, emotes, code fx, font
+- Core UI icons ✔ money, energy, calendar, code skill, social, mood, XP, reputation, stress, on call; plus panels, bars, chips, 'You' marker, emotes, code fx, font
 
 **Pending the game design document:** screen-specific UI (job board, shop, calendar view, menus), extra stats icons, and office-upgrade tiers. These will be added as a follow-up once the design doc is approved.
 

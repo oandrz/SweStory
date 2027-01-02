@@ -825,6 +825,24 @@ ICONS = {
     "calendar": ["................", ".....g....g.....", "..RRRgRRRRgRRR..", "..RRRRRRRRRRRR..", "..RRRRRRRRRRRR..", "..WWWWWWWWWWWW..",
                  "..WGWGWGWGWGWW..", "..WWWWWWWWWWWW..", "..WGWGWBBWGWGW..", "..WWWWWBBWWWWW..", "..WGWGWGWGWGWW..", "..WWWWWWWWWWWW..",
                  "..GGGGGGGGGGGG..", "................", "................", "................"],
+    # OIN-167. Each one must still read at 11x11: Godot's nearest filter keeps source rows/cols
+    # 0,2,3,5,6,8,9,10,12,13,15 and drops 1,4,7,11,14, so the key details sit on kept lines.
+    # rep = thumbs-up ("how the team sees you"). Not a heart or star (those mean mood and
+    # promotion), and not a speech bubble (that is already Social). Skin medium (N/D), so it
+    # does not look like the default player's hand (OIN-173).
+    "rep": ["................", "................", "........NN......", ".......NND......", ".......NND......", "......NNND......",
+            "..TT.NNNNNNNNN..", "..TTNNNNNNNNND..", "..TTNNNNNDDDDD..", "..TTNNNNNNNNND..", "..TTNNNNNDDDDD..", "..TTNNNNNNNNND..",
+            "..TTNNNNNNNND...", "..tt.DDDDDDDD...", "................", "................"],
+    # stress = storm cloud (two uneven lumps, flat base) with a red bolt that starts inside the
+    # cloud, off centre. Red, not the butter-yellow Energy bolt. (OIN-173: the old grey cap on a
+    # red stem read as a mushroom.)
+    "stress": ["................", "...GGG..........", "..GWWGG.GGG.....", "..GWGGGGGGGG....", ".GGGGGGGGGGGGG..", ".GWGGGGGGRRGGGG.",
+               ".GGGGGGGRRRGGGG.", ".GGGGGGRRRGGGGG.", ".GGGGGRRRRRGGGg.", "..ggggggRRRgggg.", "........RR......", ".......RRR......",
+               ".......RR.......", ".......x........", "................", "................"],
+    # pager = on call this week: wide teal pager, one line of text on a lime screen, red light on top.
+    "pager": ["................", "................", "................", "..........RR....", "..........RR....", "..TTTTTTTTTTTT..",
+              "..TtttttttttTT..", "..TtEEEEEEEtTT..", "..TtEKKEKKKtTT..", "..TtEEEEEEEtTT..", "..TttttttttTTT..", "..TTWWTWWTTTTT..",
+              "..tttttttttttt..", "................", "................", "................"],
 }
 
 
@@ -842,7 +860,8 @@ def icon(name):
     return Canvas(16, 16).grid(ICONS[name]).outline()
 
 
-ICON_ORDER = ["money", "energy", "calendar", "code", "social", "heart", "star"]
+# New icons go on the end so existing atlas cells keep their positions.
+ICON_ORDER = ["money", "energy", "calendar", "code", "social", "heart", "star", "rep", "stress", "pager"]
 
 
 def icon_small(name):
