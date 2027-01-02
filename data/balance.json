@@ -175,6 +175,7 @@
        "gate": {"delivery": 100, "collab_or_growth": 60}}
     ]
   },
+  "next_step_priority": ["skill", "staff_now", "rep", "ratings", "staff_plan", "oncall", "quarters"],
   "promotion": {
     "_doc": "GDD 3.5. Requirements to go from level N to N+1, keyed by N.",
     "salary_mult": 1.12,

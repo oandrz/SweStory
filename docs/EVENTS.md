@@ -25,7 +25,7 @@ This guide explains how to add or change an event in `data/events/*.json` withou
 
 A player can close the game with an event card open. The save keeps that card's button labels, and when it loads, the button the player taps is matched to the event's current choices **by its text**. If no choice has that text, the engine uses the button's position instead and logs a warning. Everything else, such as effects, chances and the event's own text, comes from the current data. Only what's printed on the buttons (label, skill check % and hint line) stays as it was saved.
 
-Source: `_tapped_choice_index()` at `engine:326-334`, called from `resolve_choice()` at `engine:295`. Deleted events: `drop_deleted_event_cards()` at `engine:340-345`, called from `load_save()` at `sim:147`. Chains to a deleted event are skipped at `engine:90-91`. Tests: `test_oin75_*` in `tools/run_tests.gd`.
+Source: `_tapped_choice_index()` at `engine:326-334`, called from `resolve_choice()` at `engine:295`. Deleted events: `drop_deleted_event_cards()` at `engine:340-345`, called from `load_save()` at `sim:149`. Chains to a deleted event are skipped at `engine:90-91`. Tests: `test_oin75_*` in `tools/run_tests.gd`.
 
 | Change to a shipped event | Safe for saves with that card open? |
 |---|---|
@@ -74,7 +74,7 @@ Write numbers without quotes, here and in conditions, choices and effects. The v
 
 The validator checks every value against the tables below: calendar and level numbers must be whole and in range, other numbers must be numbers, and names must exist.
 
-Source: key list `engine:11-17`, values checked at `validator:409-513`. Implemented in `_cond()` at `engine:377-438`, one `match` arm per key in the order of the key list. Calendar sources: weekday is `sim:268` (0-based internally, so the engine adds 1 at `engine:385-386`), sprint day `sim:269`, quarter day `sim:270`. "Needs a sprint" is `engine:380`. `block` is `engine:387` with `Sim.BLOCK_NAMES` at `sim:23`. The evening never matches because the evening is its own stage (`sim:613-616`). Hooks `engine:28, 441-448`. At runtime an unknown key returns false with a warning (`engine:437-438`).
+Source: key list `engine:11-17`, values checked at `validator:409-513`. Implemented in `_cond()` at `engine:377-438`, one `match` arm per key in the order of the key list. Calendar sources: weekday is `sim:271` (0-based internally, so the engine adds 1 at `engine:385-386`), sprint day `sim:272`, quarter day `sim:273`. "Needs a sprint" is `engine:380`. `block` is `engine:387` with `Sim.BLOCK_NAMES` at `sim:23`. The evening never matches because the evening is its own stage (`sim:615-618`). Hooks `engine:28, 441-448`. At runtime an unknown key returns false with a warning (`engine:437-438`).
 
 ### Calendar
 
@@ -192,7 +192,7 @@ Source: `choice_view()` and the hint line `_choice_hint()` at `engine:221-283`, 
 
 ### 5.1 Order on a block start
 
-Source: `on_block_start()` at `engine:73-93`, called from `sim:605` for each work block. The evening is a separate stage (`sim:613-616`).
+Source: `on_block_start()` at `engine:73-93`, called from `sim:607` for each work block. The evening is a separate stage (`sim:615-618`).
 
 Events are considered at the start of each **work block** (morning, midday and afternoon on weekdays). They never roll in the evening, at the weekend, or on skipped days (PTO, sick days, conferences, burnout leave).
 
@@ -214,7 +214,7 @@ An event is eligible when it isn't on cooldown, hasn't hit its `limit` for the c
 
 ### 5.3 The random roll
 
-Source: `_random_roll()` at `engine:96-108` (the daily flag is reset at `sim:513`), `pick_random()` at `engine:111-137`, and `event_weight()` at `engine:140-149`.
+Source: `_random_roll()` at `engine:96-108` (the daily flag is reset at `sim:515`), `pick_random()` at `engine:111-137`, and `event_weight()` at `engine:140-149`.
 
 **Limit periods** (`period_key()` at `engine:190-196`). A new count starts when the key changes (`engine:204-211`):
 
@@ -236,7 +236,7 @@ Source: `_random_roll()` at `engine:96-108` (the daily flag is reset at `sim:513
 
 These are `scheduled: true` and are pushed by `sim.gd`:
 
-Source: `SCHEDULED_DAY_EVENTS` at `engine:33, 77-79` through `try_scheduled()` at `engine:169-174`, which checks eligibility. Burnout warning `sim:625`. Layoff `career_model:42` (`try_scheduled`) and `sim:903`. On-call `week_cycle:156` and `sim:927`. Counter-offer `job_market:204`. `push_event()` skips eligibility, and so does `debug_force_event()` at `sim:877-880`.
+Source: `SCHEDULED_DAY_EVENTS` at `engine:33, 77-79` through `try_scheduled()` at `engine:169-174`, which checks eligibility. Burnout warning `sim:627`. Layoff `career_model:42` (`try_scheduled`) and `sim:909`. On-call `week_cycle:156` and `sim:933`. Counter-offer `job_market:204`. `push_event()` skips eligibility, and so does `debug_force_event()` at `sim:883-886`.
 
 | Event | Trigger | Checks eligibility? |
 |---|---|---|
@@ -326,7 +326,7 @@ Nested effects (`on_complete`, `on_quarter_end_unfinished`, `forced_blocks.then`
 
 ### 7.3 Time and schedule
 
-Source: `engine:503-515`. `skip_days` `engine:504-505`, its kinds `engine:31`, titles `away` in `data/strings/en.json`, start and length `career_model:261-269`. `force_evening` actions `engine:32`, validated at `validator:659-677`. `forced_blocks` `engine:585-606` and its completion `action_tray:266-276`. Meetings `engine:609-632`. `modifier` `engine:523-529`. Only `modifier_mult("efficiency")` reads modifiers (`sim:386-390`, `sprint_model:72`). Modifier expiry `sim:702-705`. `extra_oncall_week` `engine:537-539`.
+Source: `engine:503-515`. `skip_days` `engine:504-505`, its kinds `engine:31`, titles `away` in `data/strings/en.json`, start and length `career_model:293-300`. `force_evening` actions `engine:32`, validated at `validator:659-677`. `forced_blocks` `engine:585-606` and its completion `action_tray:266-276`. Meetings `engine:609-632`. `modifier` `engine:523-529`. Only `modifier_mult("efficiency")` reads modifiers (`sim:388-392`, `sprint_model:72`). Modifier expiry `sim:704-707`. `extra_oncall_week` `engine:537-539`.
 
 | Key | Value | Effect |
 |---|---|---|
@@ -343,7 +343,7 @@ Source: `engine:503-515`. `skip_days` `engine:504-505`, its kinds `engine:31`, t
 
 ### 7.4 Career and story
 
-Source: flags `engine:454, 516-522`, with `set_flag` at `sim:378-379` and expiry at `sim:698-700`. `salary_mult` and `threshold_mod` `engine:540-543`. `open_screen` `engine:544-546`. `state` `engine:30, 547-551`, validated at `validator:585`. `chain` `engine:552`. `hook` `engine:29, 553, 634-641`, validated at `validator:586`.
+Source: flags `engine:454, 516-522`, with `set_flag` at `sim:380-381` and expiry at `sim:700-702`. `salary_mult` and `threshold_mod` `engine:540-543`. `open_screen` `engine:544-546`. `state` `engine:30, 547-551`, validated at `validator:585`. `chain` `engine:552`. `hook` `engine:29, 553, 634-641`, validated at `validator:586`.
 
 | Key | Value | Effect |
 |---|---|---|
@@ -401,7 +401,7 @@ Every number in `effects` must be inside its limit, so an event can't pay $50,00
 ### 8.1 Hooks
 A hook is a named piece of logic in code, for when the data can't express a rule. To add one, ask the events engineer.
 
-Source: condition hooks `engine:28, 441-448`, effect hooks `engine:29, 634-641`. Flags the simulation reads by name: `mentor` `sim:344`, `sprint_model:261, 374`, `ignored_warning` `career_model:83`, `heisenbug_open` `week_cycle:142`, `resume_ready` `job_market:25, 45`. States `engine:547-551`.
+Source: condition hooks `engine:28, 441-448`, effect hooks `engine:29, 634-641`. Flags the simulation reads by name: `mentor` `sim:346`, `sprint_model:261, 374`, `ignored_warning` `career_model:83`, `heisenbug_open` `week_cycle:142`, `resume_ready` `job_market:25, 45`. States `engine:547-551`.
 
 | Kind | Name | What it does |
 |---|---|---|
@@ -706,13 +706,13 @@ G24 was confirmed with a throwaway probe event (§12.2). The rest come from read
 
 ```
 G12 | validator gap  | scripts/core/data.gd:35-38; tools/event_validator.gd:57-58 | duplicate IDs are reported, but event_order holds the ID twice and events[] keeps the second copy, so the validator checks the second copy twice and the first never. data.gd is "Shared, change with care" | n | S
-G16 | engine feature | scripts/core/event_engine.gd:523-529; scripts/core/sim.gd:386-390; sprint_model.gd:72 | modifier.add is stored but never read, and only the efficiency stat is read. Since OIN-78 the validator rejects both as not implemented. Making them work needs sim.gd to read them, and waits until a design spec needs it | y | M
+G16 | engine feature | scripts/core/event_engine.gd:523-529; scripts/core/sim.gd:388-392; sprint_model.gd:72 | modifier.add is stored but never read, and only the efficiency stat is read. Since OIN-78 the validator rejects both as not implemented. Making them work needs sim.gd to read them, and waits until a design spec needs it | y | M
 G18 | docs           | scripts/core/event_engine.gd:81-92 | a chain whose target fails its conditions on the due morning is dropped, with no retry and no log line. Chains ignore cooldown and limit. Documented in §6. It only needs engine work if a spec asks for a retry | n | S
 G23 | content gap    | data/events/career.json | the EV_TEAM_* events (category team) are in career.json, which breaks the one-file-per-family rule. Moving them changes the roll order (§1), so the CTO and Game Designer should decide | n | S
 G24 | validator gap  | tools/event_validator.gd:275 | a choice with no text passes the validator, because a missing text is checked as an empty string. The card then errors when it opens. run_tests.gd catches it, so CI does fail, but with a confusing message | n | S
 G26 | validator gap  | tools/event_validator.gd:583 | clear_flags names aren't cross-checked. A typo leaves the flag set, so EV_DEBT_COMES_DUE and EV_TEAM_FAVOR_RETURNED, which rely on clearing their trigger, would keep firing | n | S
 G27 | validator gap  | tools/event_validator.gd:420-465 | contradictory conditions (level_min above level_max, weekday outside weekday_in) and thresholds a stat can't reach (stress_gte 150) still make a dead event | n | S
-G28 | content gap    | data/events/wellbeing.json EV_WB_SNIFFLES; scripts/core/career_model.gd:261-269 | the "Sick day" away screen never shows. EV_WB_SNIFFLES is the only event with kind "sick", and it skips 1 day starting today, which only uses up the rest of today. Fine if the outcome card is enough, otherwise it needs n: 2 or start: "tomorrow", which is a design call | n | S
+G28 | content gap    | data/events/wellbeing.json EV_WB_SNIFFLES; scripts/core/career_model.gd:293-300 | the "Sick day" away screen never shows. EV_WB_SNIFFLES is the only event with kind "sick", and it skips 1 day starting today, which only uses up the rest of today. Fine if the outcome card is enough, otherwise it needs n: 2 or start: "tomorrow", which is a design call | n | S
 ```
 
 G21 (queued cards resolved by choice position) was fixed in OIN-75. See §1.1. G1, G2, G3, G7, G10, G11 and G20 were fixed in OIN-77, and G4, G5, G6, G8, G9, G13, G14, G25 and the validator half of G16 in OIN-78. See §12.2. G19 (hints that hid mixed outcomes) was fixed in OIN-79. See §4.5. G15 (player-facing text in code), G17 (the unused `max_random_per_day` key) and G22 (the hard-coded event count) were fixed in OIN-80. See §7.3, §5.3 and §12.3.

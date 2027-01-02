@@ -48,6 +48,7 @@ func _ready() -> void:
 	await _check_cards()
 	await _check_trays()
 	await _check_hub()
+	await _check_next_step()
 	await _check_sheets()
 	await _check_that_the_check_works()
 	_finish()
@@ -203,6 +204,47 @@ func _check_hub() -> void:
 	hub.hide_tooltip()
 
 
+## Every line of the next-step strip (OIN-177) with its longest values, in the strip itself: 240 px
+## after the icon, one line, no wider than the strip. Then its toast and its long-press tips.
+func _check_next_step() -> void:
+	var skill := Data.s("skills.com")
+	var when := Data.s("next_step.when_weeks") % 6
+	var longest := {"skill": [skill, 10, 9], "rep": [100, 99], "rating_one": ["Exceeds"], "rating_many": ["Outstanding", 2, 3],
+		"rating_checkin": [], "oncall": [], "oncall_now": [], "staff_now": [7, 8], "staff_plan": [], "time": [5], "ready": [when],
+		"ready_committee": [when, 100], "away": [1], "away_plural": [10], "offer": [], "unemployed": [], "pip_next": [], "pip_now": [18, 20],
+		"top": [Data.level_info(4).title]}
+	var parts := ["when_today", "when_days", "when_weeks", "done_toast", "done", "how"]
+	for key: String in Data.strings.next_step:
+		check(longest.has(key) or parts.has(key), "next_step.%s isn't in the text fit test" % key)
+	for key: String in longest:
+		var line: String = Data.s("next_step." + key)
+		if not longest[key].is_empty():
+			line = line % longest[key]
+		hub._write_next_step(line)
+		await _frames(2)
+		var where := "strip '%s'" % line
+		_check_text(hub, where)
+		check(hub.next_panel.size == Vector2(OfficeView.W, Hub.NEXT_SIZE_Y), "%s: the strip grew to %s" % [where, hub.next_panel.size])
+		var start: float = hub.next_lead.position.x if hub.next_lead.visible else hub.next_label.position.x
+		var width: float = hub.next_label.position.x + TextWrap.width(hub.next_label.text) - start
+		check(width <= 240, "%s is %d px wide" % [where, width])
+	hub._toasts.clear()
+	for goal in [Data.s("next_step.done.skill") % [skill, 5], Data.s("next_step.done.rep") % 60, Data.s("next_step.done.quarters")]:
+		hub.toast_label.text = Data.s("next_step.done_toast") % goal
+		hub.toast_panel.visible = true
+		hub.toast_panel.reset_size()
+		hub._center_toast()
+		await _frames(2)
+		_check_text(hub, "next-step toast")
+	hub.toast_panel.visible = false
+	for how: String in Data.strings.next_step.how:
+		hub.show_tooltip(Data.s("next_step.how." + how), hub.next_panel.get_global_rect().get_center())
+		await _frames(2)
+		_check_text(hub, "how tip " + how)
+	hub.hide_tooltip()
+	hub.refresh()
+
+
 func _check_sheets() -> void:
 	sim.st.sprint.tasks = [sim.make_task("debt", 13, _longest_task_title())]
 	sim.st.inventory.course_charges = 5
@@ -210,6 +252,15 @@ func _check_sheets() -> void:
 		hub.modals.open_sheet(sheet)
 		await _frames(2)
 		_check_text(hub, sheet + " sheet")
+	# The longest checklists, each opened from the strip with its row explained.
+	for level in [1, 2, 3]:
+		sim.st.job.level = level
+		for r in sim.promotion_requirements():
+			var how: String = Data.s("next_step.how." + ("staff_plan" if r.key == "staff" else String(r.key)))
+			hub.modals.open_sheet("profile", {"goal": r.goal, "how": how, "lit": true})
+			await _frames(4)
+			_check_text(hub, "L%d profile at %s" % [level, r.goal])
+			check(_texts(hub.modals.body).has(how), "L%d profile doesn't explain %s" % [level, r.goal])
 	for action in ["learn", "study"]:
 		hub.modals.open_sheet("skill_picker", {"action": action})
 		await _frames(2)
