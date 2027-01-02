@@ -88,10 +88,11 @@ func _leave_check_in() -> void:
 
 ## OIN-178, OIN-203: the share of the quarter the player was at work, no minimum. Leave, sick days
 ## and the first burnout in a quarter lower the quarter target; extended leave (the second
-## burnout on) lowers only the sprint target.
+## burnout on) lowers only the sprint target. OIN-213: (30 - a_q - light_day_weight x l_q) / 30.
 func quarter_share() -> float:
 	var away := int(st.quarter_counters.leave_days) + int(st.quarter_counters.burnout_days)
-	return clampf(float(QUARTER_DAYS - away) / QUARTER_DAYS, 0.0, 1.0)
+	var light := float(D.b("leave.light_day_weight")) * int(st.quarter_counters.light_days)
+	return clampf((QUARTER_DAYS - away - light) / QUARTER_DAYS, 0.0, 1.0)
 
 
 func perf_review_breakdown() -> Dictionary:
@@ -320,6 +321,9 @@ func _start_burnout() -> void:
 	# that follow count one by one as they are taken, in the sprint they fall in.
 	if _work_turns_left():
 		_count_away_today(String(st.employment.skip_kind))
+	# OIN-213: light days still to come belong to the last leave; this one brings its own. After
+	# the count above, which gives today's light day back if today became a day away.
+	_end_light_days()
 	st.day_state.skip_rest = true
 	st.day_state.block_used = true
 	sim.push_modal({"type": "info", "title": D.s("career.extended_title" if extended else "career.burnout_title"), "portrait": "player",
@@ -378,6 +382,7 @@ func _count_away_today(kind: String) -> void:
 	if not sim.employed() or bool(st.day_state.away_counted):
 		return
 	st.day_state.away_counted = true
+	_uncount_light_today()
 	var qc: Dictionary = st.quarter_counters
 	qc.away_days = int(qc.away_days) + 1
 	match kind:
@@ -389,6 +394,105 @@ func _count_away_today(kind: String) -> void:
 			qc.leave_days = int(qc.leave_days) + 1
 	st.sprint.away_days = int(st.sprint.away_days) + 1
 	sim._log("day away (sprint %d, quarter %d)" % [int(st.sprint.away_days), int(st.quarter_counters.away_days)])
+
+
+# ---- light days after a burnout (OIN-213) -------------------------------------------------
+## The workdays back after a burnout (leave.light_days) or extended leave (light_days_extended):
+## one meeting fewer a week, and each day counts as light_day_weight of a day away in the sprint
+## target. In the quarter target too after a first burnout; after extended leave only when
+## leave.light_extended_in_quarter, because extended leave itself doesn't lower the quarter target
+## (OIN-203). A day away (leave, sick, a new burnout) isn't a light day: it doesn't use one up.
+
+## Sim._end_skip, on the last day of a burnout or extended leave.
+func _start_light_days(kind: String) -> void:
+	_end_light_days()
+	if not sim.employed():
+		return
+	var n := int(D.b("leave.light_days_extended" if kind == "extended" else "leave.light_days"))
+	if n <= 0:
+		return
+	var removes := _light_removes_meeting()
+	st.employment.light_days_left = n
+	st.employment.light_kind = kind
+	st.employment.return_card = "career.return_text" if removes else "career.return_text_no_meeting"
+	var delta := int(D.b("leave.light_meetings_delta"))
+	if delta != 0:
+		st.meeting_mods.append({"value": delta, "until_day": -1, "source": "light"})
+	# This week's meetings are already placed. Take the extra ones off the days still to come; a
+	# new week (after a Friday) is placed with the lower count anyway.
+	if removes and sim.weekday() < 4:
+		var slots: Array = st.job.meeting_slots
+		var i := slots.size() - 1
+		while slots.size() > sim.meetings_per_week() and i >= 0:
+			if int(String(slots[i]).get_slice(":", 0)) > int(st.day):
+				slots.remove_at(i)
+			i -= 1
+	sim._log("light days: %d (%s)" % [n, kind])
+
+
+## True if light_meetings_delta takes a meeting off the week (not already at the weekly minimum).
+func _light_removes_meeting() -> bool:
+	return int(D.b("leave.light_meetings_delta")) < 0 and sim.meetings_per_week() > int(D.b("meetings.min_per_week"))
+
+
+## Sim._day_start, on a workday at work: uses up one light day and counts it for the targets.
+func _count_light_today() -> void:
+	if int(st.employment.light_days_left) <= 0:
+		if String(st.employment.light_kind) != "":
+			_end_light_days()
+		return
+	st.employment.light_days_left = int(st.employment.light_days_left) - 1
+	st.day_state.light_counted = true
+	st.sprint.light_days = int(st.sprint.light_days) + 1
+	if _light_counts_in_quarter():
+		st.quarter_counters.light_days = int(st.quarter_counters.light_days) + 1
+
+
+## Today turned into a day away after it was counted as a light day: give the light day back.
+func _uncount_light_today() -> void:
+	if not bool(st.day_state.light_counted):
+		return
+	st.day_state.light_counted = false
+	st.employment.light_days_left = int(st.employment.light_days_left) + 1
+	st.sprint.light_days = maxi(int(st.sprint.light_days) - 1, 0)
+	if _light_counts_in_quarter():
+		st.quarter_counters.light_days = maxi(int(st.quarter_counters.light_days) - 1, 0)
+
+
+func _light_counts_in_quarter() -> bool:
+	return String(st.employment.light_kind) == "burnout" or bool(D.b("leave.light_extended_in_quarter"))
+
+
+## No light days left, or a new burnout or the job ended: drop the meeting change and the card.
+func _end_light_days() -> void:
+	st.employment.light_days_left = 0
+	st.employment.light_kind = ""
+	st.employment.return_card = ""
+	st.meeting_mods = st.meeting_mods.filter(func(m): return String(m.get("source", "")) != "light")
+
+
+func light_days_left() -> int:
+	return int(st.employment.light_days_left)
+
+
+## The morning after the leave ends, before the standup (and before sprint planning on a sprint's
+## first day, since the card tells the player to plan lighter).
+## The text key was chosen when the light days started: at the weekly minimum of meetings already,
+## the card doesn't promise one fewer.
+func _welcome_back_card() -> void:
+	var key := String(st.employment.return_card)
+	if key == "":
+		return
+	st.employment.return_card = ""
+	var n := int(D.b("leave.light_days_extended" if String(st.employment.light_kind) == "extended" else "leave.light_days"))
+	var card := {"type": "info", "title": D.s("career.return_title"), "portrait": "marisol", "text": D.s(key) % n,
+		"tip": D.s("career.return_tip"), "tip_label": D.s("career.return_label")}
+	var at: int = st.modals.size()
+	for i in st.modals.size():
+		if String(st.modals[i].get("type", "")) == "planning":
+			at = i
+			break
+	st.modals.insert(at, card)
 
 
 ## OIN-178: what a Needs Improvement rating starts. low_streak counts Needs Improvement ratings in a
@@ -616,6 +720,7 @@ func _become_unemployed() -> void:
 	st.job.oncall_this_week = false
 	st.job.meeting_slots = []
 	_clear_booked_sessions()
+	_end_light_days()
 	st.sprint = sim._empty_sprint()
 	st.day_state.skip_rest = true
 	st.day_state.block_used = true

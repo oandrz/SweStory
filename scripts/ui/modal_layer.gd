@@ -638,6 +638,9 @@ func _offer() -> void:
 func _away(m: Dictionary) -> void:
 	_title(Data.s("away." + String(m.kind), Data.s("away.other")), "player")
 	_line(Data.s("away.day") % [int(m.n), int(m.total)], "LabelBold")
+	# OIN-213: Stress falls day by day during a burnout or extended leave (-1: no line).
+	if int(m.get("stress", -1)) >= 0:
+		_line(Data.s("away.stress") % int(m.stress))
 	if String(m.get("tip", "")) != "":
 		var p := UIKit.panel("PanelSelected")
 		p.add_child(UIKit.label(Data.s("common.tip") % String(m.tip), "", INNER_W - 8))

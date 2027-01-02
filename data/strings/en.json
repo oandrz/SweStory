@@ -300,6 +300,11 @@
     "burnout_text": "Stress hit 100. You'll rest at home for %d days. Your targets shrink to match, so this won't lower your rating.",
     "extended_title": "Extended leave",
     "extended_text": "Stress hit 100 again. You'll take %d days of leave to recover properly. Your sprint target shrinks to match, but your quarter target doesn't.",
+    "return_title": "Welcome back",
+    "return_text": "Marisol: 'Good to have you back. Let's ease in. For the next %d days you have one less meeting a week and a lighter sprint.'",
+    "return_text_no_meeting": "Marisol: 'Good to have you back. Let's ease in. For the next %d days you have a lighter sprint. Your week already has just one meeting.'",
+    "return_label": "Going easy",
+    "return_tip": "Recovery is gradual. Plan lighter, take Walks, and go home on time while Stress settles.",
     "let_go_title": "Let go",
     "let_go_text": "Marisol: 'I'm sorry. We have to let you go. The performance plan goals weren't met: %s.' Severance: %s.",
     "jobloss_label": "What's next",
@@ -328,7 +333,8 @@
     "conference": "At the conference",
     "sick": "Sick day",
     "other": "Away",
-    "day": "Day %d of %d"
+    "day": "Day %d of %d",
+    "stress": "Stress %d and falling"
   },
   "job_board": {
     "title": "Job Board",

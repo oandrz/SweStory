@@ -249,8 +249,15 @@ func next_capacity() -> float:
 
 ## OIN-178: the share of this sprint the player was at work, (10 - days away) / 10, with no
 ## minimum. Every kind of leave counts, on the day it is taken (CareerModel._count_away_today).
+## OIN-213: a light day after a burnout counts as leave.light_day_weight of a day away:
+## (10 - a_s - 0.5 x l_s) / 10.
 func sprint_share() -> float:
-	return clampf(float(Sim.SPRINT_DAYS - int(st.sprint.away_days)) / Sim.SPRINT_DAYS, 0.0, 1.0)
+	return _share_of(int(st.sprint.away_days))
+
+
+func _share_of(away: int) -> float:
+	var light := float(D.b("leave.light_day_weight")) * int(st.sprint.light_days)
+	return clampf((Sim.SPRINT_DAYS - away - light) / Sim.SPRINT_DAYS, 0.0, 1.0)
 
 
 ## OIN-178: the team's estimate for this sprint, lowered for days away. The sprint's own capacity
@@ -264,10 +271,10 @@ func sprint_target() -> float:
 ## Sim._migrate_2_to_3), so those days lower only the sprint target here, never the plan twice.
 ## Leave that runs into a new sprint lowers it on sprint day 1 too: planning already shows the
 ## lowered estimate, and the review measures the plan against that day as well. That is the
-## approved rule (committed_eff = committed x (10 - a_s) / 10); it is in the player's favour.
+## approved rule (committed_eff = committed x (10 - a_s - 0.5 x l_s) / 10); it is in the player's
+## favour.
 func committed_target() -> float:
-	var away := maxi(int(st.sprint.away_days) - int(st.sprint.away_precut), 0)
-	return float(st.sprint.committed) * clampf(float(Sim.SPRINT_DAYS - away) / Sim.SPRINT_DAYS, 0.0, 1.0)
+	return float(st.sprint.committed) * _share_of(maxi(int(st.sprint.away_days) - int(st.sprint.away_precut), 0))
 
 
 func _sprint_start() -> void:

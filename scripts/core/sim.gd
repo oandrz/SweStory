@@ -19,7 +19,7 @@ signal toast(text: String)
 signal autosave_requested
 signal task_completed
 
-const SAVE_VERSION := 3  # ARCHITECTURE.md §7: any change to the shape of st bumps this and adds a _migrate step
+const SAVE_VERSION := 4  # ARCHITECTURE.md §7: any change to the shape of st bumps this and adds a _migrate step
 const SKILLS := ["cod", "dbg", "arc", "com", "ldr"]
 const BLOCK_NAMES := ["morning", "midday", "afternoon", "evening"]
 const RATING_ORDER := ["ni", "meets", "exceeds", "outstanding"]
@@ -77,7 +77,8 @@ func _init_state(player_name: String, avatar: Dictionary, seed_value: int) -> vo
 		"stats": {"energy": start.energy, "stress": start.stress, "money": start.money, "clout": start.clout},
 		"skills": {},
 		"inventory": {"desk_items": [], "books": [], "course_charges": 0, "treats_used_quarter": 0},
-		"employment": {"status": "employed", "skip_days_left": 0, "skip_kind": "", "unemployed_weeks": 0, "overdraft_weeks": 0},
+		"employment": {"status": "employed", "skip_days_left": 0, "skip_kind": "", "unemployed_weeks": 0, "overdraft_weeks": 0,
+			"light_days_left": 0, "light_kind": "", "return_card": ""},
 		"job": {},
 		"career": {"oncall_weeks": 0, "last_level": int(start.level), "side_project_blocks": 0, "ng_plus_count": 0,
 			"staff_project_done": false, "seen_events": [], "reviews_held": 0, "first_sprint_done": false, "stress_warned": false},
@@ -103,20 +104,22 @@ func _init_state(player_name: String, avatar: Dictionary, seed_value: int) -> vo
 func _empty_sprint() -> Dictionary:
 	return {"active": false, "tasks": [], "active_task": -1, "backlog": [], "committed": 0.0, "delivered": 0.0,
 		"feature_delivered": 0.0, "capacity": 0.0, "escapes": 0, "tasks_completed": 0, "points_completed_max": 0,
-		"last_task_completed_day": -99, "pip_sprint": false, "away_days": 0, "away_precut": 0}
+		"last_task_completed_day": -99, "pip_sprint": false, "away_days": 0, "away_precut": 0, "light_days": 0}
 
 
 func _empty_quarter_counters() -> Dictionary:
 	return {"delivered_points": 0.0, "feature_points_delivered": 0.0, "committed_points": 0.0, "escaped_bugs": 0.0,
 		"incidents_caused": 0, "reviews": 0, "helps": 0, "learn_blocks": 0, "skill_levelups": 0, "debt_tasks_done": 0,
-		"collab_event_points": 0, "burnouts": 0, "perf_bonus": 0, "away_days": 0, "leave_days": 0, "burnout_days": 0}
+		"collab_event_points": 0, "burnouts": 0, "perf_bonus": 0, "away_days": 0, "leave_days": 0, "burnout_days": 0,
+		"light_days": 0}
 
 
 func _empty_day_state() -> Dictionary:
 	return {"coffees_today": 0, "overtime_last_night": false, "overtime_tonight": false, "overtime_streak": 0,
 		"hangout_this_week": false, "block_used": false, "skip_rest": false, "skipped": false, "block_kind": "work",
 		"forced_evening": null, "next_morning_delta": 0, "next_morning_set": -1, "meeting_also_code": 0.0,
-		"meeting_also_code_until": -1, "last_action": "", "burnout_warned": false, "away_counted": false}
+		"meeting_also_code_until": -1, "last_action": "", "burnout_warned": false, "away_counted": false,
+		"light_counted": false}
 
 
 func to_save() -> Dictionary:
@@ -170,6 +173,7 @@ static func migrate(d: Dictionary) -> Dictionary:
 		match ver:
 			1: d = Sim._migrate_1_to_2(d)
 			2: d = Sim._migrate_2_to_3(d)
+			3: d = Sim._migrate_3_to_4(d)
 			_: return {}
 		if d.is_empty():
 			return {}
@@ -306,6 +310,31 @@ static func _migrate_2_to_3(d: Dictionary) -> Dictionary:
 	if bool(d.sprint.get("active", false)) and left > 0 and String(d.employment.get("skip_kind", "")) in ["burnout", "extended"] \
 			and burnout_day / SPRINT_DAYS == int(d.get("day", 0)) / SPRINT_DAYS:
 		d.sprint.away_precut = maxi(left - started, 0)
+	return d
+
+
+## v3 -> v4 (OIN-213): light days after a burnout. A burnout or extended leave that ended before
+## the update gets no light days and no Welcome back card; one still running gets them when it
+## ends. Queued away cards show no Stress line.
+static func _migrate_3_to_4(d: Dictionary) -> Dictionary:
+	for k in ["sprint", "quarter_counters", "day_state", "employment"]:
+		if not d.get(k) is Dictionary:
+			return {}
+	if not d.employment.has("light_days_left"):
+		d.employment.light_days_left = 0
+	if not d.employment.has("light_kind"):
+		d.employment.light_kind = ""
+	if not d.employment.has("return_card"):
+		d.employment.return_card = ""
+	if not d.sprint.has("light_days"):
+		d.sprint.light_days = 0
+	if not d.quarter_counters.has("light_days"):
+		d.quarter_counters.light_days = 0
+	if not d.day_state.has("light_counted"):
+		d.day_state.light_counted = false
+	for m in d.get("modals", []):
+		if m is Dictionary and String(m.get("type", "")) == "away" and not m.has("stress"):
+			m.stress = -1
 	return d
 
 
@@ -639,12 +668,18 @@ func _day_start() -> void:
 		var kind: String = st.employment.skip_kind
 		var total := int(st.employment.get("skip_total", st.employment.skip_days_left))
 		var n := total - int(st.employment.skip_days_left) + 1
-		push_modal({"type": "away", "kind": kind, "n": n, "total": total, "tip": st.employment.get("tip", "")})
+		var shown := -1
+		if kind == "burnout" or kind == "extended":
+			_recovery_stress_step(kind)
+			shown = roundi(stress())
+		push_modal({"type": "away", "kind": kind, "n": n, "total": total, "tip": st.employment.get("tip", ""), "stress": shown})
 		career_model._count_away_today(kind)
 		st.stage = "day_end"
 		return
 	if employed():
 		st.job.days_at_employer = int(st.job.days_at_employer) + 1
+		career_model._count_light_today()
+		career_model._welcome_back_card()
 		push_modal({"type": "standup", "must_show": _standup_must_show(), "badges": standup_badges()})
 	st.stage = "block_start"
 
@@ -798,10 +833,27 @@ func _eod_notable(snap: Dictionary) -> bool:
 func _end_skip() -> void:
 	var kind: String = st.employment.skip_kind
 	if kind == "burnout" or kind == "extended":
-		st.stats.stress = float(D.b("burnout.extended_stress_after" if kind == "extended" else "burnout.stress_after"))
+		# Already there after the last day's step (_recovery_stress_step); kept for a v3 save.
+		st.stats.stress = _recovery_stress_target(kind)
 		st.stats.energy = 100.0
 	st.employment.skip_kind = ""
 	st.employment.erase("tip")
+	if kind == "burnout" or kind == "extended":
+		career_model._start_light_days(kind)
+
+
+## OIN-213: Stress after a burnout or extended leave.
+func _recovery_stress_target(kind: String) -> float:
+	return float(D.b("burnout.extended_stress_after" if kind == "extended" else "burnout.stress_after"))
+
+
+## OIN-213: on each day of a burnout or extended leave, Stress falls by an even share of what is
+## left to fall, so it reaches the target on the last day, when it used to jump there. Worked out
+## from today's value, so anything that moved Stress in between (a weekend) is evened out too.
+func _recovery_stress_step(kind: String) -> void:
+	var target := _recovery_stress_target(kind)
+	var left := maxi(int(st.employment.skip_days_left), 1)
+	st.stats.stress = stress() - (stress() - target) / float(left)
 
 
 func _expire_timed() -> void:
