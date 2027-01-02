@@ -4,12 +4,15 @@ class_name Hub
 extends Control
 
 signal quit_to_title
+signal next_step_tapped  # for the tutorial's last tip (OIN-180)
 
 const TRAY_BTN := Vector2(84, 48)
 const LONG_PRESS := 0.4
 ## Warning banners move to the bottom of the office band when it has this much spare
-## height, so they don't cover the wall and its build light (OIN-108).
-const BANNERS_BOTTOM_EXTRA := 32
+## height, so they don't cover the wall and its build light (OIN-108). There they stack on top
+## of the next-step strip.
+const BANNERS_BOTTOM_EXTRA := 32 + NEXT_SIZE_Y
+const NEXT_SIZE_Y := 14  # the strip as drawn. Its touch area is UIKit.TOUCH tall, up over the office floor
 
 var sim: Sim
 var calendar_label: Label
@@ -24,6 +27,12 @@ var office_clip: Control
 var office: OfficeView
 var banners: VBoxContainer
 var banners_at_bottom := false
+var next_btn: Button  # the next-step strip (OIN-177): the touch area, with the drawn panel at its bottom
+var next_panel: PanelContainer
+var next_lead: Label  # the bold start, "Next:"
+var next_label: Label
+var next_step := {}  # Sim.next_promotion_step(), as shown
+var _settled_step := {}  # the step last shown with no card open, for the "Nice!" toast. Never saved
 var task_card: Button
 var task_title: Label
 var task_bar: ProgressBar
@@ -149,6 +158,7 @@ func _build() -> void:
 	banners.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	office_clip.add_child(banners)
 	_place_banners(false)
+	_build_next_step()
 	office_clip.resized.connect(_layout_office)
 
 	# 4. Active task card (40).
@@ -228,6 +238,56 @@ func _build() -> void:
 	add_child(tooltip)
 
 
+## The next-step strip: one line pinned to the bottom of the office band, on top of the task card.
+func _build_next_step() -> void:
+	next_btn = UIKit.button("", Vector2(OfficeView.W, UIKit.TOUCH))
+	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
+		next_btn.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	office_clip.add_child(next_btn)
+	_pin_to_bottom(next_btn, UIKit.TOUCH)
+	next_panel = UIKit.panel()
+	# The normal cream panel, with its padding cut down to what a 14 px line has room for.
+	var box: StyleBox = get_theme_stylebox("panel", "PanelContainer").duplicate()
+	box.content_margin_top = 1
+	box.content_margin_bottom = 0
+	next_panel.add_theme_stylebox_override("panel", box)
+	next_panel.custom_minimum_size = Vector2(OfficeView.W, NEXT_SIZE_Y)
+	next_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	next_btn.add_child(next_panel)
+	_pin_to_bottom(next_panel, NEXT_SIZE_Y)
+	var row := UIKit.hbox(3)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	next_panel.add_child(row)
+	var star := UIKit.icon("star")
+	star.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	star.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	star.custom_minimum_size = Vector2(11, 11)
+	row.add_child(star)
+	next_lead = UIKit.label("", "LabelBold")
+	row.add_child(next_lead)
+	next_label = UIKit.label("")
+	row.add_child(next_label)
+	next_btn.button_down.connect(func():
+		_press_time = Time.get_ticks_msec() / 1000.0
+		next_panel.modulate = Color(0.85, 0.85, 0.85))
+	next_btn.button_up.connect(func(): next_panel.modulate = Color.WHITE)
+	next_btn.pressed.connect(func():
+		if Time.get_ticks_msec() / 1000.0 - _press_time >= LONG_PRESS and next_step.how != "":
+			show_tooltip(next_step.how, next_panel.get_global_rect().get_center())
+		else:
+			_tap_next_step())
+
+
+## As wide as the office scene, centred on its parent's bottom edge. Set by hand: the parent has no
+## size yet while the hub is being built, so the layout presets would place it wrong.
+func _pin_to_bottom(c: Control, height: int) -> void:
+	c.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	c.offset_left = -OfficeView.W / 2.0
+	c.offset_right = OfficeView.W / 2.0
+	c.offset_top = -height
+	c.offset_bottom = 0
+
+
 func _safe_margins() -> Vector4:
 	return UIKit.safe_margins()
 
@@ -287,8 +347,8 @@ func _layout_office() -> void:
 		_place_banners(bottom)
 
 
-## Pins the banner stack to the top or the bottom edge of the office band. At the bottom it
-## grows upwards, so it stays flush with the task card whatever the number of banners.
+## Pins the banner stack to the top edge of the office band, or to the next-step strip at its
+## bottom. There it grows upwards, so it stays flush with the strip whatever the number of banners.
 func _place_banners(bottom: bool) -> void:
 	banners_at_bottom = bottom
 	# Zero-height rect on the edge; the stack's minimum size sets its height either way.
@@ -296,8 +356,8 @@ func _place_banners(bottom: bool) -> void:
 	banners.grow_vertical = Control.GROW_DIRECTION_BEGIN if bottom else Control.GROW_DIRECTION_END
 	banners.offset_left = 0
 	banners.offset_right = 0
-	banners.offset_top = 0
-	banners.offset_bottom = 0
+	banners.offset_top = -NEXT_SIZE_Y if bottom else 0
+	banners.offset_bottom = banners.offset_top
 
 
 # =====================================================================================
@@ -319,6 +379,7 @@ func refresh() -> void:
 	money_label.add_theme_color_override("font_color", UIKit.CORAL if sim.overdrawn() else UIKit.CREAM)
 	rep_label.text = str(int(sim.rep()))
 	_refresh_banners()
+	_refresh_next_step()
 	_refresh_task_card()
 	_refresh_tray()
 	office.update_state(sim)
@@ -333,10 +394,10 @@ func _refresh_banners() -> void:
 	var list: Array = []
 	if sim.overdrawn():
 		list.append([Data.s("hub.banner_overdrawn"), UIKit.CORAL])
-	if sim.employed() and sim.st.job.pip.active:
-		list.append([Data.s("hub.banner_pip_next"), UIKit.CORAL])
-	elif sim.employed() and sim.st.sprint.get("pip_sprint", false):
+	if sim.on_performance_plan():
 		list.append([Data.s("hub.banner_pip_now"), UIKit.CORAL])
+	elif sim.employed() and sim.st.job.pip.active:
+		list.append([Data.s("hub.banner_pip_next"), UIKit.CORAL])
 	if sim.on_call():
 		list.append([Data.s("hub.banner_oncall"), UIKit.AMBER])
 	for b in list.slice(0, 2):
@@ -349,6 +410,54 @@ func _refresh_banners() -> void:
 		p.custom_minimum_size.y = 12
 		p.add_child(UIKit.rich(b[0], 240, UIKit.INK))
 		banners.add_child(p)
+
+
+func _refresh_next_step() -> void:
+	next_step = sim.next_promotion_step()
+	_write_next_step(next_step.text)
+	# Compared only between moments with no card open, so the toast isn't lost behind one. A promotion
+	# or a new job changes the list, and a loaded game starts with nothing to compare.
+	if not sim.current_modal().is_empty():
+		return
+	if _settled_step.get("goal", "") != "" and _settled_step.job == next_step.job and next_step.met.has(_settled_step.goal):
+		_queue_toast(Data.s("next_step.done_toast") % String(_settled_step.done))
+	_settled_step = next_step
+
+
+## The start of the line up to its first ":" or "!" is bold: "Next:", "All set!".
+func _write_next_step(text: String) -> void:
+	var cut := 0
+	for i in text.length():
+		if text[i] in ":!":
+			cut = i + 1
+			break
+	next_lead.text = text.left(cut)
+	next_lead.visible = cut > 0
+	next_label.text = text.substr(cut).strip_edges()
+
+
+func _tap_next_step() -> void:
+	match next_step.tap:
+		"offer":
+			sim.push_modal({"type": "offer"}, true)
+			sim.changed.emit()
+		"job_board":
+			if sim.action_enabled("job_search"):
+				act_with_params("job_search", {})
+			else:
+				show_tooltip(_job_board_reason(), next_panel.get_global_rect().get_center())
+		"tasks":
+			modals.open_sheet("tasks")
+		_:
+			modals.open_sheet("profile", {"goal": next_step.goal, "how": next_step.how, "lit": true})
+	next_step_tapped.emit()
+
+
+func _job_board_reason() -> String:
+	for a in sim.available_actions():
+		if a.id == "job_search" and a.reason != "":
+			return a.reason
+	return Data.s("disabled.evening_only")
 
 
 func _refresh_task_card() -> void:

@@ -13,7 +13,7 @@ from synth import SR, biquad, db, hp_coef, loudness, read_wav, true_peak
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 MUSIC_PEAK, SFX_PEAK = -8.0, -10.5
-MAX_SEC = {"sfx_ui_tap": 0.1, "sfx_payday": 1.5}
+MAX_SEC = {"sfx_ui_tap": 0.1, "sfx_payday": 1.5, "sfx_promotion": 3.0}
 fails = []
 
 

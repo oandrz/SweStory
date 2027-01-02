@@ -1,4 +1,4 @@
-"""Renders the core sound effects into audio/sfx/ (OIN-110). Original, from code only.
+"""Renders the sound effects into audio/sfx/ (OIN-110, OIN-158). Original, from code only.
 
   python3 audio/tools/gen_sfx.py
 Pitched effects use notes of F major, the key of mus_office_day, so they fit over it.
@@ -8,8 +8,8 @@ import math
 import os
 import random
 
-from synth import (SR, add, biquad, db, epiano, fade_end, hp_coef, loudness, lp_coef, mallet, modes, noise,
-                   true_peak, undb, write_wav)
+from synth import (SR, add, bass, biquad, db, epiano, fade_end, hp_coef, limit, loudness, lp_coef, mallet, modes,
+                   noise, room, true_peak, undb, write_wav)
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "sfx")
 PEAK_LIMIT_DB = -10.5
@@ -93,6 +93,38 @@ def payday():
     return x
 
 
+def promotion():
+    """Bigger than payday by being longer, wider and fuller, not by being much louder.
+
+    Three parts: a climb that carries on from task_done's three notes, a full warm chord
+    it lands on, and two soft notes that answer while the chord rings out in a small room.
+    """
+    x = blank(2.90)
+    for i, m in enumerate((58, 62, 65)):                # B flat major, soft: a step before home
+        add(x, epiano(m, .70, .6), int(i * .012 * SR), .17)
+    for i, (m, g) in enumerate(((65, .55), (69, .60), (72, .70), (77, .80))):      # F4 A4 C5 F5
+        add(x, mallet(m, .70, .8), int(i * .115 * SR), g * .46)
+    land = .50
+    add(x, bass(41, 1.9), int(land * SR), .26)
+    for i, m in enumerate((53, 57, 60, 65, 67, 72)):    # F major with an added G, wide and rolled
+        add(x, epiano(m, 2.30, .75), int((land + i * .022) * SR), .25 - .012 * i)
+    for m, g in ((81, .36), (84, .22)):                 # A5 with C6 on top: the peak of the climb
+        add(x, mallet(m, 1.40, .8), int((land + .05) * SR), g)
+    r = random.Random(61)
+    for i, m in enumerate((89, 93, 96, 101, 105)):      # payday's shimmer, softer and slower
+        f = 440 * 2 ** ((m - 69) / 12)
+        at = land + .26 + i * .085 + r.uniform(0, .012)
+        add(x, modes([(f, .5, .09), (f * 2.01, .08, .03)], .45), int(at * SR), .11)
+    for t, m, g in ((1.22, 79, .24), (1.50, 84, .20)):  # G5, C6: a quiet answer
+        add(x, mallet(m, 1.10, .6), int(t * SR), g)
+    wet = room(x, (1187, 1361, 1523, 1709), loop=False)
+    x = [d + .40 * w for d, w in zip(x, wet)]
+    n = int(.55 * SR)                                   # ease the last half second down to silence
+    for i in range(n):
+        x[-1 - i] *= .5 - .5 * math.cos(math.pi * i / n)
+    return x
+
+
 # name -> (sound, loudest 400 ms in LUFS). The music sits at -20 LUFS.
 SOUNDS = {
     "sfx_ui_tap": (ui_tap, -33.0),
@@ -105,7 +137,9 @@ SOUNDS = {
     "sfx_go_home": (go_home, -22.0),
     "sfx_task_done": (task_done, -20.5),
     "sfx_payday": (payday, -21.2),
+    "sfx_promotion": (promotion, -19.5),     # comes out at -20.1 once its peaks are eased
 }
+EASED = {"sfx_promotion"}       # has enough notes at once to need its peaks eased by the limiter
 
 
 def main():
@@ -116,6 +150,9 @@ def main():
             x[i] *= i / 16
         g = undb(target - loudness([x])[1])
         x = [v * g for v in x]
+        if name in EASED:
+            (x,), cut = limit([x], undb(PEAK_LIMIT_DB - .2))
+            print("%s: limiter takes off at most %.1f dB" % (name, -cut))
         pk = db(true_peak([x]))
         if pk > PEAK_LIMIT_DB:
             raise SystemExit("%s: peak %.1f dB is over %.1f dB, lower its target" % (name, pk, PEAK_LIMIT_DB))
