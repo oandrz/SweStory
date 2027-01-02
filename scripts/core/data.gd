@@ -12,6 +12,7 @@ var strings: Dictionary = {}
 var cosmetics: Dictionary = {}
 var audio: Dictionary = {}  # sound mapping, read by the Sound autoload only
 var feedback: Dictionary = {}  # Send feedback: form link and size limits (OIN-164)
+var tutorial: Dictionary = {}  # the first-day tips, read by TutorialProgress and Tutorial (OIN-180)
 var events: Dictionary = {}  # id -> event dict
 var event_order: Array = []  # ids in load order, for stable weighted picks
 var load_errors: Array = []
@@ -31,6 +32,7 @@ func reload() -> void:
 	cosmetics = _load_json("cosmetics.json")
 	audio = _load_json("audio.json")
 	feedback = _strip_doc(_load_json("feedback.json"))
+	tutorial = _strip_doc(_load_json("tutorial/first_day.json"))
 	events.clear()
 	event_order.clear()
 	for path in event_files():

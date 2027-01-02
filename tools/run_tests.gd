@@ -77,6 +77,12 @@ func _init() -> void:
 	test_oin164_feedback_report()
 	test_oin164_feedback_log()
 	test_oin164_play_log()
+	test_oin180_first_days()
+	test_oin180_planning_ends_together()
+	test_oin180_bars_in_the_evening()
+	test_oin180_windows()
+	test_oin180_replay()
+	test_oin180_file()
 	for f in failures:
 		printerr("FAIL: ", f)
 	print("%d checks passed, %d failed" % [passed, failures.size()])
@@ -1954,6 +1960,195 @@ func test_oin164_play_log() -> void:
 	fresh_log._add_error("x".repeat(154) + " Alexander crashed")  # the 160 cut falls inside the name
 	var cut := FeedbackReport.log_text([], fresh_log.errors(), [], "Alexander", [], data.feedback)
 	check(not cut.contains("Alexa"), "OIN-194: part of the name survived the line cut: " + cut)
+
+## OIN-180: one thing a player does during the tips, told to `p` the way Hub and ModalLayer do. Returns
+## the tip that was up. `read_tips` is how often the player taps Got it before doing anything else.
+func _tutorial_turn(sim: Sim, p: TutorialProgress, bot: BalancedBot, luck: RandomNumberGenerator, read_tips := 1.0) -> String:
+	var day := int(sim.st.day)
+	p.close_if_over(day)
+	var tip := p.due(sim)
+	if not tip.is_empty():
+		p.begin_window(day)
+		if tip.ends.has("got_it") and luck.randf() < read_tips:
+			p.finish(tip, ["got_it"], day)
+			return tip.id
+	var m := sim.current_modal()
+	if m.get("type", "") == "planning" and p.finish(tip, ["planning_card_on"], day):
+		return tip.id  # Start Sprint is disabled until a card is on
+	if not m.is_empty():
+		if not sim.resolve_modal(bot.answer_for(m)):
+			sim.resolve_modal(bot.fallback_answer(m))
+		if m.type == "planning":
+			p.finish(tip, ["planning_resolved"], day)
+		elif m.type == "event":
+			p.finish(tip, ["event_choice"], day)
+		return tip.get("id", "")
+	var stage: String = sim.st.stage
+	var acts := sim.available_actions().filter(func(a: Dictionary) -> bool: return a.enabled and a.id != "job_search")
+	var id: String = acts[luck.randi() % acts.size()].id
+	sim.act(id)
+	if stage == "evening":
+		p.finish(tip, ["evening_action"], day)
+	elif stage == "block_action":
+		if bool(data.balance.actions.get(id, {}).get("work", false)):
+			p.note_work(day)
+		p.finish(tip, ["action_any", "action:" + id], day)
+	return tip.get("id", "")
+
+
+func _tutorial_on(sim: Sim) -> TutorialProgress:
+	var p := TutorialProgress.new(data.tutorial)
+	p.restart(int(sim.st.day), false)
+	return p
+
+
+## The tips shown from New Game to the first turn of day three, each one once, in order.
+func _tips_of_first_days(seed_value: int, read_tips: float, reload := false) -> Array:
+	var f := fresh(seed_value)
+	var sim: Sim = f[0]
+	var p := _tutorial_on(sim)
+	var luck := RandomNumberGenerator.new()
+	luck.seed = seed_value
+	var shown: Array = []
+	while int(sim.st.day) < 2:
+		if reload:  # as if the app was closed after every single tap
+			var again := TutorialProgress.new(data.tutorial)
+			check(again.load_json(p.to_json()), "OIN-180 seed %d: the tutorial file doesn't load" % seed_value)
+			p = again
+		var id := _tutorial_turn(sim, p, f[1], luck, read_tips)
+		if id != "" and (shown.is_empty() or shown[-1] != id):
+			shown.append(id)
+	check(p.close_if_over(2) or p.status == TutorialProgress.DONE, "OIN-180 seed %d: still going on day three" % seed_value)
+	check(p.due(sim).is_empty(), "OIN-180 seed %d: a tip shows on day three" % seed_value)
+	return shown
+
+
+## Whatever a player does on day one: the tips come in the order of the file, none comes back, and the
+## ones that aren't optional always show, even without one turn of work. Closing the app changes nothing.
+func test_oin180_first_days() -> void:
+	var order: Array = data.tutorial.steps.map(func(s: Dictionary) -> String: return s.id)
+	var always: Array = data.tutorial.steps.filter(func(s: Dictionary) -> bool: return not s.get("optional", false)).map(func(s: Dictionary) -> String: return s.id)
+	check(always.size() == 8 and order.size() == 10, "OIN-180 %d tips, %d of them on every first day" % [order.size(), always.size()])
+	var seen := {}
+	for seed_value in 400:
+		var shown := _tips_of_first_days(seed_value, 1.0)
+		for id: String in shown:
+			check(shown.count(id) == 1, "OIN-180 seed %d: %s shows twice: %s" % [seed_value, id, shown])
+			seen[id] = true
+		for id: String in always:
+			check(shown.has(id), "OIN-180 seed %d: %s never shows: %s" % [seed_value, id, shown])
+		# A meeting can come after the first work turn, so only that one can be out of place.
+		var in_order := shown.filter(func(id: String) -> bool: return id != "hub_meeting")
+		check(in_order == order.filter(func(id: String) -> bool: return in_order.has(id)), "OIN-180 seed %d: out of order: %s" % [seed_value, shown])
+		if seed_value < 40:
+			var again := _tips_of_first_days(seed_value, 1.0, true)
+			check(again == shown, "OIN-180 seed %d: closing the app changes the tips\n    was: %s\n    now: %s" % [seed_value, shown, again])
+			_tips_of_first_days(seed_value, 0.2)  # a player who ignores most tips still gets out of them
+	check(seen.size() == order.size(), "OIN-180 400 first days only showed %s" % [seen.keys()])
+
+
+## A card picked during the first tip ends the second one too. Starting the sprint ends all three.
+func test_oin180_planning_ends_together() -> void:
+	for row in [[["planning_card_on"], ["plan_hello", "plan_pick"]], [["planning_resolved"], ["plan_hello", "plan_pick", "plan_meter"]],
+		[["got_it"], ["plan_hello"]]]:
+		var sim: Sim = fresh()[0]
+		var p := _tutorial_on(sim)
+		check(p.finish(p.due(sim), row[0], 0) and p.done.keys() == row[1], "OIN-180 %s ends %s, not %s" % [row[0], p.done.keys(), row[1]])
+	# A tap that isn't one of the tip's ends does nothing.
+	var sim: Sim = fresh()[0]
+	var p := _tutorial_on(sim)
+	check(not p.finish(p.due(sim), ["event_choice"], 0) and p.done.is_empty(), "OIN-180 an event choice ended a planning tip")
+	check(p.text_of(p.due(sim), sim, 0.0) == data.s("tutorial.plan_hello"), "OIN-180 the first tip says something else")
+	p.finish(p.due(sim), ["planning_card_on"], 0)
+	check(p.text_of(p.due(sim), sim, 100.0) == data.s("tutorial.plan_meter") % 9, "OIN-180 the meter tip says '%s'" % p.text_of(p.due(sim), sim, 100.0))
+	check(p.text_of(p.due(sim), sim, 101.0) == data.s("tutorial.plan_meter_over"), "OIN-180 over 100%% the meter tip says '%s'" % p.text_of(p.due(sim), sim, 101.0))
+
+
+## First work turn in the Afternoon: the Energy and Stress tip shows in the Evening, before its own tip.
+func test_oin180_bars_in_the_evening() -> void:
+	var f := fresh()
+	var sim: Sim = f[0]
+	while not sim.current_modal().is_empty():
+		sim.resolve_modal(f[1].answer_for(sim.current_modal()))
+	var p := _tutorial_on(sim)
+	for id in ["plan_hello", "plan_pick", "plan_meter", "event_choice"]:
+		p.done[id] = 0
+	sim.st.block = 2
+	sim.st.day_state.block_kind = "work"
+	check(p.due(sim).id == "hub_work" and p.text_of(p.due(sim), sim, 0.0).contains("Tap %s to" % data.s("actions.%s.label" % sim.day_tray_order()[0])), "OIN-180 the work tip is %s" % [p.due(sim)])
+	# A tap on the task card ends the work tip, but the bars wait for a turn of real work.
+	check(p.finish(p.due(sim), ["anchor_tapped"], 0) and p.due(sim).is_empty(), "OIN-180 after looking at the task: %s" % [p.due(sim)])
+	p.note_work(0)
+	sim.act(sim.day_tray_order()[0])
+	check(sim.st.stage == "evening" and p.due(sim).get("id") == "hub_bars", "OIN-180 in the %s: %s" % [sim.st.stage, p.due(sim)])
+	p.finish(p.due(sim), ["got_it"], 0)
+	check(p.due(sim).get("id") == "evening", "OIN-180 after the bars: %s" % [p.due(sim)])
+	# The rest tip: tired or stressed, either one is enough.
+	sim.st.stage = "block_action"
+	for row in [[60.0, 29.0, false], [59.0, 0.0, true], [100.0, 30.0, true]]:
+		sim.st.stats.energy = row[0]
+		sim.st.stats.stress = row[1]
+		check((p.due(sim).get("id", "") == "hub_rest") == row[2], "OIN-180 Energy %d, Stress %d: %s" % [row[0], row[1], p.due(sim)])
+
+
+## A tip whose day has passed never shows, and New Game+ ends a replay that was under way.
+func test_oin180_windows() -> void:
+	var f := fresh()
+	var sim: Sim = f[0]
+	var p := _tutorial_on(sim)
+	play_days(sim, f[1], 1)
+	while not sim.current_modal().is_empty():
+		sim.resolve_modal(f[1].answer_for(sim.current_modal()))
+	check(not p.close_if_over(1) and p.due(sim).get("id") == "day_done", "OIN-180 day two without a tip so far: %s" % [p.due(sim)])
+	play_days(sim, f[1], 1)
+	check(p.close_if_over(2) and p.status == TutorialProgress.DONE, "OIN-180 day three: still %s" % p.status)
+	p.restart(TutorialProgress.NOT_STARTED, true)
+	check(not p.close_if_over(0) and not p.note_work(0), "OIN-180 a replay that hasn't begun is over")
+	check(p.begin_window(20) and not p.begin_window(21) and p.window_day == 20, "OIN-180 a replay began on day %d" % p.window_day)
+	check(not p.close_if_over(29) and p.close_if_over(0), "OIN-180 a replay goes on into New Game+")
+
+
+## A replay waits for a Sprint Planning, counts its ten days from there, and ends the morning after.
+func test_oin180_replay() -> void:
+	var f := fresh(31)
+	var sim: Sim = f[0]
+	var luck := RandomNumberGenerator.new()
+	play_days(sim, f[1], 11)  # just after a planning, so the next one is as far away as it gets
+	var p := TutorialProgress.new(data.tutorial)
+	p.restart(TutorialProgress.NOT_STARTED, true)
+	var shown := {}
+	while p.status == TutorialProgress.ACTIVE and int(sim.st.day) < 40:
+		var day := int(sim.st.day)
+		var id := _tutorial_turn(sim, p, f[1], luck)
+		if id != "" and not shown.has(id):
+			shown[id] = day
+	check(shown.get("plan_hello") == 20 and shown.get("evening") == 20 and shown.get("day_done") == 21, "OIN-180 a replay from day 11 shows %s" % [shown])
+	check(p.status == TutorialProgress.DONE, "OIN-180 a replay is still %s after its last tip" % p.status)
+
+
+## A missing, damaged or newer tutorial.json means no tips, never an error. Reading a tip changes nothing.
+func test_oin180_file() -> void:
+	var p := TutorialProgress.new(data.tutorial)
+	var sim: Sim = fresh()[0]
+	check(p.status == TutorialProgress.OFF and p.due(sim).is_empty(), "OIN-180 tips without a file")
+	p.restart(0, false)
+	p.finish(p.due(sim), ["got_it"], 0)
+	var good := p.to_json()
+	var bad := ["", "{", "[]", "5", "null", good.left(good.length() / 2), good.replace("active", "maybe"), good.replace("\"version\":1", "\"version\":2")]
+	for key in ["version", "status", "done", "window_day", "replay", "worked"]:
+		for value: Variant in [null, [], "x"]:
+			var d: Dictionary = JSON.parse_string(good)
+			d[key] = value
+			bad.append(JSON.stringify(d))
+	bad.append(good.replace("\"plan_hello\":0", "\"plan_hello\":\"x\""))
+	for text: String in bad:
+		check(not p.load_json(text) and p.status == TutorialProgress.OFF and p.due(sim).is_empty(), "OIN-180 this file gives tips: %s" % text)
+	check(p.load_json(good) and p.to_json() == good and p.due(sim).id == "plan_pick", "OIN-180 a good file doesn't load back: %s" % p.to_json())
+	var before := Sim.save_json(sim.to_save())
+	p.text_of(p.due(sim), sim, 0.0)
+	check(Sim.save_json(sim.to_save()) == before, "OIN-180 asking for a tip changed the game")
+	p.skip()
+	check(p.due(sim).is_empty() and p.load_json(p.to_json()) and p.status == TutorialProgress.SKIPPED, "OIN-180 tips after Skip")
 
 
 ## OIN-168: data.gd's s() shows the key itself when a string is missing, so every key the scripts

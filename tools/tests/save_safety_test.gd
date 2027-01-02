@@ -166,6 +166,11 @@ func _ready() -> void:
 	Game.sim.add_money(999)
 	Game.save_game()
 	check(_read(Game.SAVE_PATH) == before, "save written while saving is disabled")
+	# OIN-180: with saving off, only a test's own tutorial file may be used, never the player's.
+	check(not Game.tutorial_allowed(), "saving is off, but the player's tutorial file may still be used")
+	Game.tutorial_path = "user://save_safety_tutorial.json"
+	check(Game.tutorial_allowed(), "a test's own tutorial file is refused")
+	Game.tutorial_path = Game.TUTORIAL_PATH
 	# Stays off: quitting below would otherwise save this test's game over the restored files.
 
 	# 5. OIN-33 N4: settings.json keeps only changed keys, and a v0.1.1 file's incidental

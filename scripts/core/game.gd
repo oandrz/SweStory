@@ -15,9 +15,11 @@ const SAVE_PATH := "user://save.json"
 const TMP_PATH := "user://save.json.tmp"
 const BAK_PATH := "user://save.json.bak"
 const SETTINGS_PATH := "user://settings.json"
+const TUTORIAL_PATH := "user://tutorial.json"  # which tips the player has seen (OIN-180), apart from the save
 
 var sim: Sim
 var settings_path := SETTINGS_PATH  # tests point this at a scratch file
+var tutorial_path := TUTORIAL_PATH  # the same
 var saving_enabled := true  # off for dev autoplay so it never touches the player's save
 ## Tests only: stop each write after this many bytes, as a full phone does. -1 is off.
 var simulate_full_disk_at := -1
@@ -135,6 +137,19 @@ func _rename(from: String, to: String) -> bool:
 	return FileAccess.file_exists(to) and DirAccess.remove_absolute(to) == OK and DirAccess.rename_absolute(from, to) == OK
 
 
+## Replaces a small file that isn't the save, such as the settings. Same rule as the save: a failed
+## write never damages what is already on disk.
+func write_file(path: String, text: String) -> bool:
+	var tmp := path + ".tmp"
+	return _write_checked(tmp, text) and _rename(ProjectSettings.globalize_path(tmp), ProjectSettings.globalize_path(path))
+
+
+## Dev runs (--autoplay, --shots) and tests turn saving off. They must not read or write the
+## player's tutorial file either, unless a test has its own.
+func tutorial_allowed() -> bool:
+	return saving_enabled or tutorial_path != TUTORIAL_PATH
+
+
 func export_save() -> String:
 	return Sim.save_json(sim.to_save()) if sim and not sim.st.is_empty() else ""
 
@@ -170,10 +185,7 @@ func save_settings() -> void:
 	for k in settings:
 		if not settings_defaults.has(k) or settings[k] != settings_defaults[k]:
 			out[k] = settings[k]
-	# Same rule as the save: a failed write never damages the settings already on disk.
-	var tmp := settings_path + ".tmp"
-	if _write_checked(tmp, JSON.stringify(out)):
-		_rename(ProjectSettings.globalize_path(tmp), ProjectSettings.globalize_path(settings_path))
+	write_file(settings_path, JSON.stringify(out))
 
 
 func _load_settings() -> void:
