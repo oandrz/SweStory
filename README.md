@@ -7,7 +7,7 @@ A cozy pixel-art management sim about a software engineer's career, built in **G
 ## What's in the prototype
 - **Time loop** (GDD 1): days of 3 blocks plus an Evening, 5-day weeks with a 2-block Weekend, 10-day sprints and 30-day quarters, all following the end-of-period pipeline in GDD 1.3.
 - **Stats** (GDD 2): energy, stress, money, reputation, clout and team debt, plus five skills that level up on the 50·n² XP curve.
-- **Work loop** (GDD 3.2): Sprint Planning (commit 50-150% of capacity), tasks, bugs and hotfixes, tech debt, Sprint Reviews and pay.
+- **Work loop** (GDD 3.2): Sprint Planning (plan 50-150% of what the team expects), tasks, bugs and hotfixes, tech debt, Sprint Reviews and pay.
 - **Career** (GDD 3.4-3.7): quarterly performance reviews, promotions from L1 Junior to L4 Staff (with the Staff Project), on-call weeks, and job switching between Pebblebyte, Harborline and Omnistack (job board, interviews, offers, counter-offers).
 - **Failure states** (GDD 3.9): burnout and extended leave, PIP, Let Go, layoff, unemployment, overdraft, and Fresh Start leading to New Game+.
 - **All 41 events** from the GDD catalogue, loaded from JSON, with skill checks, chained events and the CI validator.
@@ -37,6 +37,7 @@ godot --headless --script res://tools/run_tests.gd                      # save r
 godot --headless --path . res://tools/tests/save_safety_test.tscn       # atomic save, .bak fallback, failed Continue never overwrites
 godot --headless --path . res://tools/tests/debug_menu_touch_test.tscn  # debug menu fits a 270 px phone and scrolls by dragging on buttons
 godot --headless --path . res://tools/tests/sheet_touch_test.tscn       # swipes on sheet and modal buttons reach the scroll container
+godot --headless --path . res://tools/tests/text_fit_test.tscn          # no text is cut off or spills out at 270x480, in the longest cases
 godot --headless --path . res://tools/tests/resize_layout_test.tscn     # screen fit at phone/fold/tablet sizes: picture covers, column >= 90% on phones, taps land, safe-area maths
 godot --path . res://tools/tests/sharp_present_test.tscn                # sharp scaling on 720/1008 px phones, read back from the GPU: needs a window, not --headless
 godot --headless --path . res://tools/tests/sound_test.tscn             # taps real buttons: one sound each, priorities, Auto, music never restarts, volume, files exist

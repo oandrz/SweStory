@@ -6,6 +6,10 @@ extends Control
 
 const PANEL_W := 262
 const INNER_W := 248
+const BUTTON_TEXT_W := INNER_W - 12  # text laid over a button, 6 px in on each side
+const RIBBON_ITEMS := 3
+const RIBBON_TEXT_W := INNER_W - 8  # the button style's own margins
+const LINE_H := 13
 const RIBBON_TOP := 84  # below the HUD and the toast row (toast sits at 58)
 
 var hub: Hub
@@ -112,8 +116,7 @@ func _show_ribbon(m: Dictionary) -> void:
 	_ribbon_for = m
 	_clear()
 	_hide()
-	var d := UIKit.delta_line(m.deltas)
-	ribbon.text = (Data.s("pacing.eod_ribbon") % (int(m.day) + 1) + "  " + d) if d != "" else Data.s("pacing.eod_quiet") % (int(m.day) + 1)
+	ribbon.text = _ribbon_text(m)
 	ribbon.size = Vector2(INNER_W, 24)
 	_place_ribbon()
 	ribbon.visible = true
@@ -121,6 +124,18 @@ func _show_ribbon(m: Dictionary) -> void:
 	get_tree().create_timer(secs).timeout.connect(func():
 		if ribbon.visible and is_same(_ribbon_for, m) and is_same(sim.current_modal(), m):
 			_resolve({}))
+
+
+## At most RIBBON_ITEMS changes, and fewer when they wouldn't fit. The sheet has them all.
+func _ribbon_text(m: Dictionary) -> String:
+	if UIKit.delta_line(m.deltas) == "":
+		return Data.s("pacing.eod_quiet") % (int(m.day) + 1)
+	var text := ""
+	for items in range(RIBBON_ITEMS, 0, -1):
+		text = Data.s("pacing.eod_ribbon") % (int(m.day) + 1) + "  " + UIKit.delta_line(m.deltas, items)
+		if UIKit.text_width(text) <= RIBBON_TEXT_W:
+			break
+	return text
 
 
 func _place_ribbon() -> void:
@@ -239,11 +254,6 @@ func _stamp(text: String, color: Color) -> void:
 	body.add_child(p)
 
 
-## A line with a number in it: `key` for exactly one, `key` + "_plural" for any other number.
-func _count(key: String, n: int) -> String:
-	return Data.s(key if n == 1 else key + "_plural") % n
-
-
 func _bar_row(label: String, value: float, max_v := 100.0, variation := "BarProgress") -> void:
 	var row := UIKit.hbox(4)
 	var l := UIKit.label(label)
@@ -293,17 +303,18 @@ func _event(m: Dictionary) -> void:
 		v.offset_top = 3
 		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(v)
-		var top := String(c.text)
-		if c.check != "":
-			top += "  - " + String(c.check)
-		v.add_child(UIKit.label(top))
-		var hint := String(c.get("hint", ""))
+		v.add_child(UIKit.label(String(c.text)))
+		var hint := Array(String(c.get("hint", "")).split(EventEngine.HINT_GAP, false))
 		if c.uses_block:
-			hint = (Data.s("event.uses_block") + "  " + hint).strip_edges()
-		if hint != "":
-			var h := UIKit.label(hint)
-			h.add_theme_color_override("font_color", UIKit.MUTED)
-			v.add_child(h)
+			hint.push_front(Data.s("event.uses_block"))
+		var lines := 1
+		for muted: String in [String(c.check), UIKit.wrap_parts(hint, BUTTON_TEXT_W)]:
+			if muted != "":
+				var h := UIKit.label(muted)
+				h.add_theme_color_override("font_color", UIKit.MUTED)
+				v.add_child(h)
+				lines += muted.count("\n") + 1
+		b.custom_minimum_size.y = maxf(36, LINE_H * lines + 9)
 		var idx: int = i
 		b.pressed.connect(func(): _resolve({"choice": idx}))
 		body.add_child(b)
@@ -330,7 +341,7 @@ func _standup() -> void:
 		_line(pip).add_theme_color_override("font_color", UIKit.CORAL)
 	if sim.st.sprint.active:
 		var ot := sim.open_tasks()
-		_line(Data.s("standup.day") % [sim.sprint_day(), ot.size()])
+		_line(UIKit.count("standup.day", ot.size(), [sim.sprint_day(), ot.size()]))
 		var t := sim.active_task()
 		if not t.is_empty():
 			_line(Data.s("standup.today") % t.title)
@@ -348,6 +359,7 @@ func _planning(m: Dictionary) -> void:
 	var picked := {}
 	_title(Data.s("planning.title"))
 	var cap := float(m.capacity)
+	var targets := sim.planning_targets(m)
 	var bar := UIKit.bar("BarProgress", 0, Vector2(INNER_W, 7))
 	bar.max_value = 150
 	body.add_child(bar)
@@ -357,7 +369,7 @@ func _planning(m: Dictionary) -> void:
 		body.remove_child(n)
 		header.add_child(n)
 	if float(m.carry_points) > 0:
-		_line(Data.s("planning.carry") % int(m.carry_points)).add_theme_color_override("font_color", UIKit.MUTED)
+		_line(UIKit.count("planning.carry", int(m.carry_points))).add_theme_color_override("font_color", UIKit.MUTED)
 	# Build the button before `update`: GDScript lambdas capture locals by value, so a
 	# button assigned after the lambda is created would stay null inside it (OIN-66).
 	# It lives in the footer, so creating it early doesn't change the layout.
@@ -376,12 +388,7 @@ func _planning(m: Dictionary) -> void:
 				n += 1
 		var pct := 100.0 * total / maxf(cap, 0.01)
 		bar.value = pct
-		var warn := ""
-		if pct > 130:
-			warn = "  " + Data.s("planning.verdict.way_over")
-		elif pct > 100:
-			warn = "  " + Data.s("planning.verdict.over")
-		cap_label.text = Data.s("planning.meter") % [int(total), cap, int(pct), warn]
+		cap_label.text = Data.s("planning.meter") % [int(total), int(targets.about), Data.s("planning.verdict." + _plan_verdict(total, pct, targets))]
 		cap_label.add_theme_color_override("font_color", UIKit.CORAL if pct > 130 else (UIKit.AMBER if pct > 100 else UIKit.INK))
 		start_btn.disabled = not sim.planning_valid(m, n, total)
 	for c in m.cards:
@@ -393,7 +400,17 @@ func _planning(m: Dictionary) -> void:
 			tag = Data.s("planning.tag_caught")
 		if c.get("staff_project", false):
 			tag = Data.s("planning.tag_staff")
-		cb.text = Data.s("planning.card") % [int(c.points), Data.s("task_types." + String(c.type)), String(c.title).left(22), tag]
+		# Two lines, drawn over the button because its own text can't have a muted half.
+		var v := UIKit.vbox(0)
+		v.set_anchors_preset(Control.PRESET_FULL_RECT)
+		v.offset_left = 6
+		v.alignment = BoxContainer.ALIGNMENT_CENTER
+		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cb.add_child(v)
+		v.add_child(UIKit.label(String(c.title).left(22)))
+		var sub := UIKit.label(UIKit.count("planning.card_sub", int(c.points), [Data.s("task_types." + String(c.type)), int(c.points), tag]))
+		sub.add_theme_color_override("font_color", UIKit.MUTED)
+		v.add_child(sub)
 		cb.button_pressed = picked.get(int(c.id), false)
 		var cid := int(c.id)
 		UIKit.tap_sound(cb)
@@ -401,10 +418,24 @@ func _planning(m: Dictionary) -> void:
 			picked[cid] = on
 			update.call())
 		body.add_child(cb)
-	var tip := UIKit.label(Data.s("planning.range"), "", INNER_W)
+	var tip := UIKit.label(Data.s("planning.range") % [int(targets.min), int(targets.max)], "", INNER_W)
 	footer.add_child(tip)
 	tip.add_theme_color_override("font_color", UIKit.MUTED)
 	update.call()
+
+
+## The word after the planned points. It turns at the same points as the meter's colours and the
+## limits Start Sprint checks.
+func _plan_verdict(total: float, pct: float, targets: Dictionary) -> String:
+	if total < float(targets.min):
+		return "add_more"
+	if total > float(targets.max):
+		return "over_limit"
+	if pct > 130:
+		return "too_much"
+	if pct > 100:
+		return "stretch"
+	return "just_right" if pct >= 80 else "light"
 
 
 func _end_of_day(m: Dictionary) -> void:
@@ -413,7 +444,7 @@ func _end_of_day(m: Dictionary) -> void:
 	var d := UIKit.delta_line(m.deltas)
 	_line(d if d != "" else Data.s("end_of_day.quiet"), "LabelBold")
 	if int(m.tomorrow_meetings) > 0:
-		_line(_count("end_of_day.tomorrow", int(m.tomorrow_meetings)))
+		_line(UIKit.count("end_of_day.tomorrow", int(m.tomorrow_meetings)))
 	body.add_child(UIKit.spacer(20))  # 44 px reserved under Continue for post-MVP
 	_continue(Data.s("end_of_day.next"))
 
@@ -422,7 +453,7 @@ func _sprint_review(m: Dictionary) -> void:
 	_title(Data.s("sprint_review.title"), "marisol")
 	var ratio := float(m.ratio)
 	_bar_row(Data.s("sprint_review.delivered"), minf(ratio * 100.0, 150.0), 150.0)
-	_line(Data.s("sprint_review.points") % [float(m.delivered), float(m.committed), int(ratio * 100)])
+	_line(Data.s("sprint_review.points") % [float(m.delivered), roundi(float(m.committed)), int(ratio * 100)])
 	_line(Data.s("common.reputation") % UIKit.signed(float(m.rep)), "LabelBold")
 	_text(Data.s("sprint_review.pay") % Data.money(float(m.pay)))
 	if String(m.note) != "":
@@ -542,7 +573,7 @@ func _offer() -> void:
 	_line("%s" % emp.name, "LabelBold")
 	_line(Data.level_info(int(o.level)).title)
 	_line(Data.s("offer.salary") % Data.money(float(o.salary)))
-	_line(_count("offer.expires", maxi(0, int(o.expires_day) - int(sim.st.day))))
+	_line(UIKit.count("offer.expires", maxi(0, int(o.expires_day) - int(sim.st.day))))
 	if sim.employed():
 		_line(Data.s("offer.current") % Data.money(float(sim.st.job.salary))).add_theme_color_override("font_color", UIKit.MUTED)
 	_button(Data.s("offer.accept"), func(): _resolve({"decision": "accept"}))
@@ -563,7 +594,7 @@ func _away(m: Dictionary) -> void:
 
 func _weekend_intro(m: Dictionary) -> void:
 	_title(Data.s("pacing.weekend_title"), "null")
-	_text(_count("pacing.weekend_intro", int(m.blocks)))
+	_text(UIKit.count("pacing.weekend_intro", int(m.blocks)))
 	if sim.on_call():
 		_text(Data.s("pacing.weekend_on_call"))
 	_continue()
@@ -580,7 +611,7 @@ func _weekend(m: Dictionary) -> void:
 		v.add_child(UIKit.label(m.oncall_note, "", INNER_W - 8))
 	body.add_child(strip)
 	_title(Data.s("pacing.weekend_title"), "null")
-	_text(_count("pacing.weekend_blocks", int(m.blocks)))
+	_text(UIKit.count("pacing.weekend_blocks", int(m.blocks)))
 	if sim.on_call():
 		_text(Data.s("pacing.weekend_on_call"))
 	_continue(Data.s("pacing.weekend_start"))
@@ -681,7 +712,7 @@ func _tasks_sheet() -> void:
 		_line(Data.s("tasks.no_sprint"))
 		_back_button()
 		return
-	_line(Data.s("tasks.totals") % [float(sim.st.sprint.committed), float(sim.st.sprint.delivered)])
+	_line(Data.s("tasks.totals") % [roundi(float(sim.st.sprint.committed)), float(sim.st.sprint.delivered)])
 	var active := sim.active_task()
 	for t in sim.st.sprint.tasks:
 		var label := Data.s("tasks.row") % [Data.s("tasks.done") if t.done else (Data.s("tasks.now") if not active.is_empty() and int(t.id) == int(active.id) else "-"),
@@ -760,11 +791,11 @@ func _more() -> void:
 	_title(Data.s("more.title"))
 	for a in hub.more_actions():
 		var act: Dictionary = a
-		var b := _button("%s  %s" % [a.label, hub._cost_text(a)], func():
+		var b := _button(("%s  %s" % [a.label, ", ".join(hub.cost_parts(a))]).strip_edges(), func():
 			close_sheet()
 			hub.do_action(act), a.enabled)
 		if not a.enabled:
-			b.text += " - " + String(a.reason).left(20)
+			b.text += "\n" + String(a.reason)
 	_back_button()
 
 
@@ -796,6 +827,7 @@ func _profile() -> void:
 	else:
 		_line(Data.s("profile.between_jobs") % int(sim.st.career.last_level), "LabelBold")
 	_line(Data.s("profile.stats") % [int(sim.clout()), int(sim.rep()), int(sim.debt())])
+	_line(Data.s("profile.quarter") % [sim.year(), sim.quarter_in_year()])
 	for s in Sim.SKILLS:
 		var sk: Dictionary = sim.st.skills[s]
 		_bar_row("%s %d" % [Data.s("skills_short." + s), int(sk.lvl)], float(sk.xp), float(sim.xp_to_next(int(sk.lvl))), "BarSkill")

@@ -275,15 +275,16 @@ func quarter_abs() -> int: return int(st.day) / 30
 func year() -> int: return quarter_abs() / 4 + 1
 func quarter_in_year() -> int: return quarter_abs() % 4 + 1
 func week_in_quarter() -> int: return (int(st.day) % 30) / 5 + 1
+func week_in_year() -> int: return 6 * (quarter_in_year() - 1) + week_in_quarter()
 
 
 func calendar_label() -> String:
 	var wd: String = D.strings.weekdays[weekday()]
 	if st.stage in ["weekend_action", "weekend_end"]:
 		wd = D.strings.weekdays[5 + mini(int(st.weekend.block), 1)]
-		return D.s("hub.calendar_weekend") % [year(), quarter_in_year(), week_in_quarter(), wd]
+		return D.s("hub.calendar_weekend") % [year(), week_in_year(), wd]
 	var blk: String = D.strings.blocks[3 if st.stage in ["day_end", "day_rollover", "weekend_start"] else mini(int(st.block), 3)]
-	return D.s("hub.calendar") % [year(), quarter_in_year(), week_in_quarter(), wd, blk]
+	return D.s("hub.calendar") % [year(), week_in_year(), wd, blk]
 
 
 # =====================================================================================
@@ -805,6 +806,7 @@ func ramp_factor() -> float: return sprint_model.ramp_factor()
 func capacity() -> float: return sprint_model.capacity()
 func quality_scaled_text(breakdown: Dictionary) -> String: return career_model.quality_scaled_text(breakdown)
 func pip_standup_line() -> String: return career_model.pip_standup_line()
+func planning_targets(m: Dictionary) -> Dictionary: return sprint_model.planning_targets(m)
 func planning_valid(m: Dictionary, chosen_count: int, total: float) -> bool: return sprint_model.planning_valid(m, chosen_count, total)
 func take_home_per_sprint() -> float: return sprint_model.take_home_per_sprint()
 

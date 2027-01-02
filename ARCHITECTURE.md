@@ -199,7 +199,7 @@ godot --headless --script res://tools/validate_events.gd                 # schem
 godot --headless --script res://tools/tests/event_validator_test.gd      # each validator rule against a broken event
 godot --headless --script res://tools/run_tests.gd                       # unit and integration checks, save round-trip
 godot --headless --path . res://tools/tests/save_safety_test.tscn        # atomic save, .bak fallback, failed writes
-godot --headless --path . res://tools/tests/<touch|resize>_test.tscn     # layout and touch on real UI
+godot --headless --path . res://tools/tests/<touch|resize|text_fit>_test.tscn  # layout, touch and text fit on real UI
 godot --path . res://tools/tests/sharp_present_test.tscn                 # sharp fractional scaling, read back from the GPU; needs a window (CI: Xvfb)
 godot --headless --path . res://tools/tests/sound_test.tscn              # one sound per tap, priorities, music, volume, every sound file exists
 godot --headless --script res://tools/run_bot.gd -- --seeds 10 --days 120 --roundtrip

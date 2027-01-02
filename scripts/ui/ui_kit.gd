@@ -228,7 +228,31 @@ static func signed(v: float, decimals := 0) -> String:
 	return ("+" if v >= 0 else "-") + s
 
 
-static func delta_line(deltas: Dictionary) -> String:
+## A line with a number in it: `key` for exactly one, `key` + "_plural" for any other number.
+## `args` fills the line in when it holds more than the number.
+static func count(key: String, n: int, args: Array = []) -> String:
+	return Data.s(key if n == 1 else key + "_plural") % (args if not args.is_empty() else [n])
+
+
+## How wide a text is in the game's font.
+static func text_width(text: String) -> float:
+	var theme := ThemeDB.get_project_theme()
+	return theme.default_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, theme.default_font_size).x
+
+
+## Joins short texts with two spaces, and starts a new line where the next one wouldn't fit.
+static func wrap_parts(parts: Array, width: float) -> String:
+	var lines: Array = []
+	for part: String in parts:
+		if not lines.is_empty() and text_width(lines[-1] + "  " + part) <= width:
+			lines[-1] += "  " + part
+		else:
+			lines.append(part)
+	return "\n".join(lines)
+
+
+## What changed, as "Energy -52  Stress +4". `limit` keeps only the first few (0 = all).
+static func delta_line(deltas: Dictionary, limit := 0) -> String:
 	var parts: Array = []
 	for k in ["energy", "stress", "money", "rep", "clout", "debt", "xp"]:
 		if deltas.has(k) and absf(float(deltas[k])) >= 0.5:
@@ -237,4 +261,4 @@ static func delta_line(deltas: Dictionary) -> String:
 				parts.append(("+" if v >= 0 else "-") + Data.money(absf(v)))
 			else:
 				parts.append("%s %s" % [Data.s("deltas." + k), signed(v)])
-	return "  ".join(parts)
+	return "  ".join(parts.slice(0, limit) if limit > 0 else parts)
