@@ -52,6 +52,7 @@ func _init() -> void:
 	test_oin213_recovery_and_welcome_back()
 	test_oin213_light_day_targets()
 	test_oin213_light_day_edges()
+	test_oin213_review_fixes_and_cooldown()
 	test_oin213_migrate_3_to_4()
 	test_oin178_pip_review_fixes()
 	test_save_version_refused()
@@ -915,6 +916,7 @@ func test_save_v2_from_0_1_8() -> void:
 	want.employment.light_days_left = 0
 	want.employment.light_kind = ""
 	want.employment.return_card = ""
+	want.employment.light_started_day = -1
 	want.sprint.light_days = 0
 	want.quarter_counters.light_days = 0
 	want.day_state.light_counted = false
@@ -1082,8 +1084,7 @@ func test_oin213_light_day_targets() -> void:
 	qc.burnout_days = 1
 	qc.light_days = 4
 	check(is_equal_approx(sim.career_model.quarter_share(), 24.0 / 30.0), "light days: quarter share %.3f" % sim.career_model.quarter_share())
-	# Counting: after a first burnout a light day counts in the sprint and the quarter; after
-	# extended leave only in the sprint (extended leave doesn't lower the quarter target, OIN-203).
+	# Counting (OIN-227): a light day lowers only the sprint target, after either kind of leave.
 	for kind in ["burnout", "extended"]:
 		sim = _at_turn(73, 0, "block_action")
 		sim.st.sprint.light_days = 0
@@ -1091,7 +1092,7 @@ func test_oin213_light_day_targets() -> void:
 		sim.career_model._start_light_days(kind)
 		sim.st.day_state.light_counted = false
 		sim.career_model._count_light_today()
-		var q_want := 1 if kind == "burnout" else 0
+		var q_want := 0
 		check(int(sim.st.sprint.light_days) == 1 and int(sim.st.quarter_counters.light_days) == q_want, "%s: light day counted %d / %d" % [kind, int(sim.st.sprint.light_days), int(sim.st.quarter_counters.light_days)])
 	# Without light days nothing changes from the OIN-178 numbers.
 	sim = _at_turn(74, 0, "block_action")
@@ -1156,7 +1157,84 @@ func test_oin213_light_day_edges() -> void:
 	check(aw.get("type") == "away" and int(aw.stress) == -1 and is_equal_approx(sim.stress(), s0), "edges: a day off shows or moves Stress")
 
 
-## OIN-213: a real v3 save (tools/dev/make_save_fixture.gd on 016c48f + OIN-183), in a burnout
+## OIN-213, Software Architect review on PR #68 and OIN-227: the week after the light days keeps
+## its meetings, Stress never rises on a leave day, light days end with the job, the midweek trim
+## drops exactly one upcoming meeting, and light days come at most once per light_cooldown_days.
+func test_oin213_review_fixes_and_cooldown() -> void:
+	var light_mod := func(sim: Sim) -> bool: return sim.st.meeting_mods.any(func(m): return String(m.get("source", "")) == "light")
+	# Light days that ended on a Friday: Monday's week is placed with the full count.
+	var sim := _at_turn(81, 0, "block_action")
+	var base := sim.meetings_per_week()
+	sim.st.day = 10 * (int(sim.st.day) / 10 + 1) + 5  # a Monday mid-sprint, no planning or mentor meeting
+	sim.career_model._start_light_days("burnout")
+	sim.st.employment.light_days_left = 0
+	sim.st.employment.return_card = ""
+	sim.st.modals = []
+	sim.st.stage = "day_start"
+	sim._day_start()
+	var week: Array = sim.st.job.meeting_slots.filter(func(k): return int(String(k).get_slice(":", 0)) < int(sim.st.day) + 5)
+	check(week.size() == base and not light_mod.call(sim) and String(sim.st.employment.light_kind) == "",
+		"review 1: the week after the light days has %d meetings, want %d" % [week.size(), base])
+	# Stress already under the end value after a restful weekend: no line, and it isn't pulled up.
+	for kind in ["burnout", "extended"]:
+		sim = _at_turn(82, 0, "block_action")
+		sim.st.employment.skip_kind = kind
+		sim.st.employment.skip_days_left = 2
+		sim.st.employment.skip_total = 3
+		sim.st.stats.stress = 8.0
+		sim.st.modals = []
+		sim.st.stage = "day_start"
+		sim._day_start()
+		check(int(sim.current_modal().get("stress", 0)) == -1 and is_equal_approx(sim.stress(), 8.0), "review 2 %s: Stress under the end value moved or showed" % kind)
+		sim.st.employment.skip_days_left = 1
+		sim._end_skip()
+		check(is_equal_approx(sim.stress(), 8.0), "review 2 %s: leave end raised Stress to %.1f" % [kind, sim.stress()])
+	# A v3 save on its last leave day (Stress still 100) still lands on the end value.
+	sim = _at_turn(83, 0, "block_action")
+	sim.st.employment.skip_kind = "burnout"
+	sim.st.stats.stress = 100.0
+	sim._end_skip()
+	check(is_equal_approx(sim.stress(), float(data.b("burnout.stress_after"))), "review 2: a v3 leave didn't end at the usual Stress")
+	# A new job: the light days and the card stay with the old one.
+	sim = _at_turn(84, 0, "block_action")
+	sim.career_model._start_light_days("extended")
+	var other := ""
+	for e in data.employers:
+		if String(e) != String(sim.st.job.employer_id):
+			other = String(e)
+	sim.career_model._start_job(other, sim.level(), -1.0, false)
+	check(int(sim.st.employment.light_days_left) == 0 and String(sim.st.employment.return_card) == "" and not light_mod.call(sim), "review 3: light days followed the player to a new job")
+	# Midweek trim: one upcoming meeting goes whatever the placed slots, and never one already past.
+	for extra in [1, -1]:
+		sim = _at_turn(85, 0, "block_action")
+		sim.st.day = 5 * (int(sim.st.day) / 5 + 1) + 1  # a Tuesday
+		sim.st.meeting_mods.append({"value": 2, "until_day": -1})  # a busy week, so there is always one to come
+		var count: int = sim.meetings_per_week() + int(extra)
+		var slots: Array = ["%d:0" % (int(sim.st.day) - 1)]
+		for i in count - 1:
+			slots.append("%d:%d" % [int(sim.st.day) + 1 + i / 3, i % 3])
+		sim.st.job.meeting_slots = slots.duplicate()
+		sim.career_model._start_light_days("burnout")
+		check(sim.st.job.meeting_slots.size() == count - 1 and sim.st.job.meeting_slots.has(slots[0]) and not sim.st.job.meeting_slots.has(slots[-1]),
+			"review 4 (%+d slots): trimmed to %s" % [extra, sim.st.job.meeting_slots])
+	# Cooldown (OIN-227): a second return within light_cooldown_days gets no light days and no card.
+	sim = _at_turn(86, 0, "block_action")
+	var cd := int(data.b("leave.light_cooldown_days"))
+	var d0 := int(sim.st.day)
+	sim.career_model._start_light_days("burnout")
+	check(int(sim.st.employment.light_started_day) == d0 and String(sim.st.employment.return_card) != "", "cooldown: first light days not given")
+	sim.st.day = d0 + cd - 1
+	sim.career_model._start_light_days("extended")
+	check(int(sim.st.employment.light_days_left) == 0 and String(sim.st.employment.return_card) == "" and not light_mod.call(sim)
+		and int(sim.st.employment.light_started_day) == d0, "cooldown: light days given again after %d days" % (cd - 1))
+	sim.st.day = d0 + cd
+	sim.career_model._start_light_days("extended")
+	check(int(sim.st.employment.light_days_left) == int(data.b("leave.light_days_extended")) and int(sim.st.employment.light_started_day) == d0 + cd,
+		"cooldown: no light days after %d days" % cd)
+	check_roundtrip(sim, "OIN-213 cooldown")
+
+
+## OIN-213: a real v3 save (tools/dev/make_save_fixture.gd on main 6fbeb1a), in a burnout
 ## on its second day with the away card open and Stress still at 100. It gains only the v4 fields,
 ## Stress then falls to the usual value on the last day, and the light days and card follow.
 func test_oin213_migrate_3_to_4() -> void:
@@ -1172,6 +1250,7 @@ func test_oin213_migrate_3_to_4() -> void:
 	want.employment.light_days_left = 0
 	want.employment.light_kind = ""
 	want.employment.return_card = ""
+	want.employment.light_started_day = -1
 	want.sprint.light_days = 0
 	want.quarter_counters.light_days = 0
 	want.day_state.light_counted = false

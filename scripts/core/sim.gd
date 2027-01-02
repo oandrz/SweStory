@@ -78,7 +78,7 @@ func _init_state(player_name: String, avatar: Dictionary, seed_value: int) -> vo
 		"skills": {},
 		"inventory": {"desk_items": [], "books": [], "course_charges": 0, "treats_used_quarter": 0},
 		"employment": {"status": "employed", "skip_days_left": 0, "skip_kind": "", "unemployed_weeks": 0, "overdraft_weeks": 0,
-			"light_days_left": 0, "light_kind": "", "return_card": ""},
+			"light_days_left": 0, "light_kind": "", "return_card": "", "light_started_day": -1},
 		"job": {},
 		"career": {"oncall_weeks": 0, "last_level": int(start.level), "side_project_blocks": 0, "ng_plus_count": 0,
 			"staff_project_done": false, "seen_events": [], "reviews_held": 0, "first_sprint_done": false, "stress_warned": false},
@@ -326,6 +326,8 @@ static func _migrate_3_to_4(d: Dictionary) -> Dictionary:
 		d.employment.light_kind = ""
 	if not d.employment.has("return_card"):
 		d.employment.return_card = ""
+	if not d.employment.has("light_started_day"):
+		d.employment.light_started_day = -1
 	if not d.sprint.has("light_days"):
 		d.sprint.light_days = 0
 	if not d.quarter_counters.has("light_days"):
@@ -641,6 +643,10 @@ func _day_start() -> void:
 		if ps != null and int(ps.start_day) <= int(st.day):
 			st.job_market.pending_switch = null
 			job_market_model._do_switch(ps.offer)
+	# OIN-213: light days that ran out yesterday end before this week's meetings are placed. Not at
+	# day end, so the last light day can still be given back if it becomes a day away.
+	if int(st.employment.light_days_left) <= 0 and String(st.employment.light_kind) != "":
+		career_model._end_light_days()
 	if weekday() == 0:
 		week_cycle._week_start()
 	if employed() and sprint_day() == 1:
@@ -669,7 +675,9 @@ func _day_start() -> void:
 		var total := int(st.employment.get("skip_total", st.employment.skip_days_left))
 		var n := total - int(st.employment.skip_days_left) + 1
 		var shown := -1
-		if kind == "burnout" or kind == "extended":
+		# OIN-213: no line once Stress is at or under the end value (a restful weekend): it isn't
+		# falling any more, and it isn't pulled back up either.
+		if (kind == "burnout" or kind == "extended") and stress() > _recovery_stress_target(kind):
 			_recovery_stress_step(kind)
 			shown = roundi(stress())
 		push_modal({"type": "away", "kind": kind, "n": n, "total": total, "tip": st.employment.get("tip", ""), "stress": shown})
@@ -833,8 +841,9 @@ func _eod_notable(snap: Dictionary) -> bool:
 func _end_skip() -> void:
 	var kind: String = st.employment.skip_kind
 	if kind == "burnout" or kind == "extended":
-		# Already there after the last day's step (_recovery_stress_step); kept for a v3 save.
-		st.stats.stress = _recovery_stress_target(kind)
+		# Already there after the last day's step (_recovery_stress_step), or under it after a
+		# restful weekend; this is for a v3 save, whose Stress didn't fall during the leave.
+		st.stats.stress = minf(stress(), _recovery_stress_target(kind))
 		st.stats.energy = 100.0
 	st.employment.skip_kind = ""
 	st.employment.erase("tip")

@@ -91,7 +91,7 @@ func _leave_check_in() -> void:
 ## burnout on) lowers only the sprint target. OIN-213: (30 - a_q - light_day_weight x l_q) / 30.
 func quarter_share() -> float:
 	var away := int(st.quarter_counters.leave_days) + int(st.quarter_counters.burnout_days)
-	var light := float(D.b("leave.light_day_weight")) * int(st.quarter_counters.light_days)
+	var light := float(D.b("leave.light_day_weight")) * int(st.quarter_counters.light_days)  # 0 unless leave.light_in_quarter
 	return clampf((QUARTER_DAYS - away - light) / QUARTER_DAYS, 0.0, 1.0)
 
 
@@ -399,9 +399,10 @@ func _count_away_today(kind: String) -> void:
 # ---- light days after a burnout (OIN-213) -------------------------------------------------
 ## The workdays back after a burnout (leave.light_days) or extended leave (light_days_extended):
 ## one meeting fewer a week, and each day counts as light_day_weight of a day away in the sprint
-## target. In the quarter target too after a first burnout; after extended leave only when
-## leave.light_extended_in_quarter, because extended leave itself doesn't lower the quarter target
-## (OIN-203). A day away (leave, sick, a new burnout) isn't a light day: it doesn't use one up.
+## target. Not in the quarter target unless leave.light_in_quarter (OIN-227: light days help the
+## way back after a crash, they mustn't reward burning out). Only if the last light days started
+## leave.light_cooldown_days or more days ago; otherwise the return is as before, with no card.
+## A day away (leave, sick, a new burnout) isn't a light day: it doesn't use one up.
 
 ## Sim._end_skip, on the last day of a burnout or extended leave.
 func _start_light_days(kind: String) -> void:
@@ -411,6 +412,12 @@ func _start_light_days(kind: String) -> void:
 	var n := int(D.b("leave.light_days_extended" if kind == "extended" else "leave.light_days"))
 	if n <= 0:
 		return
+	var last := int(st.employment.light_started_day)
+	if last >= 0 and int(st.day) - last < int(D.b("leave.light_cooldown_days")):
+		sim._log("no light days: cooldown (last started day %d)" % last)
+		return
+	st.employment.light_started_day = int(st.day)
+	var before := sim.meetings_per_week()
 	var removes := _light_removes_meeting()
 	st.employment.light_days_left = n
 	st.employment.light_kind = kind
@@ -418,14 +425,17 @@ func _start_light_days(kind: String) -> void:
 	var delta := int(D.b("leave.light_meetings_delta"))
 	if delta != 0:
 		st.meeting_mods.append({"value": delta, "until_day": -1, "source": "light"})
-	# This week's meetings are already placed. Take the extra ones off the days still to come; a
-	# new week (after a Friday) is placed with the lower count anyway.
+	# This week's meetings are already placed. Take as many off the days still to come as the weekly
+	# count fell by (the placed slots can differ from the count: a mentor meeting, a cancelled one);
+	# a new week (after a Friday) is placed with the lower count anyway.
+	var drop := before - sim.meetings_per_week()
 	if removes and sim.weekday() < 4:
 		var slots: Array = st.job.meeting_slots
 		var i := slots.size() - 1
-		while slots.size() > sim.meetings_per_week() and i >= 0:
+		while drop > 0 and i >= 0:
 			if int(String(slots[i]).get_slice(":", 0)) > int(st.day):
 				slots.remove_at(i)
+				drop -= 1
 			i -= 1
 	sim._log("light days: %d (%s)" % [n, kind])
 
@@ -460,7 +470,7 @@ func _uncount_light_today() -> void:
 
 
 func _light_counts_in_quarter() -> bool:
-	return String(st.employment.light_kind) == "burnout" or bool(D.b("leave.light_extended_in_quarter"))
+	return bool(D.b("leave.light_in_quarter"))
 
 
 ## No light days left, or a new burnout or the job ended: drop the meeting change and the card.
@@ -469,10 +479,6 @@ func _end_light_days() -> void:
 	st.employment.light_kind = ""
 	st.employment.return_card = ""
 	st.meeting_mods = st.meeting_mods.filter(func(m): return String(m.get("source", "")) != "light")
-
-
-func light_days_left() -> int:
-	return int(st.employment.light_days_left)
 
 
 ## The morning after the leave ends, before the standup (and before sprint planning on a sprint's
@@ -789,6 +795,7 @@ func _start_job(employer_id: String, lvl: int, salary: float, first: bool) -> vo
 		"extra_oncall_week": -1,
 	}
 	_clear_booked_sessions()
+	_end_light_days()  # OIN-213: Marisol's lighter load was agreed at the old job
 	st.employment.status = "employed"
 	st.career.last_level = lvl
 	if not first:
