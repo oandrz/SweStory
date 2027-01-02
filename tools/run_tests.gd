@@ -26,6 +26,7 @@ func _init() -> void:
 	test_oin25_promotion_guaranteed()
 	test_oin25_balance()
 	test_oin25_standup_must_show()
+	test_oin248_standup_counts_meeting_cards()
 	test_oin67_review_and_pip_lines()
 	test_oin27_job_board()
 	test_oin136_recruiter_boosts_card()
@@ -700,11 +701,13 @@ func _story_morning(chains: Array, calendar: bool, seed_value := 245) -> Sim:
 ## The chained and calendar cards the morning shows, without the random roll's.
 func _morning_cards(sim: Sim) -> Array:
 	sim.st.modals = []
+	var foreseen: Array = sim.events._due_today().map(func(e: Dictionary) -> String: return e.id)
 	sim.events.on_block_start()
 	var out: Array = []
 	for m in sim.st.modals:
 		if data.events[m.id].get("scheduled", false):
 			out.append(String(m.id))
+	check(foreseen == out, "OIN-245: the standup foresaw %s, the morning showed %s" % [foreseen, out])
 	return out
 
 
@@ -832,6 +835,27 @@ func test_oin25_standup_must_show() -> void:
 	check(chain_id != "", "no event with passing conditions for the chain check")
 	sim.st.event_state.chains = [{"event_id": chain_id, "due_day": 3}]
 	check(sim.events.has_event_due_today() and sim._standup_must_show(), "standup ignores a chained event due today")
+
+
+# OIN-248: the standup counts the all-hands, so it never says "No meetings today" right before one.
+func test_oin248_standup_counts_meeting_cards() -> void:
+	var p := fresh(248)
+	var sim: Sim = p[0]
+	var bot: BalancedBot = p[1]
+	var cards := _cards_until(sim, bot, func(seen): return not seen.is_empty() and String(seen[-1].type) == "standup")
+	check(int(sim.st.day) == 0 and not cards.is_empty(), "no standup on the first day")
+	sim.st.job.meeting_slots = []
+	check(sim.standup_meetings() == 1, "first day without booked meetings: the standup counts %d, not the all-hands" % sim.standup_meetings())
+	check(sim.standup_badges().contains(sim.D.s("pacing.meetings") % 1), "the standup toast leaves out the all-hands: " + sim.standup_badges())
+	var next := _cards_until(sim, bot, func(seen): return seen.any(func(m): return m.get("id", "") == "EV_MTG_ALL_HANDS") or int(sim.st.day) > 0)
+	check(next.any(func(m): return m.get("id", "") == "EV_MTG_ALL_HANDS"), "the standup counted an all-hands that never came")
+	# A plain day, then a day with only a card that isn't a meeting: the booked turns, nothing more.
+	sim.st.job.meeting_slots = []
+	sim.st.event_state.chains = []
+	sim.st.day = 3
+	check(sim.standup_meetings() == 0, "a plain day counts %d meetings" % sim.standup_meetings())
+	sim.st.event_state.chains = [{"event_id": "EV_WB_OFFICE_CAT", "due_day": 3}]
+	check(sim.events.has_event_due_today() and sim.standup_meetings() == 0, "a card that isn't a meeting is counted as one")
 
 
 # OIN-67: the Review screen's scaled Quality line and the PIP line on the forced standup.

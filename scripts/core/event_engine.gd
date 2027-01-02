@@ -184,12 +184,26 @@ func event_weight(e: Dictionary) -> float:
 ## OIN-25: true when a scheduled or chained event will fire at today's first block.
 ## Side-effect free, so the standup can ask before on_block_start() runs.
 func has_event_due_today() -> bool:
+	return not _due_today().is_empty()
+
+
+## OIN-248: today's planned cards that are meetings, such as the all-hands, so the standup can count
+## them. They take no turn. Random meeting cards aren't known yet in the morning.
+func meeting_cards_due_today() -> int:
+	return _due_today().filter(func(e: Dictionary) -> bool: return e.category == "meeting").size()
+
+
+## The calendar and chained events that will show this morning.
+func _due_today() -> Array:
+	var due: Array = []
 	if sim.employed():
 		for id in SCHEDULED_DAY_EVENTS:
 			var e: Dictionary = D().events.get(id, {})
 			if not e.is_empty() and eligible(e):
-				return true
-	return not _due_this_morning(false).show.is_empty()
+				due.append(e)
+	for c in _due_this_morning(not due.is_empty()).show:
+		due.append(D().events[c.event_id])
+	return due
 
 
 func try_scheduled(id: String) -> bool:
