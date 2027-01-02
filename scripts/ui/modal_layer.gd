@@ -358,7 +358,7 @@ func _standup() -> void:
 		_line(pip).add_theme_color_override("font_color", UIKit.CORAL)
 	if sim.st.sprint.active:
 		var ot := sim.open_tasks()
-		_line(UIKit.count("standup.day", ot.size(), [sim.sprint_day(), ot.size()]))
+		_line(UIKit.count("standup.day", ot.size(), [sim.sprint_day(), Sim.SPRINT_DAYS, ot.size()]))
 		var t := sim.active_task()
 		if not t.is_empty():
 			_line(Data.s("standup.today") % t.title)

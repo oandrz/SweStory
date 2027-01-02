@@ -361,12 +361,12 @@ static func save_json(d: Dictionary) -> String:
 func weekday() -> int: return int(st.day) % WEEK_DAYS  # 0 = Mon
 func sprint_day() -> int: return int(st.day) % SPRINT_DAYS + 1
 func quarter_day() -> int: return int(st.day) % 30 + 1
-func week_abs() -> int: return int(st.day) / 5
-func sprint_abs() -> int: return int(st.day) / 10
+func week_abs() -> int: return int(st.day) / WEEK_DAYS
+func sprint_abs() -> int: return int(st.day) / SPRINT_DAYS
 func quarter_abs() -> int: return int(st.day) / 30
 func year() -> int: return quarter_abs() / 4 + 1
 func quarter_in_year() -> int: return quarter_abs() % 4 + 1
-func week_in_quarter() -> int: return (int(st.day) % 30) / 5 + 1
+func week_in_quarter() -> int: return (int(st.day) % 30) / WEEK_DAYS + 1
 func week_in_year() -> int: return 6 * (quarter_in_year() - 1) + week_in_quarter()
 
 

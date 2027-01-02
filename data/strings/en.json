@@ -188,8 +188,8 @@
   "standup": {
     "title": "Standup",
     "pip_line": "Performance plan, week %d of %d: %d of %d points. Bugs to users: %d of %d allowed.",
-    "day": "Sprint day %d of 10. %d task to go.",
-    "day_plural": "Sprint day %d of 10. %d tasks to go.",
+    "day": "Sprint day %d of %d. %d task to go.",
+    "day_plural": "Sprint day %d of %d. %d tasks to go.",
     "today": "Working on: %s",
     "meetings": "Meetings today: %d",
     "no_meetings": "No meetings today.",
