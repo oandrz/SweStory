@@ -721,12 +721,17 @@ func _standup_must_show() -> bool:
 	return false
 
 
+## OIN-248: what the standup calls today's meetings: the booked turns plus today's meeting cards.
+func standup_meetings() -> int:
+	return meetings_on_day(int(st.day)) + events.meeting_cards_due_today()
+
+
 ## OIN-27 5a: the toast text shown when the standup is auto-dismissed.
 func standup_badges() -> String:
 	var parts: Array = []
 	if on_call():
 		parts.append(D.s("pacing.on_call"))
-	var mt := meetings_on_day(int(st.day))
+	var mt := standup_meetings()
 	if mt <= 0:
 		parts.append(D.s("pacing.no_meetings"))
 	else:

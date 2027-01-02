@@ -25,7 +25,7 @@ This guide explains how to add or change an event in `data/events/*.json` withou
 
 A player can close the game with an event card open. The save keeps that card's button labels, and when it loads, the button the player taps is matched to the event's current choices **by its text**. If no choice has that text, the engine uses the button's position instead and logs a warning. Everything else, such as effects, chances and the event's own text, comes from the current data. Only what's printed on the buttons (label, skill check % and hint line) stays as it was saved.
 
-Source: `_tapped_choice_index()` at `engine:326-334`, called from `resolve_choice()` at `engine:295`. Deleted events: `drop_deleted_event_cards()` at `engine:340-345`, called from `load_save()` at `sim:149`. Chains to a deleted event are skipped at `engine:90-91`. Tests: `test_oin75_*` in `tools/run_tests.gd`.
+Source: `_tapped_choice_index()` at `engine:337-345`, called from `resolve_choice()` at `engine:306`. Deleted events: `drop_deleted_event_cards()` at `engine:351-356`, called from `load_save()` at `sim:149`. Chains to a deleted event are skipped at `engine:90-91`. Tests: `test_oin75_*` in `tools/run_tests.gd`.
 
 | Change to a shipped event | Safe for saves with that card open? |
 |---|---|
@@ -44,7 +44,7 @@ Two choices in one event can't have the same text, because the match would be am
 
 Every key the engine reads. Any other key fails validation.
 
-Source: key list `engine:7-8`. Unknown and required keys `validator:214-217`. `tags` and `scheduled` in the random pool `engine:117-125`. `weight` and `weight_formula` `engine:140-149`, `validator:249-252`. `cooldown_days` `engine:180-181, 202-203`, `validator:253-257`. `limit` `engine:182-186, 190-196, 204-211`, `validator:255-266`, periods `engine:25`. `category` list `engine:35-36`, `validator:221-222`. `tags` check `validator:304-313`. `weight_formula` check `validator:317-349`, its variables `engine:38`. `portrait` `engine:26`, `validator:226-227`. `choices` count `validator:235-236`. Duplicate IDs and load order `scripts/core/data.gd:32-38, 41-51`.
+Source: key list `engine:7-8`. Unknown and required keys `validator:214-217`. `tags` and `scheduled` in the random pool `engine:117-125`. `weight` and `weight_formula` `engine:140-149`, `validator:249-252`. `cooldown_days` `engine:191-192, 213-214`, `validator:253-257`. `limit` `engine:193-197, 201-207, 215-222`, `validator:255-266`, periods `engine:25`. `category` list `engine:35-36`, `validator:221-222`. `tags` check `validator:304-313`. `weight_formula` check `validator:317-349`, its variables `engine:38`. `portrait` `engine:26`, `validator:226-227`. `choices` count `validator:235-236`. Duplicate IDs and load order `scripts/core/data.gd:32-38, 41-51`.
 
 | Key | Type | Default if omitted | Meaning |
 |---|---|---|---|
@@ -74,7 +74,7 @@ Write numbers without quotes, here and in conditions, choices and effects. The v
 
 The validator checks every value against the tables below: calendar and level numbers must be whole and in range, other numbers must be numbers, and names must exist.
 
-Source: key list `engine:11-17`, values checked at `validator:409-513`. Implemented in `_cond()` at `engine:377-438`, one `match` arm per key in the order of the key list. Calendar sources: weekday is `sim:271` (0-based internally, so the engine adds 1 at `engine:385-386`), sprint day `sim:272`, quarter day `sim:273`. "Needs a sprint" is `engine:380`. `block` is `engine:387` with `Sim.BLOCK_NAMES` at `sim:23`. The evening never matches because the evening is its own stage (`sim:615-618`). Hooks `engine:28, 441-448`. At runtime an unknown key returns false with a warning (`engine:437-438`).
+Source: key list `engine:11-17`, values checked at `validator:409-513`. Implemented in `_cond()` at `engine:388-449`, one `match` arm per key in the order of the key list. Calendar sources: weekday is `sim:271` (0-based internally, so the engine adds 1 at `engine:396-397`), sprint day `sim:272`, quarter day `sim:273`. "Needs a sprint" is `engine:391`. `block` is `engine:398` with `Sim.BLOCK_NAMES` at `sim:23`. The evening never matches because the evening is its own stage (`sim:615-618`). Hooks `engine:28, 452-459`. At runtime an unknown key returns false with a warning (`engine:448-449`).
 
 ### Calendar
 
@@ -129,7 +129,7 @@ Source: key list `engine:11-17`, values checked at `validator:409-513`. Implemen
 
 ### 4.1 Choice keys
 
-Source: key list `engine:9`, checked at `validator:274`. `check`/`result`/`outcomes` rules `validator:281-301`. Resolution in `resolve_choice()` at `engine:293-320`: a check rolls and uses `result.success`/`result.fail`, and otherwise `outcomes` is used (`engine:298-302`). Which choice a button applies is in §1.1. `uses_block` only applies when the card opened during a block action (`engine:306-307`).
+Source: key list `engine:9`, checked at `validator:274`. `check`/`result`/`outcomes` rules `validator:281-301`. Resolution in `resolve_choice()` at `engine:304-331`: a check rolls and uses `result.success`/`result.fail`, and otherwise `outcomes` is used (`engine:309-313`). Which choice a button applies is in §1.1. `uses_block` only applies when the card opened during a block action (`engine:317-318`).
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
@@ -143,7 +143,7 @@ The engine never uses `outcomes` next to a `check`, or a `result` without one, s
 
 ### 4.2 Skill checks
 
-Source: `check_chance()` at `engine:286-289`, the roll at `engine:299`, the button label at `engine:224-226`, and the numbers in `data/balance.json` `events`.
+Source: `check_chance()` at `engine:297-300`, the roll at `engine:310`, the button label at `engine:235-237`, and the numbers in `data/balance.json` `events`.
 
 Chance of success = `check_base + check_per_level × (skill level − difficulty)`, clamped to `[check_min, check_max]`. Today (`balance.json` `events`): 50% at equal level, ±10% per level of difference, never below 10% or above 95%. The button shows the skill, the difficulty and the current chance, for example `Fix it now  - Dbg 3 - 60%`. The outcome card stamps SUCCESS or FAIL.
 
@@ -151,7 +151,7 @@ Chance of success = `check_base + check_per_level × (skill level − difficulty
 
 A branch is a choice's `outcomes`, or one of `result.success` / `result.fail`. The engine picks one outcome:
 
-Source: `pick_outcome()` at `engine:349-366`. If/else at `engine:350-358`, the single outcome at `engine:359-360`, and the chance walk at `engine:361-366` (when chances don't add up to 1.0, the last outcome takes the rest). Validator rules `validator:352-406`.
+Source: `pick_outcome()` at `engine:360-377`. If/else at `engine:361-369`, the single outcome at `engine:370-371`, and the chance walk at `engine:372-377` (when chances don't add up to 1.0, the last outcome takes the rest). Validator rules `validator:352-406`.
 
 1. **One outcome with no `chance`:** always that one.
 2. **Chance list:** every outcome has a `chance`, and the chances must add up to 1.0. One is picked at random by those chances.
@@ -161,7 +161,7 @@ Don't mix the three. When any outcome has `if` or `else`, the engine only looks 
 
 ### 4.4 Outcome keys
 
-Source: key list `engine:10`, checked at `validator:372`. Text cap `validator:373`. The outcome card and its deltas `engine:310-317`.
+Source: key list `engine:10`, checked at `validator:372`. Text cap `validator:373`. The outcome card and its deltas `engine:321-328`.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
@@ -173,7 +173,7 @@ Source: key list `engine:10`, checked at `validator:372`. Text cap `validator:37
 
 ### 4.5 What the player sees
 
-Source: `choice_view()` and the hint line `_choice_hint()` at `engine:221-283`, labels and the limit at `engine:51-53`. The card layout is in `scripts/ui/modal_layer.gd`. Tests: `test_oin79_*` in `tools/run_tests.gd`.
+Source: `choice_view()` and the hint line `_choice_hint()` at `engine:232-294`, labels and the limit at `engine:51-53`. The card layout is in `scripts/ui/modal_layer.gd`. Tests: `test_oin79_*` in `tools/run_tests.gd`.
 
 - **On the event card:** the portrait, title, category and body, then one button per choice. A choice with a skill check has a line under its label with the chance and the skill: `20% chance - uses Communication`. Then comes a hint line built from the effects of the choice's outcomes: `Rep`, `Stress`, `Energy` (energy and `next_morning_energy`), `Money`, `Tech Debt`, `Clout`, and skill names for XP (`hints.labels` and `skills` in `strings/en.json`). Other effects don't appear in the hint. A choice that uses the block starts the line with `Takes this turn`. A line too long for the button continues on a second one, always between two entries. Two hint lines is the limit, and the validator fails a choice that needs more. After each name comes what can happen to it:
 
@@ -204,11 +204,13 @@ At the start of **every** work block:
 
 3. **The random roll** (§5.3).
 
+The standup shows before all of these. Its "Meetings today" counts the booked meeting turns plus every calendar event and due chain with the category `meeting`, such as `EV_MTG_ALL_HANDS` (`Sim.standup_meetings()`, OIN-248). A random `meeting` card isn't known yet at the standup, so it isn't counted.
+
 Cards queue in that order. On-call pages and the counter-offer jump to the front of the queue, and so does an event forced from the debug menu. Every other event joins the back, including the burnout warning and the quarterly layoff.
 
 ### 5.2 Eligibility
 
-Source: `eligible()` at `engine:177-187`, and `push_event()` at `engine:199-218`, which starts the cooldown, counts the limit and records `seen_events`.
+Source: `eligible()` at `engine:188-198`, and `push_event()` at `engine:210-229`, which starts the cooldown, counts the limit and records `seen_events`.
 
 An event is eligible when it isn't on cooldown, hasn't hit its `limit` for the current period, and all its `conditions` pass. Showing an event starts its cooldown and adds one to its limit count. That happens however it was triggered, chains and debug included.
 
@@ -216,7 +218,7 @@ An event is eligible when it isn't on cooldown, hasn't hit its `limit` for the c
 
 Source: `_random_roll()` at `engine:96-108` (the daily flag is reset at `sim:515`), `pick_random()` at `engine:111-137`, and `event_weight()` at `engine:140-149`.
 
-**Limit periods** (`period_key()` at `engine:190-196`). A new count starts when the key changes (`engine:204-211`):
+**Limit periods** (`period_key()` at `engine:201-207`). A new count starts when the key changes (`engine:215-222`):
 
 | `per` | Count resets | Key |
 |---|---|---|
@@ -236,7 +238,7 @@ Source: `_random_roll()` at `engine:96-108` (the daily flag is reset at `sim:515
 
 These are `scheduled: true` and are pushed by `sim.gd`:
 
-Source: `SCHEDULED_DAY_EVENTS` at `engine:33, 77-79` through `try_scheduled()` at `engine:169-174`, which checks eligibility. Burnout warning `sim:627`. Layoff `career_model:42` (`try_scheduled`) and `sim:909`. On-call `week_cycle:156` and `sim:933`. Counter-offer `job_market:204`. `push_event()` skips eligibility, and so does `debug_force_event()` at `sim:883-886`.
+Source: `SCHEDULED_DAY_EVENTS` at `engine:33, 77-79` through `try_scheduled()` at `engine:180-185`, which checks eligibility. Burnout warning `sim:627`. Layoff `career_model:42` (`try_scheduled`) and `sim:909`. On-call `week_cycle:156` and `sim:933`. Counter-offer `job_market:204`. `push_event()` skips eligibility, and so does `debug_force_event()` at `sim:883-886`.
 
 | Event | Trigger | Checks eligibility? |
 |---|---|---|
@@ -252,7 +254,7 @@ A new scheduled event needs a trigger: a chain from another event, or a code cha
 
 ## 6. Chains
 
-Source: queued by the `chain` effect at `engine:552`, then popped and fired at `engine:81-92`. Only `check_conditions()` is checked, not `eligible()`. The validator checks the target exists at `validator:680-687`.
+Source: queued by the `chain` effect at `engine:563`, then popped and fired at `engine:81-92`. Only `check_conditions()` is checked, not `eligible()`. The validator checks the target exists at `validator:680-687`.
 
 A chain makes another event appear later:
 ```json
@@ -274,7 +276,7 @@ A chain makes another event appear later:
 - **The plant story is the exception.** Its cards weigh 60 and 30, and its second card (`EV_STY_PLANT_NOTE`) is a random card that waits for `sty_clock`, not a chained one.
 - **Time in card text:** chain delays and `days_since_flag_gte` count workdays, and a game week is 5 of them. So 5 is a week and about 20 is a month. If a card's text mentions time, it has to match.
 - **Days away** delay a due card until the player is back. They don't count as days at the employer, so a story that starts in someone's first days at a job can be dropped after a long leave.
-- **Earlier choices:** a card's body can't change with a flag. Set a flag, then read it in the next card's if/else outcomes, or chain to a separate card for each choice (`EV_STY_HACK_DEMO_*`, `EV_STY_MIG_LEAD` / `_SUPPORT` / `_WAIT`). Separate cards are also the way to go when a choice needs a random chance that depends on an earlier choice, because one branch can't mix `chance` with `if`/`else` (`EV_STY_VISIT_DAY` and `EV_STY_VISIT_DAY_BACKUP`).
+- **Earlier choices:** a card's body can't change with a flag. So the body has to be true after every choice that leads to it (`EV_STY_DUCK_MISSING` follows keeping the duck, lending it and refusing it). If that isn't enough, set a flag, then read it in the next card's if/else outcomes, or chain to a separate card for each choice (`EV_STY_HACK_DEMO_*`, `EV_STY_MIG_LEAD` / `_SUPPORT` / `_WAIT`). Separate cards are also the way to go when a choice needs a random chance that depends on an earlier choice, because one branch can't mix `chance` with `if`/`else` (`EV_STY_VISIT_DAY` and `EV_STY_VISIT_DAY_BACKUP`).
 - **`task_rushed` marks the task the player is on now**, not one added by `add_task` on the same card. To make an added task costly, put the cost on a later card.
 - **Remind the player** who and what the story is about in every later card. Weeks pass, and several stories run at once.
 
@@ -282,11 +284,11 @@ A chain makes another event appear later:
 
 `effects` is an object. Each key applies in turn. Numbers are added unless the table says otherwise. The validator checks every value and every key inside an object against the tables below (OIN-78), and every amount against the limits in §7.5 (OIN-161).
 
-Source: key list `engine:18-24`, checked at `validator:517-687`. Implemented in `apply_effects()` at `engine:452-555`, one `match` arm per key. An unknown key only logs a warning at runtime (`engine:554-555`). Nested effects run from `action_tray:272-274` (`forced_blocks.then`), `sprint_model:134-135` (`on_complete`) and `career_model:18-20` (`on_quarter_end_unfinished`). In all three the context has no `follow` list, which is why `open_screen` does nothing there (`engine:545`).
+Source: key list `engine:18-24`, checked at `validator:517-687`. Implemented in `apply_effects()` at `engine:463-566`, one `match` arm per key. An unknown key only logs a warning at runtime (`engine:565-566`). Nested effects run from `action_tray:272-274` (`forced_blocks.then`), `sprint_model:134-135` (`on_complete`) and `career_model:18-20` (`on_quarter_end_unfinished`). In all three the context has no `follow` list, which is why `open_screen` does nothing there (`engine:556`).
 
 ### 7.1 Stats
 
-Source: `engine:458-468`. `xp` is checked at `validator:587-593`.
+Source: `engine:469-479`. `xp` is checked at `validator:587-593`.
 
 | Key | Value | Effect |
 |---|---|---|
@@ -302,7 +304,7 @@ Source: `engine:458-468`. `xp` is checked at `validator:587-593`.
 
 ### 7.2 Tasks and work
 
-Source: task effects `engine:469-502`. `add_task` `engine:484, 558-573`, validated at `validator:594-596, 614-630`. `swap_task_out` `engine:576-582`. Quarter counters `engine:530-536`.
+Source: task effects `engine:480-513`. `add_task` `engine:495, 569-584`, validated at `validator:594-596, 614-630`. `swap_task_out` `engine:587-593`. Quarter counters `engine:541-547`.
 
 | Key | Value | Effect |
 |---|---|---|
@@ -339,7 +341,7 @@ Nested effects (`on_complete`, `on_quarter_end_unfinished`, `forced_blocks.then`
 
 ### 7.3 Time and schedule
 
-Source: `engine:503-515`. `skip_days` `engine:504-505`, its kinds `engine:31`, titles `away` in `data/strings/en.json`, start and length `career_model:293-300`. `force_evening` actions `engine:32`, validated at `validator:659-677`. `forced_blocks` `engine:584-605`, paid or missed in `action_tray:263-295`, every morning from `sim:681`. Meetings `engine:609-632`. `modifier` `engine:523-529`. Only `modifier_mult("efficiency")` reads modifiers (`sim:388-392`, `sprint_model:72`). Modifier expiry `sim:704-707`. `extra_oncall_week` `engine:537-539`.
+Source: `engine:514-526`. `skip_days` `engine:515-516`, its kinds `engine:31`, titles `away` in `data/strings/en.json`, start and length `career_model:293-300`. `force_evening` actions `engine:32`, validated at `validator:659-677`. `forced_blocks` `engine:595-616`, paid or missed in `action_tray:263-295`, every morning from `sim:681`. Meetings `engine:620-643`. `modifier` `engine:534-540`. Only `modifier_mult("efficiency")` reads modifiers (`sim:388-392`, `sprint_model:72`). Modifier expiry `sim:704-707`. `extra_oncall_week` `engine:548-550`.
 
 | Key | Value | Effect |
 |---|---|---|
@@ -356,7 +358,7 @@ Source: `engine:503-515`. `skip_days` `engine:504-505`, its kinds `engine:31`, t
 
 ### 7.4 Career and story
 
-Source: flags `engine:454, 516-522`, with `set_flag` at `sim:380-381` and expiry at `sim:700-702`. `salary_mult` and `threshold_mod` `engine:540-543`. `open_screen` `engine:544-546`. `state` `engine:30, 547-551`, validated at `validator:585`. `chain` `engine:552`. `hook` `engine:29, 553, 634-641`, validated at `validator:586`.
+Source: flags `engine:465, 527-533`, with `set_flag` at `sim:380-381` and expiry at `sim:700-702`. `salary_mult` and `threshold_mod` `engine:551-554`. `open_screen` `engine:555-557`. `state` `engine:30, 558-562`, validated at `validator:585`. `chain` `engine:563`. `hook` `engine:29, 564, 645-652`, validated at `validator:586`.
 
 | Key | Value | Effect |
 |---|---|---|
@@ -414,7 +416,7 @@ Every number in `effects` must be inside its limit, so an event can't pay $50,00
 ### 8.1 Hooks
 A hook is a named piece of logic in code, for when the data can't express a rule. To add one, ask the events engineer.
 
-Source: condition hooks `engine:28, 441-448`, effect hooks `engine:29, 634-641`. Flags the simulation reads by name: `mentor` `sim:346`, `sprint_model:261, 374`, `heisenbug_open` `week_cycle:142`, `resume_ready` `job_market:25, 45`. States `engine:547-551`.
+Source: condition hooks `engine:28, 452-459`, effect hooks `engine:29, 645-652`. Flags the simulation reads by name: `mentor` `sim:346`, `sprint_model:261, 374`, `heisenbug_open` `week_cycle:142`, `resume_ready` `job_market:25, 45`. States `engine:558-562`.
 
 | Kind | Name | What it does |
 |---|---|---|
